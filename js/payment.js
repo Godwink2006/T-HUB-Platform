@@ -196,7 +196,16 @@ async function loadStudentFees(options = {}) {
     const schoolId = authContext?.profile?.school_id;
     if (!schoolId) throw new Error("Your account is not linked to a school.");
 
-    const { data: page, error: feeError } = await supabaseClient
+    const selectedYearId =
+      document.getElementById("financeYearFilter")?.value || "";
+    const selectedTermId =
+      document.getElementById("financeTermFilter")?.value || "";
+    const selectedClassId =
+      document.getElementById("financeClassFilter")?.value || "";
+    const selectedStatus =
+      document.getElementById("financeStatusFilter")?.value || "";
+
+    let feeQuery = supabaseClient
       .from("student_fees")
       .select(
         `
@@ -215,7 +224,22 @@ async function loadStudentFees(options = {}) {
         terms:term_id (name)
       `,
       )
-      .eq("school_id", schoolId)
+      .eq("school_id", schoolId);
+
+    if (selectedYearId && selectedYearId !== "all") {
+      feeQuery = feeQuery.eq("academic_year_id", selectedYearId);
+    }
+    if (selectedTermId && selectedTermId !== "all") {
+      feeQuery = feeQuery.eq("term_id", selectedTermId);
+    }
+    if (selectedClassId && selectedClassId !== "all") {
+      feeQuery = feeQuery.eq("class_id", selectedClassId);
+    }
+    if (selectedStatus && selectedStatus !== "all") {
+      feeQuery = feeQuery.ilike("status", selectedStatus);
+    }
+
+    const { data: page, error: feeError } = await feeQuery
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(financeOffset, financeOffset + FINANCE_PAGE_SIZE);
@@ -227,28 +251,7 @@ async function loadStudentFees(options = {}) {
     financeHasMore = fees.length > FINANCE_PAGE_SIZE;
     if (!append && visibleFees.length === 0) {
       tbody.innerHTML =
-        '<tr><td colspan="7" class="payments-empty-state">No fee records found.</td></tr>';
-      populateFinanceFilterOptions(
-        "financeTermFilter",
-        [],
-        "termId",
-        "termName",
-        "All semesters",
-      );
-      populateFinanceFilterOptions(
-        "financeClassFilter",
-        [],
-        "classId",
-        "className",
-        "All classes",
-      );
-      populateFinanceFilterOptions(
-        "financeYearFilter",
-        [],
-        "yearId",
-        "yearLabel",
-        "All academic years",
-      );
+        '<tr><td colspan="7" class="payments-empty-state">No fee records match the selected filters.</td></tr>';
       return;
     }
 
@@ -296,27 +299,6 @@ async function loadStudentFees(options = {}) {
       : currentFeeRows;
     financeOffset += visibleFees.length;
 
-    populateFinanceFilterOptions(
-      "financeTermFilter",
-      financeFeeRows,
-      "termId",
-      "termName",
-      "All semesters",
-    );
-    populateFinanceFilterOptions(
-      "financeClassFilter",
-      financeFeeRows,
-      "classId",
-      "className",
-      "All classes",
-    );
-    populateFinanceFilterOptions(
-      "financeYearFilter",
-      financeFeeRows,
-      "yearId",
-      "yearLabel",
-      "All academic years",
-    );
     renderFinanceFeeRows();
   } catch (err) {
     console.error("Error loading student fees:", err);
@@ -574,31 +556,198 @@ async function refreshFinanceFeeRow(feeId) {
   }
 }
 
-function initializeFinanceFilters() {
-  [
-    "financeStudentSearch",
-    "financeTermFilter",
-    "financeClassFilter",
-    "financeYearFilter",
-    "financeStatusFilter",
-  ].forEach((id) =>
-    document
-      .getElementById(id)
-      ?.addEventListener("input", renderFinanceFeeRows),
+let financeAllTerms = [];
+
+function isFinanceRecordActive(status) {
+  return String(status || "").trim().toLowerCase() === "active";
+}
+
+function populateFinanceTermFilterForYear(yearId) {
+  const termSelect = document.getElementById("financeTermFilter");
+  if (!termSelect) return;
+
+  const previousLabel =
+    termSelect.selectedOptions?.[0]?.textContent?.trim().toLowerCase() || "";
+  const previousValue = termSelect.value;
+
+  const sortedTerms = [...financeAllTerms].sort((a, b) => {
+    const aYearMatch = yearId && String(a.academic_year_id) === String(yearId) ? 1 : 0;
+    const bYearMatch = yearId && String(b.academic_year_id) === String(yearId) ? 1 : 0;
+    if (bYearMatch !== aYearMatch) return bYearMatch - aYearMatch;
+
+    const aActive = isFinanceRecordActive(a.status) ? 1 : 0;
+    const bActive = isFinanceRecordActive(b.status) ? 1 : 0;
+    if (bActive !== aActive) return bActive - aActive;
+
+    return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+
+  const uniqueByName = new Map();
+  sortedTerms.forEach((term) => {
+    const key = String(term.name || "").trim().toLowerCase();
+    if (key && !uniqueByName.has(key)) {
+      uniqueByName.set(key, term);
+    }
+  });
+
+  const dedupedTerms = [...uniqueByName.values()].sort((a, b) => {
+    const aActive = isFinanceRecordActive(a.status) ? 1 : 0;
+    const bActive = isFinanceRecordActive(b.status) ? 1 : 0;
+    if (bActive !== aActive) return bActive - aActive;
+
+    return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+
+  if (!dedupedTerms.length) {
+    termSelect.replaceChildren(new Option("No semesters", ""));
+    return;
+  }
+
+  termSelect.replaceChildren(
+    ...dedupedTerms.map((term) => new Option(term.name, String(term.id))),
   );
-  [
-    "financeTermFilter",
-    "financeClassFilter",
-    "financeYearFilter",
-    "financeStatusFilter",
-  ].forEach((id) =>
-    document
-      .getElementById(id)
-      ?.addEventListener("change", renderFinanceFeeRows),
+
+  const matchById = dedupedTerms.find(
+    (t) => String(t.id) === String(previousValue),
   );
+  const matchByName = previousLabel
+    ? dedupedTerms.find(
+        (t) => String(t.name || "").trim().toLowerCase() === previousLabel,
+      )
+    : null;
+  if (matchById) {
+    termSelect.value = String(matchById.id);
+  } else if (matchByName) {
+    termSelect.value = String(matchByName.id);
+  } else {
+    termSelect.selectedIndex = 0;
+  }
+}
+
+async function loadFinanceFilterLookups() {
+  const yearSelect = document.getElementById("financeYearFilter");
+  const classSelect = document.getElementById("financeClassFilter");
+  if (!yearSelect || !classSelect) return;
+
+  const authContext = await window.getAuthContext();
+  const schoolId = authContext?.profile?.school_id;
+  if (!schoolId) return;
+
+  const [yearsRes, termsRes, classesRes] = await Promise.all([
+    supabaseClient
+      .from("academic_years")
+      .select("id, year_label, status")
+      .eq("school_id", schoolId)
+      .order("year_label", { ascending: false }),
+    supabaseClient
+      .from("terms")
+      .select("id, name, academic_year_id, status, is_archived, start_date")
+      .eq("school_id", schoolId)
+      .eq("is_archived", false)
+      .order("start_date", { ascending: true }),
+    supabaseClient
+      .from("classes")
+      .select("id, name, status, is_archived")
+      .eq("school_id", schoolId)
+      .eq("is_archived", false)
+      .order("name", { ascending: true }),
+  ]);
+
+  if (yearsRes.error) throw yearsRes.error;
+  if (termsRes.error) throw termsRes.error;
+  if (classesRes.error) throw classesRes.error;
+
+  const yearsSorted = (yearsRes.data || [])
+    .filter((yr) => String(yr.status || "").toLowerCase() !== "deleted")
+    .sort((a, b) => {
+      const activeDiff =
+        (isFinanceRecordActive(b.status) ? 1 : 0) -
+        (isFinanceRecordActive(a.status) ? 1 : 0);
+      if (activeDiff !== 0) return activeDiff;
+      return String(b.year_label || "").localeCompare(
+        String(a.year_label || ""),
+        undefined,
+        { numeric: true, sensitivity: "base" },
+      );
+    });
+  const uniqueYears = new Map();
+  yearsSorted.forEach((yr) => {
+    const key = String(yr.year_label || "").trim().toLowerCase();
+    if (key && !uniqueYears.has(key)) uniqueYears.set(key, yr);
+  });
+  const years = [...uniqueYears.values()];
+
+  if (years.length) {
+    yearSelect.replaceChildren(
+      ...years.map((yr) => new Option(yr.year_label, String(yr.id))),
+    );
+    yearSelect.selectedIndex = 0;
+  } else {
+    yearSelect.replaceChildren(new Option("No academic years", ""));
+  }
+
+  financeAllTerms = termsRes.data || [];
+  populateFinanceTermFilterForYear(yearSelect.value);
+
+  const classesSorted = (classesRes.data || []).sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+  );
+  const uniqueClasses = new Map();
+  classesSorted.forEach((cls) => {
+    const key = String(cls.name || "").trim().toLowerCase();
+    if (key && !uniqueClasses.has(key)) uniqueClasses.set(key, cls);
+  });
+  const classes = [...uniqueClasses.values()];
+  if (classes.length) {
+    classSelect.replaceChildren(
+      ...classes.map((cls) => new Option(cls.name || "Class", String(cls.id))),
+    );
+    classSelect.selectedIndex = 0;
+  } else {
+    classSelect.replaceChildren(new Option("No classes", ""));
+  }
+}
+
+async function initializeFinanceFilters() {
+  document
+    .getElementById("financeStudentSearch")
+    ?.addEventListener("input", renderFinanceFeeRows);
+
+  document
+    .getElementById("financeYearFilter")
+    ?.addEventListener("change", () => {
+      populateFinanceTermFilterForYear(
+        document.getElementById("financeYearFilter")?.value || "",
+      );
+      loadStudentFees();
+    });
+
+  ["financeTermFilter", "financeClassFilter", "financeStatusFilter"].forEach(
+    (id) =>
+      document
+        .getElementById(id)
+        ?.addEventListener("change", () => loadStudentFees()),
+  );
+
   document
     .getElementById("nextFinancePage")
     ?.addEventListener("click", () => loadStudentFees({ append: true }));
+
+  try {
+    await loadFinanceFilterLookups();
+  } catch (err) {
+    console.error("Error loading finance filters:", err);
+  }
+  await loadStudentFees();
 }
 
 document.addEventListener("DOMContentLoaded", initializeFinanceFilters);
@@ -1294,4 +1443,4 @@ function updateResponseTypeTotal() {
     window.formatSchoolMoney(total, activePaymentCurrencyCode);
 }
 
-document.addEventListener("DOMContentLoaded", loadStudentFees);
+
