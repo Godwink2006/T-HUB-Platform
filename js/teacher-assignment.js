@@ -128,11 +128,40 @@ function populateSelect(
 
 let assignmentDropdownsLoaded = false;
 
+let cachedUserSchoolId = null;
+let dropdownsLoadingPromise = null;
+
+async function getCurrentUserSchoolId() {
+  if (cachedUserSchoolId) return cachedUserSchoolId;
+  if (!window.supabaseClient) return null;
+
+  const {
+    data: { user },
+  } = await window.supabaseClient.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile, error } = await window.supabaseClient
+    .from("profiles")
+    .select("school_id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!error && profile?.school_id) {
+    cachedUserSchoolId = profile.school_id;
+    return cachedUserSchoolId;
+  }
+  return null;
+}
+
 async function loadFormDropdowns() {
-  try {
-    if (!window.supabaseClient) throw new Error("Supabase client is unavailable");
-    const [teachersRes, subjectsRes, classesRes, yearsRes] = await Promise.all([
-      window.supabaseClient
+  if (dropdownsLoadingPromise) return dropdownsLoadingPromise;
+
+  dropdownsLoadingPromise = (async () => {
+    try {
+      if (!window.supabaseClient) throw new Error("Supabase client is unavailable");
+      const schoolId = await getCurrentUserSchoolId();
+
+      let teachersQuery = window.supabaseClient
         .from("teachers")
         .select(
           `
@@ -145,25 +174,38 @@ async function loadFormDropdowns() {
         .eq("profiles.role", "teacher")
         .eq("profiles.status", "active")
         .eq("profiles.is_archived", false)
-        .eq("is_archived", false),
+        .eq("is_archived", false);
 
-      window.supabaseClient
+      let subjectsQuery = window.supabaseClient
         .from("subjects")
         .select("id, name")
-        .ilike("status", "active")
-        .eq("is_archived", false),
+        .in("status", ["active", "Active"])
+        .eq("is_archived", false);
 
-      window.supabaseClient
+      let classesQuery = window.supabaseClient
         .from("classes")
         .select("id, name")
-        .ilike("status", "active")
-        .eq("is_archived", false),
+        .in("status", ["active", "Active"])
+        .eq("is_archived", false);
 
-      window.supabaseClient
+      let yearsQuery = window.supabaseClient
         .from("academic_years")
         .select("id, year_label")
-        .ilike("status", "active"),
-    ]);
+        .in("status", ["active", "Active"]);
+
+      if (schoolId) {
+        teachersQuery = teachersQuery.eq("school_id", schoolId);
+        subjectsQuery = subjectsQuery.eq("school_id", schoolId);
+        classesQuery = classesQuery.eq("school_id", schoolId);
+        yearsQuery = yearsQuery.eq("school_id", schoolId);
+      }
+
+      const [teachersRes, subjectsRes, classesRes, yearsRes] = await Promise.all([
+        teachersQuery,
+        subjectsQuery,
+        classesQuery,
+        yearsQuery,
+      ]);
 
     const failedResult = [teachersRes, subjectsRes, classesRes, yearsRes].find(
       (result) => result.error,
@@ -206,16 +248,21 @@ async function loadFormDropdowns() {
       "Select Academic Year",
     );
     assignmentDropdownsLoaded = true;
-  } catch (err) {
-    assignmentDropdownsLoaded = false;
-    [
-      ["assignTeacherId", "Select Teacher"],
-      ["assignSubjectId", "Select Subject"],
-      ["assignClassId", "Select Class"],
-      ["assignAcademicYearId", "Select Academic Year"],
-    ].forEach(([id, label]) => populateSelect(id, [], "id", "name", label));
-    showTeacherAssignmentError(err, "load");
-  }
+    } catch (err) {
+      assignmentDropdownsLoaded = false;
+      [
+        ["assignTeacherId", "Select Teacher"],
+        ["assignSubjectId", "Select Subject"],
+        ["assignClassId", "Select Class"],
+        ["assignAcademicYearId", "Select Academic Year"],
+      ].forEach(([id, label]) => populateSelect(id, [], "id", "name", label));
+      showTeacherAssignmentError(err, "load");
+    } finally {
+      dropdownsLoadingPromise = null;
+    }
+  })();
+
+  return dropdownsLoadingPromise;
 }
 
 async function handleCreateAssignment(e) {
@@ -569,8 +616,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-  loadFormDropdowns();
-
   const assignModal = document.getElementById("assignModal");
   const openBtn = document.getElementById("addAssign");
   const closeBtn = document.getElementById("closeAssignModal");
@@ -671,7 +716,8 @@ async function loadAssignmentsTable(options = {}) {
 
   try {
     if (!window.supabaseClient) throw new Error("Supabase client is unavailable");
-    const { data: assignments, error } = await window.supabaseClient
+    const schoolId = await getCurrentUserSchoolId();
+    let query = window.supabaseClient
       .from("teacher_assignments")
       .select(
         `
@@ -696,7 +742,13 @@ async function loadAssignmentsTable(options = {}) {
         classes ( id, name ),
         academic_years ( id, year_label )
       `,
-      )
+      );
+
+    if (schoolId) {
+      query = query.eq("school_id", schoolId);
+    }
+
+    const { data: assignments, error } = await query
       .order("created_at", { ascending: false })
       // Fetch one look-ahead row so Next is shown only when another page exists.
       .range(assignmentsOffset, assignmentsOffset + ASSIGNMENTS_PAGE_SIZE);
@@ -810,6 +862,7 @@ function renderAssignmentsTable(assignments) {
     return;
   }
 
+  const fragment = document.createDocumentFragment();
   assignments.forEach((assign) => {
     const tr = document.createElement("tr");
 
@@ -861,7 +914,6 @@ function renderAssignmentsTable(assignments) {
       </td>
     `;
 
-    tableBody.appendChild(tr);
     const teacherAvatar = tr.querySelector(".teacher-assignment-avatar");
     teacherAvatar?.addEventListener(
       "error",
@@ -873,7 +925,9 @@ function renderAssignmentsTable(assignments) {
       },
       { once: true },
     );
+    fragment.appendChild(tr);
   });
+  tableBody.appendChild(fragment);
 }
 
 async function copyTeacherAssignmentToActiveYear(assignmentId, button) {
