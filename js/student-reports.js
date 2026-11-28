@@ -1,16 +1,9 @@
-/**
- * student-reports.js
- * Generates aggregated student demographics, average attendance rates,
- * grade averages, and pass/fail distributions.
- */
-
 document.addEventListener("DOMContentLoaded", async () => {
   const authCtx = await ReportsCommon.initAuth();
   if (!authCtx) return;
 
   const client = window.supabaseClient || supabaseClient;
 
-  // DOM Elements
   const filterYear = document.getElementById("filterYear");
   const filterClass = document.getElementById("filterClass");
   const filterGender = document.getElementById("filterGender");
@@ -20,7 +13,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let allStudentsData = [];
 
-  // Populate lookups
   const lookups = await ReportsCommon.getLookups();
   ReportsCommon.populateSelect(filterYear, lookups.academicYears, {
     placeholder: "All Academic Years",
@@ -33,16 +25,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     labelKey: "name",
   });
 
-  // Attach change listeners
   [filterYear, filterClass, filterGender].forEach((el) => {
     if (el) el.addEventListener("change", fetchAndRenderData);
   });
 
-  // Initial Fetch
   await fetchAndRenderData();
 
   async function fetchAndRenderData() {
-    ReportsCommon.renderLoading(summaryBody, 8, "Loading student statistics...");
+    ReportsCommon.renderLoading(
+      summaryBody,
+      8,
+      "Loading student statistics...",
+    );
     ReportsCommon.renderLoading(detailBody, 7, "Loading student roster...");
 
     try {
@@ -93,7 +87,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const studentIds = students.map((s) => s.id);
 
-      // Fetch attendance records for these students
       const { data: attRecords } = await client
         .from("attendance_records")
         .select("student_id, status")
@@ -110,7 +103,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (s === "present" || s === "late") st.present++;
       });
 
-      // Fetch grades for these students
       const { data: grRecords } = await client
         .from("grade_records")
         .select("student_id, score")
@@ -126,7 +118,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       });
 
-      // Combine student performance
       allStudentsData = students.map((student) => {
         const att = studentAttMap.get(student.id);
         const attRate =
@@ -251,7 +242,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (!students || students.length === 0) {
-      ReportsCommon.renderEmpty(detailBody, 7, "No students match the selected filters.");
+      ReportsCommon.renderEmpty(
+        detailBody,
+        7,
+        "No students match the selected filters.",
+      );
       return;
     }
 
@@ -290,7 +285,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       .join("");
   }
 
-  // Global Excel Export
   window.exportStudentReport = function () {
     const headers = [
       "Student ID",

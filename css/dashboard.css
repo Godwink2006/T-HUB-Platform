@@ -518,8 +518,8 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
 
 .announcement-confirm-cancel {
   border: 0.5px solid #d1d5db;
-  background: #fff;
-  color: #374151;
+  background: #1f2937;
+  color: #ffff;
 }
 
 .announcement-confirm-delete {

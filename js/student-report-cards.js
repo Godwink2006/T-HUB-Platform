@@ -218,8 +218,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       .from("assessments")
       .select("id,name,start_date,end_date")
       .eq("school_id", schoolId)
-      // Older assessment rows predate academic_year_id and are still linked
-      // to grade records for the selected year.
       .or(`academic_year_id.eq.${yearId},academic_year_id.is.null`)
       .order("start_date", { ascending: true })
       .order("name", { ascending: true });
@@ -238,7 +236,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   assessmentSelect.addEventListener("change", () => {
-    // The roster stays as-is; the selected assessment is applied when a card opens.
   });
 
   function renderRoster() {
@@ -357,8 +354,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function loadStudentAttendance({ yearId, termId, classId, studentId }) {
-    // Start with this student's small set of marks, then resolve just those
-    // session headers. This avoids the wide nested join that was timing out.
     const marks = [];
     for (let offset = 0; ; offset += 500) {
       const { data, error } = await client
@@ -411,8 +406,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       const subjectName = grade.subjects?.name || "Subject";
       const assessment = grade.assessments || {};
       const assessmentName = assessment.name || "Assessment";
-      // A semester may have duplicate term rows in older data. In the
-      // full-year view, combine same-named semester/period columns together.
       const termKey = termSelect.value ? grade.term_id || "no-term" : getTermLabel(grade.term_id).toLowerCase();
       const assessmentId = `${termKey}:${assessmentName.trim().toLowerCase()}`;
       const category = grade.assessment_categories || {};
