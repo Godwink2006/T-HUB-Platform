@@ -76,6 +76,350 @@ function getSelectedStructureCurrency(selectId) {
   return document.getElementById(selectId)?.value || "";
 }
 
+let cachedPrintSchoolProfile = null;
+
+async function getSchoolProfileForPrint() {
+  if (cachedPrintSchoolProfile) return cachedPrintSchoolProfile;
+  try {
+    const { data, error } = await supabaseClient
+      .from("schools")
+      .select("school_name, school_motto, logo_url, address, city, country")
+      .limit(1)
+      .maybeSingle();
+    if (!error && data) {
+      cachedPrintSchoolProfile = data;
+      return data;
+    }
+  } catch (err) {
+    console.warn("Could not load school info for print sheet:", err);
+  }
+  return {};
+}
+
+function renderPrintSignaturesHtml() {
+  return `
+    <div class="print-signatures">
+      <div class="print-prepared-block">
+        <span class="print-prepared-title">Prepared By (tick one):</span>
+        <div class="print-tick-options">
+          <label class="print-tick-option"><span class="print-tick-box"></span> Accountant</label>
+          <label class="print-tick-option"><span class="print-tick-box"></span> Admin / Principal</label>
+        </div>
+      </div>
+      <div class="print-signature-line">Authorized Signature &amp; Date</div>
+    </div>
+  `;
+}
+
+async function printFeeStructureSheet({
+  academicYear,
+  semester,
+  className,
+  currencyCode,
+  currencyLabel,
+  status,
+  items,
+  totalAmount,
+}) {
+  const sheet = document.getElementById("structurePrintSheet");
+  if (!sheet) {
+    window.print();
+    return;
+  }
+
+  const school = await getSchoolProfileForPrint();
+  const address = [school.address, school.city, school.country]
+    .filter(Boolean)
+    .join(", ");
+  const logoHtml = school.logo_url
+    ? `<img class="print-sheet-logo" src="${escapeHTML(school.logo_url)}" alt="School logo" />`
+    : "";
+  const statusNormalized = String(status || "Active").trim();
+  const statusClass =
+    statusNormalized.toLowerCase() === "active"
+      ? "print-status-pill--active"
+      : "print-status-pill--inactive";
+  const resolvedCurrencyLabel =
+    currencyLabel ||
+    FEE_STRUCTURE_CURRENCIES[currencyCode]?.label ||
+    currencyCode ||
+    "N/A";
+  const resolvedTotal = formatFeeStructureMoney(totalAmount, currencyCode);
+  const generatedDate = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+  const rowsHtml =
+    items && items.length > 0
+      ? items
+          .map(
+            (item, idx) => `
+          <tr>
+            <td class="print-col-index">${idx + 1}</td>
+            <td>${escapeHTML(item.fee_name || "")}</td>
+            <td class="print-col-amount">${escapeHTML(
+              formatFeeStructureMoney(item.amount, currencyCode),
+            )}</td>
+          </tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="3" style="text-align: center; color: #64748b; padding: 18px;">No fee items listed.</td></tr>`;
+
+  sheet.innerHTML = `
+    <header class="print-sheet-header">
+      <div class="print-sheet-brand">
+        ${logoHtml}
+        <div class="print-sheet-school">
+          <h1>${escapeHTML(school.school_name || "School Fee Schedule")}</h1>
+          ${school.school_motto ? `<p class="print-sheet-motto">${escapeHTML(school.school_motto)}</p>` : ""}
+          ${address ? `<p>${escapeHTML(address)}</p>` : ""}
+        </div>
+      </div>
+      <div class="print-sheet-title">
+        <span class="print-sheet-badge">Official Fee Schedule</span>
+        <h2>Fee Structure</h2>
+        <span class="print-status-pill ${statusClass}">${escapeHTML(statusNormalized)}</span>
+      </div>
+    </header>
+
+    <section class="print-meta-grid">
+      <div class="print-meta-item">
+        <span class="print-meta-label">Academic Year</span>
+        <span class="print-meta-value">${escapeHTML(academicYear || "N/A")}</span>
+      </div>
+      <div class="print-meta-item">
+        <span class="print-meta-label">Semester</span>
+        <span class="print-meta-value">${escapeHTML(semester || "N/A")}</span>
+      </div>
+      <div class="print-meta-item">
+        <span class="print-meta-label">Class</span>
+        <span class="print-meta-value">${escapeHTML(className || "N/A")}</span>
+      </div>
+      <div class="print-meta-item">
+        <span class="print-meta-label">Currency</span>
+        <span class="print-meta-value">${escapeHTML(resolvedCurrencyLabel)}</span>
+      </div>
+    </section>
+
+    <h3 class="print-section-title">Fee Breakdown</h3>
+    <div class="print-table-wrap">
+      <table class="print-fee-table">
+        <thead>
+          <tr>
+            <th class="print-col-index">#</th>
+            <th>Fee Item</th>
+            <th class="print-col-amount">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2">Total Payable</td>
+            <td class="print-col-amount">${escapeHTML(resolvedTotal)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    ${renderPrintSignaturesHtml()}
+
+    <footer class="print-sheet-footer">
+      <span>${escapeHTML(school.school_name || "School")} · Fee Structure</span>
+      <span>Generated ${escapeHTML(generatedDate)}</span>
+    </footer>
+  `;
+
+  waitForPrintImagesAndPrint(sheet);
+}
+
+function waitForPrintImagesAndPrint(sheet) {
+  const images = [...sheet.querySelectorAll("img")].filter((img) => !img.complete);
+  if (!images.length) {
+    window.requestAnimationFrame(() => window.print());
+    return;
+  }
+
+  let printed = false;
+  const runPrint = () => {
+    if (printed) return;
+    printed = true;
+    window.print();
+  };
+  const fallbackTimer = window.setTimeout(runPrint, 800);
+  Promise.all(
+    images.map(
+      (img) =>
+        new Promise((resolve) => {
+          img.addEventListener("load", resolve, { once: true });
+          img.addEventListener("error", resolve, { once: true });
+        }),
+    ),
+  ).then(() => {
+    window.clearTimeout(fallbackTimer);
+    runPrint();
+  });
+}
+
+async function printAllFeeStructuresSheet(structuresWithItems) {
+  const sheet = document.getElementById("structurePrintSheet");
+  if (!sheet) {
+    window.print();
+    return;
+  }
+
+  const school = await getSchoolProfileForPrint();
+  const address = [school.address, school.city, school.country]
+    .filter(Boolean)
+    .join(", ");
+  const logoHtml = school.logo_url
+    ? `<img class="print-sheet-logo" src="${escapeHTML(school.logo_url)}" alt="School logo" />`
+    : "";
+  const generatedDate = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+  const semesterOrder = (name) => {
+    const match = String(name || "").match(/(\d+)/);
+    return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+  };
+
+  const classesMap = new Map();
+
+  structuresWithItems.forEach((s) => {
+    const classKey = s.className || "Class";
+    if (!classesMap.has(classKey)) {
+      classesMap.set(classKey, []);
+    }
+    classesMap.get(classKey).push(s);
+  });
+
+  const sortedClassGroups = [...classesMap.entries()].sort(([a], [b]) =>
+    a.localeCompare(b, undefined, { numeric: true }),
+  );
+
+  const cardsHtml = sortedClassGroups
+    .map(([className, entries]) => {
+      const sortedEntries = [...entries].sort(
+        (a, b) =>
+          semesterOrder(a.semester) - semesterOrder(b.semester) ||
+          String(a.semester || "").localeCompare(
+            String(b.semester || ""),
+            undefined,
+            { numeric: true },
+          ),
+      );
+      const yearsLabel = [
+        ...new Set(sortedEntries.map((e) => e.academicYear).filter(Boolean)),
+      ].join(", ");
+      const gridClass =
+        sortedEntries.length === 1
+          ? "print-semester-grid print-semester-grid--single"
+          : "print-semester-grid";
+
+      const semesterPanelsHtml = sortedEntries
+        .map((s) => {
+          const statusNormalized = String(s.status || "Active").trim();
+          const statusClass =
+            statusNormalized.toLowerCase() === "active"
+              ? "print-status-pill--active"
+              : "print-status-pill--inactive";
+          const rowsHtml =
+            s.items && s.items.length > 0
+              ? s.items
+                  .map(
+                    (item, idx) => `
+                  <tr>
+                    <td class="print-col-index">${idx + 1}</td>
+                    <td>${escapeHTML(item.fee_name || item.name || "")}</td>
+                    <td class="print-col-amount">${escapeHTML(
+                      formatFeeStructureMoney(item.amount, s.currencyCode),
+                    )}</td>
+                  </tr>`,
+                  )
+                  .join("")
+              : `<tr><td colspan="3" style="text-align: center; color: #64748b; padding: 12px;">No fee items listed.</td></tr>`;
+
+          return `
+            <div class="print-semester-panel">
+              <div class="print-semester-panel-header">
+                <span class="print-semester-name">${escapeHTML(s.semester || "Semester")}</span>
+                <span class="print-semester-meta">
+                  <span>${escapeHTML(s.currencyCode || "N/A")}</span>
+                  <span class="print-status-pill ${statusClass}">${escapeHTML(statusNormalized)}</span>
+                </span>
+              </div>
+              <table class="print-fee-table">
+                <thead>
+                  <tr>
+                    <th class="print-col-index">#</th>
+                    <th>Fee Item</th>
+                    <th class="print-col-amount">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="2">${escapeHTML(s.semester || "Semester")} Total</td>
+                    <td class="print-col-amount">${escapeHTML(formatFeeStructureMoney(s.totalAmount, s.currencyCode))}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <section class="print-schedule-card">
+          <div class="print-schedule-card-header">
+            <div>
+              <h3 class="print-schedule-card-title">${escapeHTML(className)}</h3>
+              <p class="print-schedule-card-meta">${escapeHTML(yearsLabel || "N/A")} · ${sortedEntries.length} semester${sortedEntries.length === 1 ? "" : "s"}</p>
+            </div>
+          </div>
+          <div class="${gridClass}">
+            ${semesterPanelsHtml}
+          </div>
+        </section>
+      `;
+    })
+    .join("");
+
+  sheet.innerHTML = `
+    <header class="print-sheet-header">
+      <div class="print-sheet-brand">
+        ${logoHtml}
+        <div class="print-sheet-school">
+          <h1>${escapeHTML(school.school_name || "School Fee Schedule")}</h1>
+          ${school.school_motto ? `<p class="print-sheet-motto">${escapeHTML(school.school_motto)}</p>` : ""}
+          ${address ? `<p>${escapeHTML(address)}</p>` : ""}
+        </div>
+      </div>
+      <div class="print-sheet-title">
+        <span class="print-sheet-badge">Official Fee Schedule</span>
+        <h2>Fee Structures</h2>
+      </div>
+    </header>
+
+    ${cardsHtml}
+
+    ${renderPrintSignaturesHtml()}
+
+    <footer class="print-sheet-footer">
+      <span>${escapeHTML(school.school_name || "School")} · Fee Structures</span>
+      <span>Generated ${escapeHTML(generatedDate)}</span>
+    </footer>
+  `;
+
+  waitForPrintImagesAndPrint(sheet);
+}
+
 async function updateFeeStructure(shouldPrint = false) {
   const structureId = document.getElementById("editStructureId")?.value;
   const status = document.getElementById("editStatusSelect")?.value;
@@ -160,6 +504,19 @@ async function updateFeeStructure(shouldPrint = false) {
       showToast("Fee Structure updated successfully!", "success");
     }
 
+    const editPrintPayload = shouldPrint
+      ? {
+          academicYear:
+            document.getElementById("editAcademicYear")?.value || "N/A",
+          semester: document.getElementById("editSemester")?.value || "N/A",
+          className: document.getElementById("editClass")?.value || "N/A",
+          currencyCode,
+          status,
+          items: tempEditFeeItems.map((item) => ({ ...item })),
+          totalAmount,
+        }
+      : null;
+
     const modal = document.getElementById("editStructureModal");
     if (modal) modal.style.display = "none";
     if (typeof unLockBodyScroll === "function") unLockBodyScroll();
@@ -168,10 +525,8 @@ async function updateFeeStructure(shouldPrint = false) {
       await loadFeeStructures();
     }
 
-    if (shouldPrint) {
-      setTimeout(() => {
-        window.print();
-      }, 100);
+    if (editPrintPayload) {
+      await printFeeStructureSheet(editPrintPayload);
     }
   } catch (err) {
     showFeeStructureError(err, "update");
@@ -321,6 +676,8 @@ if (feeItemsBody) {
   });
 }
 
+let cachedActiveClasses = [];
+
 async function populateInitialDropdowns() {
   const academicYearSelect = document.getElementById("academicYearSelect");
   const classSelect = document.getElementById("classSelect");
@@ -352,8 +709,9 @@ async function populateInitialDropdowns() {
 
       if (classErr) throw classErr;
 
-      classSelect.innerHTML = `<option value="">Select Class</option>`;
-      classes?.forEach((cls) => {
+      cachedActiveClasses = classes || [];
+      classSelect.innerHTML = `<option value="">Select Class</option><option value="__all__">All Classes (Apply to All)</option>`;
+      cachedActiveClasses.forEach((cls) => {
         classSelect.innerHTML += `<option value="${escapeHTML(cls.id)}">${escapeHTML(cls.name || "")}</option>`;
       });
     }
@@ -437,27 +795,109 @@ async function saveFeeStructure(shouldPrint = false) {
   if (saveAndPrintBtn && shouldPrint) saveAndPrintBtn.innerHTML = "Saving...";
 
   try {
-    const { data: newStructureId, error } = await supabaseClient.rpc(
-      "create_fee_structure_atomic",
-      {
-        p_academic_year_id: academicYearId,
-        p_term_id: termId,
-        p_class_id: classId,
-        p_status: status,
-        p_total_amount: totalAmount,
-        p_items: tempFeeItems,
-        p_currency_code: currencyCode,
-      },
-    );
+    const academicYearLabel =
+      document.getElementById("academicYearSelect")?.selectedOptions?.[0]
+        ?.text || "N/A";
+    const semesterLabel =
+      document.getElementById("semesterSelect")?.selectedOptions?.[0]?.text ||
+      "N/A";
 
-    if (error) throw error;
+    let savePrintPayload = null;
+    let bulkPrintPayloads = null;
 
-    showToast("Fee Structure saved successfully!", "success");
+    if (classId === "__all__") {
+      if (!cachedActiveClasses.length) {
+        showToast("No active classes found to apply this fee structure.", "error");
+        return;
+      }
 
-    if (shouldPrint) {
-      setTimeout(() => window.print(), 100);
+      let createdCount = 0;
+      let skippedCount = 0;
+      const createdPayloads = [];
+
+      for (const cls of cachedActiveClasses) {
+        const { error } = await supabaseClient.rpc(
+          "create_fee_structure_atomic",
+          {
+            p_academic_year_id: academicYearId,
+            p_term_id: termId,
+            p_class_id: cls.id,
+            p_status: status,
+            p_total_amount: totalAmount,
+            p_items: tempFeeItems,
+            p_currency_code: currencyCode,
+          },
+        );
+        if (error) {
+          if (String(error.code || "") === "23505") {
+            skippedCount += 1;
+            continue;
+          }
+          throw error;
+        }
+        createdCount += 1;
+        createdPayloads.push({
+          academicYear: academicYearLabel,
+          semester: semesterLabel,
+          className: cls.name || "Class",
+          currencyCode,
+          status,
+          items: tempFeeItems.map((item) => ({ ...item })),
+          totalAmount,
+        });
+      }
+
+      if (createdCount === 0) {
+        showToast(
+          "All active classes already have a fee structure for this year and semester.",
+          "info",
+        );
+        return;
+      }
+
+      const skippedMsg =
+        skippedCount > 0 ? ` (${skippedCount} already existed, skipped)` : "";
+      showToast(
+        `Created fee structures for ${createdCount} class${createdCount === 1 ? "" : "es"}${skippedMsg}.`,
+        "success",
+      );
+      if (shouldPrint) bulkPrintPayloads = createdPayloads;
+    } else {
+      const { error } = await supabaseClient.rpc(
+        "create_fee_structure_atomic",
+        {
+          p_academic_year_id: academicYearId,
+          p_term_id: termId,
+          p_class_id: classId,
+          p_status: status,
+          p_total_amount: totalAmount,
+          p_items: tempFeeItems,
+          p_currency_code: currencyCode,
+        },
+      );
+
+      if (error) throw error;
+
+      showToast("Fee Structure saved successfully!", "success");
+
+      if (shouldPrint) {
+        savePrintPayload = {
+          academicYear: academicYearLabel,
+          semester: semesterLabel,
+          className:
+            document.getElementById("classSelect")?.selectedOptions?.[0]
+              ?.text || "N/A",
+          currencyCode,
+          status,
+          items: tempFeeItems.map((item) => ({ ...item })),
+          totalAmount,
+        };
+      }
     }
 
+    if (typeof populateFilterDropdowns === "function") {
+      await populateFilterDropdowns();
+    }
     if (typeof loadFeeStructures === "function") await loadFeeStructures();
 
     tempFeeItems = [];
@@ -472,6 +912,12 @@ async function saveFeeStructure(shouldPrint = false) {
     const modal = document.getElementById("structureModal");
     if (modal) modal.style.display = "none";
     if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+
+    if (bulkPrintPayloads && bulkPrintPayloads.length > 0) {
+      await printAllFeeStructuresSheet(bulkPrintPayloads);
+    } else if (savePrintPayload) {
+      await printFeeStructureSheet(savePrintPayload);
+    }
   } catch (err) {
     showFeeStructureError(err, "create");
   } finally {
@@ -512,7 +958,7 @@ async function loadFeeStructures() {
 
   tbody.innerHTML = `
     <tr>
-        <td colspan="8" style="text-align: center; padding: 2rem; color: #64748b;">
+        <td colspan="9" style="text-align: center; padding: 2rem; color: #64748b;">
         <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
         Loading Fee Structures.........
       </td>
@@ -540,12 +986,13 @@ async function loadFeeStructures() {
     if (error) throw error;
 
     allFeeStructures = data || [];
+    latestDisplayedFeeStructures = allFeeStructures;
     renderFeeStructuresTable(allFeeStructures);
   } catch (err) {
     const message = showFeeStructureError(err, "load");
     tbody.innerHTML = `
       <tr>
-        <td colspan="8" style="text-align: center; padding: 20px;">
+        <td colspan="9" style="text-align: center; padding: 20px;">
           ${escapeHTML(message)}
         </td>
       </tr>
@@ -565,20 +1012,51 @@ function formatDateTime(isoString) {
   });
 }
 
+let selectedStructureIds = new Set();
+
+function updateStructureSelectionUI() {
+  const selectAllCheckbox = document.getElementById("selectAllStructures");
+  const checkboxes = [
+    ...document.querySelectorAll(".structure-select-checkbox"),
+  ];
+  const checkedCount = checkboxes.filter((cb) => cb.checked).length;
+
+  if (selectAllCheckbox) {
+    selectAllCheckbox.checked =
+      checkboxes.length > 0 && checkedCount === checkboxes.length;
+    selectAllCheckbox.indeterminate =
+      checkedCount > 0 && checkedCount < checkboxes.length;
+  }
+
+  const printAllBtn = document.getElementById("printAllStructuresBtn");
+  if (printAllBtn) {
+    printAllBtn.hidden = checkedCount === 0;
+    if (!printAllBtn.disabled && checkedCount > 0) {
+      printAllBtn.innerHTML = `<i class="fa-solid fa-print"></i> Print Selected (${checkedCount})`;
+    }
+  }
+}
+
 function renderFeeStructuresTable(structures) {
   const tbody = document.getElementById("feeStructuresBody");
   if (!tbody) return;
+
+  const visibleIds = new Set(structures.map((s) => String(s.id)));
+  selectedStructureIds = new Set(
+    [...selectedStructureIds].filter((id) => visibleIds.has(id)),
+  );
 
   tbody.innerHTML = "";
 
   if (structures.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="8" style="text-align: center; color: #777; padding: 20px;">
+        <td colspan="9" style="text-align: center; color: #777; padding: 20px;">
           No fee structures found.
         </td>
       </tr>
     `;
+    updateStructureSelectionUI();
     return;
   }
 
@@ -594,9 +1072,13 @@ function renderFeeStructuresTable(structures) {
     const statusClass = isInactive
       ? "structures-status-inactive"
       : "structures-status-active";
+    const isChecked = selectedStructureIds.has(String(struct.id));
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
+     <td class="structure-checkbox-col" data-label="Select">
+       <input type="checkbox" class="structure-select-checkbox" value="${escapeHTML(struct.id)}" aria-label="Select ${escapeHTML(className)}" ${isChecked ? "checked" : ""} />
+     </td>
      <td data-label="Class">${escapeHTML(className || "-")}</td>
 <td data-label="Academic Year">${escapeHTML(academicYear || "-")}</td>
 <td data-label="Semester">${escapeHTML(termName || "-")}</td>
@@ -617,6 +1099,8 @@ function renderFeeStructuresTable(structures) {
     `;
     tbody.appendChild(tr);
   });
+
+  updateStructureSelectionUI();
 }
 
 async function openViewStructureModal(structureId) {
@@ -681,6 +1165,19 @@ async function openViewStructureModal(structureId) {
       );
     }
 
+    currentViewStructureForPrint = {
+      academicYear: yearLabel,
+      semester: termName,
+      className,
+      currencyCode: struct.currency_code,
+      currencyLabel:
+        FEE_STRUCTURE_CURRENCIES[struct.currency_code]?.label ||
+        "Currency not set",
+      status: struct.status || "N/A",
+      items: items || [],
+      totalAmount: struct.total_amount,
+    };
+
     itemsBody.innerHTML = "";
     if (!items || items.length === 0) {
       itemsBody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: #888; padding: 12px;">No items found.</td></tr>`;
@@ -703,10 +1200,16 @@ async function openViewStructureModal(structureId) {
   }
 }
 
+let currentViewStructureForPrint = null;
+
 const printViewBtn = document.getElementById("printViewStructureBtn");
 if (printViewBtn) {
   printViewBtn.addEventListener("click", () => {
-    window.print();
+    if (currentViewStructureForPrint) {
+      printFeeStructureSheet(currentViewStructureForPrint);
+    } else {
+      window.print();
+    }
   });
 }
 
@@ -1058,7 +1561,7 @@ async function fetchFilteredFeeStructures() {
       new Error("Supabase client is not initialized."),
       "load",
     );
-    if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
     return;
   }
 
@@ -1085,7 +1588,7 @@ async function fetchFilteredFeeStructures() {
 
   if (error) {
     const message = showFeeStructureError(error, "load");
-    if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
     return;
   }
 
@@ -1106,16 +1609,114 @@ async function fetchFilteredFeeStructures() {
     });
   }
 
+  latestDisplayedFeeStructures = filteredData;
   renderFeeStructuresTable(filteredData);
   } catch (error) {
     const message = showFeeStructureError(error, "load");
-    if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
   }
 }
 
 let searchDebounceTimeout = null;
 
+let latestDisplayedFeeStructures = [];
+
+async function printAllDisplayedStructures() {
+  if (selectedStructureIds.size === 0) {
+    if (typeof showToast === "function") {
+      showToast("Select at least one fee structure to print.", "info");
+    }
+    return;
+  }
+
+  const structuresToPrint = latestDisplayedFeeStructures.filter((s) =>
+    selectedStructureIds.has(String(s.id)),
+  );
+
+  if (!structuresToPrint.length) {
+    if (typeof showToast === "function") {
+      showToast("No fee structures available to print.", "info");
+    }
+    return;
+  }
+
+  const btn = document.getElementById("printAllStructuresBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Preparing...`;
+  }
+
+  try {
+    const ids = structuresToPrint.map((s) => s.id).filter(Boolean);
+    const { data: allItems, error } = await supabaseClient
+      .from("fee_structure_items")
+      .select("fee_structure_id, fee_name, amount")
+      .in("fee_structure_id", ids);
+
+    if (error) throw error;
+
+    const itemsByStructure = new Map();
+    (allItems || []).forEach((item) => {
+      if (!itemsByStructure.has(item.fee_structure_id)) {
+        itemsByStructure.set(item.fee_structure_id, []);
+      }
+      itemsByStructure.get(item.fee_structure_id).push(item);
+    });
+
+    const payloads = structuresToPrint.map((s) => ({
+      academicYear: s.academic_years?.year_label || "N/A",
+      semester: s.terms?.name || "N/A",
+      className: s.classes?.name || "N/A",
+      currencyCode: s.currency_code,
+      status: s.status || "Active",
+      items: itemsByStructure.get(s.id) || [],
+      totalAmount: s.total_amount,
+    }));
+
+    if (payloads.length === 1) {
+      await printFeeStructureSheet(payloads[0]);
+    } else {
+      await printAllFeeStructuresSheet(payloads);
+    }
+  } catch (err) {
+    showFeeStructureError(err, "load", "fee structures for printing");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      updateStructureSelectionUI();
+    }
+  }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
+  const printAllBtn = document.getElementById("printAllStructuresBtn");
+  printAllBtn?.addEventListener("click", printAllDisplayedStructures);
+
+  const selectAllCheckbox = document.getElementById("selectAllStructures");
+  selectAllCheckbox?.addEventListener("change", (event) => {
+    const checked = event.target.checked;
+    document.querySelectorAll(".structure-select-checkbox").forEach((cb) => {
+      cb.checked = checked;
+      if (checked) {
+        selectedStructureIds.add(String(cb.value));
+      } else {
+        selectedStructureIds.delete(String(cb.value));
+      }
+    });
+    updateStructureSelectionUI();
+  });
+
+  const structuresBody = document.getElementById("feeStructuresBody");
+  structuresBody?.addEventListener("change", (event) => {
+    const checkbox = event.target.closest(".structure-select-checkbox");
+    if (!checkbox) return;
+    if (checkbox.checked) {
+      selectedStructureIds.add(String(checkbox.value));
+    } else {
+      selectedStructureIds.delete(String(checkbox.value));
+    }
+    updateStructureSelectionUI();
+  });
   const searchInput = document.getElementById("searchStructureInput");
   const semesterSelect = document.getElementById("filterSemesterSelect");
   const classSelect = document.getElementById("filterClassSelect");
