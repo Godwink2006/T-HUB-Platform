@@ -52,10 +52,11 @@ async function initMyTimetable() {
       return;
     }
 
-    await Promise.all([
-      loadTeacherPersonalSchedule(user.id),
-      setupTimetableFilters(schoolId),
-    ]);
+    setupTimetableFilters();
+    await loadTeacherPersonalSchedule(user.id, schoolId);
+    if (allCurrentLessons.length) {
+      applyTimetableFilters();
+    }
   } catch (err) {
     console.error("Timetable Load Error:", err);
     renderEmptyState("Failed to load timetable schedule.");
@@ -225,12 +226,12 @@ async function loadStudentClassSchedule(classId, schoolId) {
   allCurrentLessons = formattedLessons;
 }
 
-async function loadTeacherPersonalSchedule(teacherId) {
+async function loadTeacherPersonalSchedule(teacherId, schoolId) {
   document.getElementById("classMetaBanner")?.classList.add("hidden");
   document.getElementById("timetableSubtitle").textContent =
     "Your personal weekly teaching schedule";
 
-  const { data: lessons, error } = await supabaseClient
+  let query = supabaseClient
     .from("timetable_lessons")
     .select(
       `
@@ -244,7 +245,14 @@ async function loadTeacherPersonalSchedule(teacherId) {
     )
     .eq("teacher_id", teacherId);
 
+  if (schoolId) {
+    query = query.eq("school_id", schoolId);
+  }
+
+  const { data: lessons, error } = await query;
+
   if (error || !lessons || lessons.length === 0) {
+    allCurrentLessons = [];
     renderEmptyState("You have no assigned teaching periods.");
     return;
   }
@@ -374,7 +382,7 @@ function renderEmptyState(message) {
 
 let allCurrentLessons = [];
 
-async function setupTimetableFilters(schoolId) {
+function setupTimetableFilters() {
   const daySelect = document.getElementById("filterTimetableDays");
 
   if (daySelect && daySelect.options.length <= 1) {
@@ -387,21 +395,8 @@ async function setupTimetableFilters(schoolId) {
       daySelect.appendChild(opt);
     });
   }
-  const applyButton = document.getElementById("applyMyTimetableFilters");
-  if (applyButton) {
-    applyButton.removeEventListener("click", applyTimetableFilters);
-    applyButton.addEventListener("click", applyTimetableFilters);
-  }
-
-  if (allCurrentLessons.length) {
-    const container = document.getElementById("timetableCardsGrid");
-    if (container) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
-          <p>Choose a day, then select View timetable.</p>
-        </div>`;
-    }
+  if (daySelect) {
+    daySelect.onchange = applyTimetableFilters;
   }
 }
 
