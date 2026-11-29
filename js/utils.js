@@ -834,7 +834,10 @@ window.completeAuthWelcome = function () {
   } catch (error) {
     console.warn("Could not read the welcome screen start time:", error);
   }
-  if (!startedAt) return Promise.resolve();
+  if (!startedAt) {
+    window.clearAuthWelcome();
+    return Promise.resolve();
+  }
 
   const remainingMs = Math.max(0, 5000 - (Date.now() - startedAt));
   authWelcomeCompletionPromise = new Promise((resolve) => {
