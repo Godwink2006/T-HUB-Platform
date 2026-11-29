@@ -9,91 +9,56 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 async function initMyTimetable() {
   try {
-    const {
-      data: { user },
-      error: authError,
-    } = await supabaseClient.auth.getUser();
-
-    if (authError || !user) {
-      renderEmptyState("User session not found. Please log in.");
-      return;
+    let user = null;
+    let profile = null;
+    if (typeof window.getAuthContext === "function") {
+      const authCtx = await window.getAuthContext();
+      user = authCtx?.user || null;
+      profile = authCtx?.profile || null;
     }
 
-    const { data: profile, error: profileError } = await supabaseClient
-      .from("profiles")
-      .select("role, school_id")
-      .eq("id", user.id)
-      .single();
-
-    if (profileError || !profile) {
-      console.error("Profile Fetch Error:", profileError);
-      throw new Error("Could not retrieve user profile.");
-    }
-
-    const role = profile.role?.toLowerCase();
-    currentUserRole = role || "student";
-    const schoolId = profile.school_id;
-
-    if (role === "student") {
-      let enrollmentQuery = supabaseClient
-        .from("student_enrollments")
-        .select("enrollment_status")
-        .eq("student_id", user.id);
-      if (schoolId) enrollmentQuery = enrollmentQuery.eq("school_id", schoolId);
-
-      const { data: enrollments, error: enrollmentError } = await enrollmentQuery;
-      if (enrollmentError) throw enrollmentError;
-
-      const hasGraduatedEnrollment = (enrollments || []).some((enrollment) =>
-        ["graduated", "transferred", "transfered"].includes(
-          String(enrollment.enrollment_status || "").trim().toLowerCase(),
-        ),
-      );
-
-      if (hasGraduatedEnrollment) {
-        showGraduatedTimetableNotice();
+    if (!user) {
+      const {
+        data: { user: fetchedUser },
+        error: authError,
+      } = await supabaseClient.auth.getUser();
+      if (authError || !fetchedUser) {
+        renderEmptyState("User session not found. Please log in.");
         return;
       }
+      user = fetchedUser;
+    }
 
-      const { data: studentData, error: studentErr } = await supabaseClient
-        .from("students")
-        .select("class_id, school_id")
+    if (!profile) {
+      const { data: fetchedProfile, error: profileError } = await supabaseClient
+        .from("profiles")
+        .select("role, school_id")
         .eq("id", user.id)
         .single();
 
-      if (studentErr || !studentData?.class_id) {
-        console.error("Student fetch error:", studentErr);
-        renderEmptyState("You are not currently assigned to a class.");
-        return;
+      if (profileError || !fetchedProfile) {
+        console.error("Profile Fetch Error:", profileError);
+        throw new Error("Could not retrieve user profile.");
       }
-
-      await loadStudentClassSchedule(
-        studentData.class_id,
-        studentData.school_id || schoolId,
-      );
-
-      await setupTimetableFilters(studentData.school_id || schoolId);
-    } else if (role === "teacher") {
-      const { data: teacherData } = await supabaseClient
-        .from("teachers")
-        .select("id")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      const teacherId = teacherData?.id || user.id;
-      await loadTeacherPersonalSchedule(teacherId);
-
-      await setupTimetableFilters(schoolId);
-    } else {
-      renderEmptyState("Timetable access is not available for your role.");
+      profile = fetchedProfile;
     }
+
+    const role = profile.role?.toLowerCase();
+    currentUserRole = role || "teacher";
+    const schoolId = profile.school_id;
+
+    if (role !== "teacher") {
+      renderEmptyState("Timetable access is only available for teachers.");
+      return;
+    }
+
+    await Promise.all([
+      loadTeacherPersonalSchedule(user.id),
+      setupTimetableFilters(schoolId),
+    ]);
   } catch (err) {
     console.error("Timetable Load Error:", err);
     renderEmptyState("Failed to load timetable schedule.");
-  } finally {
-    document.body.classList.remove("timetable-access-checking");
-    const loading = document.getElementById("timetableAccessLoading");
-    if (loading) loading.hidden = true;
   }
 }
 
