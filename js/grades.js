@@ -991,7 +991,7 @@ async function loadGradesList(appendPage = false) {
     loadingIndicator.querySelector("span:last-child").textContent = message;
   };
   if (!append) {
-    setLoadingMessage("Loading 30 grade records…");
+    setLoadingMessage("Loading grade records…");
     if (loadingIndicator) loadingIndicator.hidden = false;
     tbody.setAttribute("aria-busy", "true");
   }
@@ -1736,11 +1736,16 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.disabled = false;
     }
   });
-
-  loadGradesList();
 });
 
 document.addEventListener("DOMContentLoaded", async () => {
+  const loadingIndicator = document.getElementById("gradesTableLoading");
+  if (loadingIndicator) {
+    const label = loadingIndicator.querySelector("span:last-child");
+    if (label) label.textContent = "Loading 30 grade records…";
+    loadingIndicator.hidden = false;
+  }
+
   if (typeof initGradeModalEventListeners === "function") {
     initGradeModalEventListeners();
   }
@@ -1750,6 +1755,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   initToolbarListeners();
   await populateToolbarDropdowns();
+  await loadGradesList();
 
   await loadAcademicContext();
   await populateClassOptions();
@@ -1924,12 +1930,19 @@ async function populateToolbarDropdowns() {
   const client = window.supabaseClient || supabaseClient;
 
   try {
+    const isGradeLookupActive = (status) =>
+      String(status || "").trim().toLowerCase() === "active";
+
     const [yearsResult, termsResult, assessmentsResult] = await Promise.all([
       client
         .from("academic_years")
-        .select("id, year_label")
+        .select("id, year_label, status")
         .order("year_label", { ascending: false }),
-      client.from("terms").select("id, name, academic_year_id").order("name"),
+      client
+        .from("terms")
+        .select("id, name, academic_year_id, status, is_archived, start_date")
+        .eq("is_archived", false)
+        .order("start_date", { ascending: true }),
       client.from("assessments").select("id, name, academic_year_id").order("name"),
     ]);
     if (yearsResult.error) throw yearsResult.error;
@@ -1940,20 +1953,75 @@ async function populateToolbarDropdowns() {
     const assessments = assessmentsResult.data || [];
     const renderTerms = () => {
       if (!termFilter) return;
+      const previousLabel =
+        termFilter.selectedOptions?.[0]?.textContent?.trim().toLowerCase() || "";
       const selectedTerm = termFilter.value;
       const selectedYear = yearFilter?.value;
-      const visibleTerms = selectedYear
-        ? terms.filter(
-            (term) => String(term.academic_year_id) === String(selectedYear),
-          )
-        : terms;
-      termFilter.innerHTML = `<option value="">All Semesters</option>`;
-      visibleTerms.forEach((term) =>
-        termFilter.appendChild(new Option(term.name, term.id)),
+
+      const sortedTerms = [...terms].sort((a, b) => {
+        const aYearMatch =
+          selectedYear && String(a.academic_year_id) === String(selectedYear)
+            ? 1
+            : 0;
+        const bYearMatch =
+          selectedYear && String(b.academic_year_id) === String(selectedYear)
+            ? 1
+            : 0;
+        if (bYearMatch !== aYearMatch) return bYearMatch - aYearMatch;
+
+        const aActive = isGradeLookupActive(a.status) ? 1 : 0;
+        const bActive = isGradeLookupActive(b.status) ? 1 : 0;
+        if (bActive !== aActive) return bActive - aActive;
+
+        return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+          numeric: true,
+          sensitivity: "base",
+        });
+      });
+
+      const uniqueByName = new Map();
+      sortedTerms.forEach((term) => {
+        const key = String(term.name || "").trim().toLowerCase();
+        if (key && !uniqueByName.has(key)) uniqueByName.set(key, term);
+      });
+
+      const dedupedTerms = [...uniqueByName.values()].sort((a, b) => {
+        const aActive = isGradeLookupActive(a.status) ? 1 : 0;
+        const bActive = isGradeLookupActive(b.status) ? 1 : 0;
+        if (bActive !== aActive) return bActive - aActive;
+
+        return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+          numeric: true,
+          sensitivity: "base",
+        });
+      });
+
+      if (!dedupedTerms.length) {
+        termFilter.replaceChildren(new Option("No Semesters", ""));
+        termFilter.disabled = true;
+        return;
+      }
+
+      termFilter.replaceChildren(
+        ...dedupedTerms.map((term) => new Option(term.name, String(term.id))),
       );
-      termFilter.disabled = visibleTerms.length === 0;
-      if (visibleTerms.some((term) => String(term.id) === selectedTerm)) {
-        termFilter.value = selectedTerm;
+      termFilter.disabled = false;
+
+      const matchById = dedupedTerms.find(
+        (term) => String(term.id) === String(selectedTerm),
+      );
+      const matchByName = previousLabel
+        ? dedupedTerms.find(
+            (term) =>
+              String(term.name || "").trim().toLowerCase() === previousLabel,
+          )
+        : null;
+      if (matchById) {
+        termFilter.value = String(matchById.id);
+      } else if (matchByName) {
+        termFilter.value = String(matchByName.id);
+      } else {
+        termFilter.selectedIndex = 0;
       }
     };
     const renderAssessments = () => {
@@ -1969,10 +2037,33 @@ async function populateToolbarDropdowns() {
       );
     };
     if (yearFilter && yearsResult.data) {
-      yearFilter.innerHTML = `<option value="">All Academic Years</option>`;
-      yearsResult.data.forEach((year) =>
-        yearFilter.appendChild(new Option(year.year_label, year.id)),
-      );
+      const yearsSorted = [...yearsResult.data]
+        .filter((yr) => String(yr.status || "").toLowerCase() !== "deleted")
+        .sort((a, b) => {
+          const activeDiff =
+            (isGradeLookupActive(b.status) ? 1 : 0) -
+            (isGradeLookupActive(a.status) ? 1 : 0);
+          if (activeDiff !== 0) return activeDiff;
+          return String(b.year_label || "").localeCompare(
+            String(a.year_label || ""),
+            undefined,
+            { numeric: true, sensitivity: "base" },
+          );
+        });
+      const uniqueYears = new Map();
+      yearsSorted.forEach((yr) => {
+        const key = String(yr.year_label || "").trim().toLowerCase();
+        if (key && !uniqueYears.has(key)) uniqueYears.set(key, yr);
+      });
+      const years = [...uniqueYears.values()];
+      if (years.length) {
+        yearFilter.replaceChildren(
+          ...years.map((year) => new Option(year.year_label, String(year.id))),
+        );
+        yearFilter.selectedIndex = 0;
+      } else {
+        yearFilter.replaceChildren(new Option("No Academic Years", ""));
+      }
     }
     renderTerms();
     renderAssessments();
@@ -2054,12 +2145,18 @@ async function populateToolbarDropdowns() {
           classFilter.disabled = true;
         } else {
           classFilter.disabled = false;
-          classFilter.innerHTML = `<option value="">All Classes</option>`;
+          classFilter.innerHTML = "";
           [...classMap.entries()]
-            .sort((a, b) => a[1].localeCompare(b[1]))
+            .sort((a, b) =>
+              a[1].localeCompare(b[1], undefined, {
+                numeric: true,
+                sensitivity: "base",
+              }),
+            )
             .forEach(([id, name]) => {
               classFilter.appendChild(new Option(name, id));
             });
+          classFilter.selectedIndex = 0;
         }
       }
 
@@ -2110,11 +2207,29 @@ async function populateToolbarDropdowns() {
       ]);
 
       if (classFilter && classRes.data) {
-        classFilter.disabled = false;
-        classFilter.innerHTML = `<option value="">All Classes</option>`;
-        classRes.data.forEach((c) => {
-          classFilter.appendChild(new Option(c.name, c.id));
-        });
+        const uniqueClasses = new Map();
+        [...classRes.data]
+          .sort((a, b) =>
+            String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+              numeric: true,
+              sensitivity: "base",
+            }),
+          )
+          .forEach((c) => {
+            const key = String(c.name || "").trim().toLowerCase();
+            if (key && !uniqueClasses.has(key)) uniqueClasses.set(key, c);
+          });
+        const classes = [...uniqueClasses.values()];
+        if (classes.length) {
+          classFilter.disabled = false;
+          classFilter.replaceChildren(
+            ...classes.map((c) => new Option(c.name, c.id)),
+          );
+          classFilter.selectedIndex = 0;
+        } else {
+          classFilter.disabled = true;
+          classFilter.replaceChildren(new Option("No Active Classes", ""));
+        }
       }
 
       if (subjectFilter && subjectRes.data) {
