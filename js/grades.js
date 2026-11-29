@@ -1742,7 +1742,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const loadingIndicator = document.getElementById("gradesTableLoading");
   if (loadingIndicator) {
     const label = loadingIndicator.querySelector("span:last-child");
-    if (label) label.textContent = "Loading 30 grade records…";
+    if (label) label.textContent = "Loading grade records…";
     loadingIndicator.hidden = false;
   }
 
