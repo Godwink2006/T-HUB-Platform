@@ -241,10 +241,24 @@ function escapeHtml(str) {
 
 async function finishDashboardAccessCheck() {
   await window.completeAuthWelcome?.();
+  document.documentElement.classList.remove("auth-welcome-open");
+  document.documentElement.classList.remove("announcement-delete-open");
   document.body.classList.remove("dashboard-auth-checking");
   document.body.classList.remove("dashboard-auth-error-open");
+  document.body.style.overflow = "";
   document.getElementById("dashboardAuthLoading")?.remove();
 }
+
+window.addEventListener("pageshow", () => {
+  document.documentElement.classList.remove("announcement-delete-open");
+  if (!sessionStorage.getItem("tHubAuthWelcomeStartedAt")) {
+    document.documentElement.classList.remove("auth-welcome-open");
+  }
+  if (typeof unLockBodyScroll === "function") {
+    unLockBodyScroll();
+  }
+  document.body.style.overflow = "";
+});
 
 function getDashboardErrorMessage(error, action = "load this dashboard information") {
   const code = String(error?.code || "").toUpperCase();
