@@ -890,7 +890,7 @@ async function loadAttendanceTable(options = {}) {
   } else {
     attendanceOffset = 0;
     attendanceHasMore = false;
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">Loading 30 attendance records...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">Loading attendance records...</td></tr>`;
   }
 
   try {
@@ -902,6 +902,11 @@ async function loadAttendanceTable(options = {}) {
       return;
     }
     if (!profile?.school_id) throw new Error("Your account is not linked to a school.");
+
+    if (!attendanceFiltersInitialized) {
+      await loadAttendanceFilterLookups(profile.school_id);
+      attendanceFiltersInitialized = true;
+    }
 
     let query = supabaseClient.from("attendance").select(
       `
@@ -957,13 +962,8 @@ async function loadAttendanceTable(options = {}) {
 
     if (append) {
       allAttendanceList.push(...page);
-      page.forEach(addAttendanceFilterOptionsForRecord);
     } else {
       allAttendanceList = page;
-      if (!attendanceFiltersInitialized) {
-        populateAttendanceFilters(allAttendanceList);
-        attendanceFiltersInitialized = true;
-      }
     }
 
     setupAttendanceFilterListeners();
@@ -1050,17 +1050,204 @@ function populateAttendanceFilters(records) {
   });
 }
 
+let attendanceAllTerms = [];
+
+function isAttendanceLookupActive(status) {
+  return String(status || "").trim().toLowerCase() === "active";
+}
+
+function populateAttendanceTermFilterForYear(yearId) {
+  const termSelect = document.getElementById("attendanceSemesterFilter");
+  if (!termSelect) return;
+
+  const previousLabel =
+    termSelect.selectedOptions?.[0]?.textContent?.trim().toLowerCase() || "";
+  const previousValue = termSelect.value;
+
+  const sortedTerms = [...attendanceAllTerms].sort((a, b) => {
+    const aYearMatch =
+      yearId && String(a.academic_year_id) === String(yearId) ? 1 : 0;
+    const bYearMatch =
+      yearId && String(b.academic_year_id) === String(yearId) ? 1 : 0;
+    if (bYearMatch !== aYearMatch) return bYearMatch - aYearMatch;
+
+    const aActive = isAttendanceLookupActive(a.status) ? 1 : 0;
+    const bActive = isAttendanceLookupActive(b.status) ? 1 : 0;
+    if (bActive !== aActive) return bActive - aActive;
+
+    return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+
+  const uniqueByName = new Map();
+  sortedTerms.forEach((term) => {
+    const key = String(term.name || "").trim().toLowerCase();
+    if (key && !uniqueByName.has(key)) uniqueByName.set(key, term);
+  });
+
+  const dedupedTerms = [...uniqueByName.values()].sort((a, b) => {
+    const aActive = isAttendanceLookupActive(a.status) ? 1 : 0;
+    const bActive = isAttendanceLookupActive(b.status) ? 1 : 0;
+    if (bActive !== aActive) return bActive - aActive;
+
+    return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+
+  if (!dedupedTerms.length) {
+    termSelect.replaceChildren(new Option("No Semesters", ""));
+    return;
+  }
+
+  termSelect.replaceChildren(
+    ...dedupedTerms.map((term) => new Option(term.name, String(term.id))),
+  );
+
+  const matchById = dedupedTerms.find(
+    (t) => String(t.id) === String(previousValue),
+  );
+  const matchByName = previousLabel
+    ? dedupedTerms.find(
+        (t) => String(t.name || "").trim().toLowerCase() === previousLabel,
+      )
+    : null;
+  if (matchById) {
+    termSelect.value = String(matchById.id);
+  } else if (matchByName) {
+    termSelect.value = String(matchByName.id);
+  } else {
+    termSelect.selectedIndex = 0;
+  }
+}
+
+async function loadAttendanceFilterLookups(schoolId) {
+  const classSelect = document.getElementById("attendanceClassFilter");
+  const subjectSelect = document.getElementById("attendanceSubjectFilter");
+  const yearSelect = document.getElementById("attendanceAcademicYearFilter");
+  if (!classSelect || !subjectSelect || !yearSelect || !schoolId) return;
+
+  const [yearsRes, termsRes, classesRes, subjectsRes] = await Promise.all([
+    supabaseClient
+      .from("academic_years")
+      .select("id, year_label, status")
+      .eq("school_id", schoolId)
+      .order("year_label", { ascending: false }),
+    supabaseClient
+      .from("terms")
+      .select("id, name, academic_year_id, status, is_archived, start_date")
+      .eq("school_id", schoolId)
+      .eq("is_archived", false)
+      .order("start_date", { ascending: true }),
+    supabaseClient
+      .from("classes")
+      .select("id, name, status, is_archived")
+      .eq("school_id", schoolId)
+      .eq("is_archived", false)
+      .order("name", { ascending: true }),
+    supabaseClient
+      .from("subjects")
+      .select("id, name, status, is_archived")
+      .eq("school_id", schoolId)
+      .eq("is_archived", false)
+      .order("name", { ascending: true }),
+  ]);
+
+  if (yearsRes.error) throw yearsRes.error;
+  if (termsRes.error) throw termsRes.error;
+  if (classesRes.error) throw classesRes.error;
+  if (subjectsRes.error) throw subjectsRes.error;
+
+  const yearsSorted = (yearsRes.data || [])
+    .filter((yr) => String(yr.status || "").toLowerCase() !== "deleted")
+    .sort((a, b) => {
+      const activeDiff =
+        (isAttendanceLookupActive(b.status) ? 1 : 0) -
+        (isAttendanceLookupActive(a.status) ? 1 : 0);
+      if (activeDiff !== 0) return activeDiff;
+      return String(b.year_label || "").localeCompare(
+        String(a.year_label || ""),
+        undefined,
+        { numeric: true, sensitivity: "base" },
+      );
+    });
+  const uniqueYears = new Map();
+  yearsSorted.forEach((yr) => {
+    const key = String(yr.year_label || "").trim().toLowerCase();
+    if (key && !uniqueYears.has(key)) uniqueYears.set(key, yr);
+  });
+  const years = [...uniqueYears.values()];
+  if (years.length) {
+    yearSelect.replaceChildren(
+      ...years.map((yr) => new Option(yr.year_label, String(yr.id))),
+    );
+    yearSelect.selectedIndex = 0;
+  } else {
+    yearSelect.replaceChildren(new Option("No Academic Years", ""));
+  }
+
+  attendanceAllTerms = termsRes.data || [];
+  populateAttendanceTermFilterForYear(yearSelect.value);
+
+  const classesSorted = (classesRes.data || []).sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+  );
+  const uniqueClasses = new Map();
+  classesSorted.forEach((cls) => {
+    const key = String(cls.name || "").trim().toLowerCase();
+    if (key && !uniqueClasses.has(key)) uniqueClasses.set(key, cls);
+  });
+  const classes = [...uniqueClasses.values()];
+  if (classes.length) {
+    classSelect.replaceChildren(
+      ...classes.map((cls) => new Option(cls.name || "Class", String(cls.id))),
+    );
+    classSelect.selectedIndex = 0;
+  } else {
+    classSelect.replaceChildren(new Option("No Classes", ""));
+  }
+
+  const subjectsSorted = (subjectsRes.data || []).sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+  );
+  const uniqueSubjects = new Map();
+  subjectsSorted.forEach((sub) => {
+    const key = String(sub.name || "").trim().toLowerCase();
+    if (key && !uniqueSubjects.has(key)) uniqueSubjects.set(key, sub);
+  });
+  const subjects = [...uniqueSubjects.values()];
+  subjectSelect.replaceChildren(
+    new Option("All Subjects", "all"),
+    ...subjects.map((sub) => new Option(sub.name || "Subject", String(sub.id))),
+  );
+}
+
 function setupAttendanceFilterListeners() {
   const searchInput = document.getElementById("attendanceSearchInput");
   const filterIds = [
     "attendanceClassFilter",
     "attendanceSubjectFilter",
-    "attendanceAcademicYearFilter",
     "attendanceSemesterFilter",
     "attendanceStatusFilter",
     "attendanceDateFilter",
   ];
   if (searchInput) searchInput.oninput = applyAttendanceFilters;
+  const yearSelect = document.getElementById("attendanceAcademicYearFilter");
+  if (yearSelect) {
+    yearSelect.onchange = () => {
+      populateAttendanceTermFilterForYear(yearSelect.value);
+      loadAttendanceTable();
+    };
+  }
   filterIds.forEach((id) => {
     const select = document.getElementById(id);
     if (select) select.onchange = () => loadAttendanceTable();
