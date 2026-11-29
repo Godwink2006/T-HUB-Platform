@@ -1,5 +1,7 @@
 let parentInviteStudents = [];
 let parentInviteLinks = [];
+const PARENT_LINKS_PAGE_SIZE = 30;
+let parentLinksVisibleCount = PARENT_LINKS_PAGE_SIZE;
 document.addEventListener("DOMContentLoaded", initializeParentInvitations);
 
 async function initializeParentInvitations() {
@@ -56,9 +58,17 @@ async function initializeParentInvitations() {
     );
     document
       .getElementById("parentLinkSearch")
-      ?.addEventListener("input", (event) =>
-        renderParentLinks(event.currentTarget.value),
-      );
+      ?.addEventListener("input", (event) => {
+        parentLinksVisibleCount = PARENT_LINKS_PAGE_SIZE;
+        renderParentLinks(event.currentTarget.value);
+      });
+    document
+      .getElementById("nextParentLinksPage")
+      ?.addEventListener("click", () => {
+        parentLinksVisibleCount += PARENT_LINKS_PAGE_SIZE;
+        const linkSearch = document.getElementById("parentLinkSearch");
+        renderParentLinks(linkSearch?.value || "");
+      });
     await loadParentLinks();
   } catch (error) {
     console.error("Could not initialize parent invitations:", error);
@@ -104,6 +114,7 @@ async function loadParentLinks() {
       throw new Error(data?.message || "Could not load parent links.");
 
     parentInviteLinks = data.links || [];
+    parentLinksVisibleCount = PARENT_LINKS_PAGE_SIZE;
     const search = document.getElementById("parentLinkSearch");
     if (search) search.hidden = parentInviteLinks.length === 0;
     renderParentLinks(search?.value || "");
@@ -120,9 +131,11 @@ async function loadParentLinks() {
 
 function renderParentLinks(query = "") {
   const list = document.getElementById("parentLinksList");
+  const nextButton = document.getElementById("nextParentLinksPage");
   if (!list) return;
 
   if (!parentInviteLinks.length) {
+    if (nextButton) nextButton.hidden = true;
     list.innerHTML =
       '<p class="parent-state">No active parent links for this school.</p>';
     return;
@@ -133,16 +146,22 @@ function renderParentLinks(query = "") {
   );
 
   if (!links.length) {
+    if (nextButton) nextButton.hidden = true;
     list.innerHTML =
       '<p class="parent-state">No parent links match your search.</p>';
     return;
+  }
+
+  const visibleLinks = links.slice(0, parentLinksVisibleCount);
+  if (nextButton) {
+    nextButton.hidden = links.length <= parentLinksVisibleCount;
   }
 
   const DEFAULT_AVATAR =
     "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' width='44' height='44'><circle cx='64' cy='64' r='64' fill='%23E4E6EB'/><circle cx='64' cy='46' r='22' fill='%23B0B3B8'/><path d='M24 112c0-22 18-40 40-40s40 18 40 40' fill='%23B0B3B8'/></svg>";
 
   list.replaceChildren(
-    ...links.map((link) => {
+    ...visibleLinks.map((link) => {
       const row = document.createElement("div");
       row.className = "parent-link-row";
 
