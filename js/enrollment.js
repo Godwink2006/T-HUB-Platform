@@ -136,31 +136,48 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  const enrollmentFilterIds = [
-    "enrollmentSearch",
-    "filterAcademicYear",
-    "filterSemester",
-    "filterStatus",
-    "filterClass",
-  ];
+  document
+    .getElementById("enrollmentSearch")
+    ?.addEventListener("input", applyEnrollmentFilters);
 
-  enrollmentFilterIds.forEach((id) => {
-    document
-      .getElementById(id)
-      ?.addEventListener(
-        id === "enrollmentSearch" ? "input" : "change",
-        applyEnrollmentFilters,
+  document
+    .getElementById("filterAcademicYear")
+    ?.addEventListener("change", () => {
+      populateEnrollmentTermFilterForYear(
+        document.getElementById("filterAcademicYear")?.value || "",
       );
+      if (typeof loadStudentEnrollments === "function") {
+        loadStudentEnrollments();
+      }
+    });
+
+  ["filterSemester", "filterStatus", "filterClass"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", () => {
+      if (typeof loadStudentEnrollments === "function") {
+        loadStudentEnrollments();
+      }
+    });
   });
 
   document
     .getElementById("clearEnrollmentFilters")
     ?.addEventListener("click", () => {
-      enrollmentFilterIds.forEach((id) => {
+      const searchEl = document.getElementById("enrollmentSearch");
+      if (searchEl) searchEl.value = "";
+      const statusEl = document.getElementById("filterStatus");
+      if (statusEl) statusEl.value = "";
+      ["filterAcademicYear", "filterClass"].forEach((id) => {
         const field = document.getElementById(id);
-        if (field) field.value = "";
+        if (field && field.options.length > 0) field.selectedIndex = 0;
       });
-      applyEnrollmentFilters();
+      populateEnrollmentTermFilterForYear(
+        document.getElementById("filterAcademicYear")?.value || "",
+      );
+      const termEl = document.getElementById("filterSemester");
+      if (termEl && termEl.options.length > 0) termEl.selectedIndex = 0;
+      if (typeof loadStudentEnrollments === "function") {
+        loadStudentEnrollments();
+      }
     });
 
   function applyEnrollmentFilters() {
@@ -185,7 +202,9 @@ document.addEventListener("DOMContentLoaded", () => {
         matchesSearch &&
         (!filters.year || row.dataset.year === filters.year) &&
         (!filters.semester || row.dataset.semester === filters.semester) &&
-        (!filters.status || row.dataset.status === filters.status) &&
+        (!filters.status ||
+          String(row.dataset.status || "").toLowerCase() ===
+            String(filters.status).toLowerCase()) &&
         (!filters.className || row.dataset.className === filters.className);
       row.hidden = !matches;
       if (matches) visibleCount += 1;
@@ -2715,11 +2734,23 @@ async function loadStudentEnrollments(options = {}) {
   }
 
   try {
-    const { data: page, error: enrollError } = await supabaseClient
+    const selectedYearId =
+      document.getElementById("filterAcademicYear")?.value || "";
+    const selectedTermId =
+      document.getElementById("filterSemester")?.value || "";
+    const selectedClassId =
+      document.getElementById("filterClass")?.value || "";
+    const selectedStatus =
+      document.getElementById("filterStatus")?.value || "";
+
+    let enrollQuery = supabaseClient
       .from("student_enrollments")
       .select(`
         id,
         student_id,
+        class_id,
+        academic_year_id,
+        term_id,
         enrollment_status,
         student_name_snapshot,
         student_code_snapshot,
@@ -2727,7 +2758,22 @@ async function loadStudentEnrollments(options = {}) {
         classes (name),
         academic_years (year_label),
         terms (name)
-      `)
+      `);
+
+    if (selectedYearId) {
+      enrollQuery = enrollQuery.eq("academic_year_id", selectedYearId);
+    }
+    if (selectedTermId) {
+      enrollQuery = enrollQuery.eq("term_id", selectedTermId);
+    }
+    if (selectedClassId) {
+      enrollQuery = enrollQuery.eq("class_id", selectedClassId);
+    }
+    if (selectedStatus) {
+      enrollQuery = enrollQuery.ilike("enrollment_status", selectedStatus);
+    }
+
+    const { data: page, error: enrollError } = await enrollQuery
       .order("id", { ascending: false })
       .range(enrollmentOffset, enrollmentOffset + ENROLLMENTS_PAGE_SIZE);
 
@@ -2740,13 +2786,7 @@ async function loadStudentEnrollments(options = {}) {
 
     if (!append && visibleEnrollments.length === 0) {
       tbody.innerHTML =
-        '<tr><td colspan="6" style="text-align: center;">No enrollments found in the database.</td></tr>';
-      [
-        ["filterAcademicYear", "All academic years"],
-        ["filterSemester", "All semesters"],
-        ["filterStatus", "All statuses"],
-        ["filterClass", "All classes"],
-      ].forEach(([id, label]) => window.populateEnrollmentFilter(id, [], label));
+        '<tr><td colspan="6" style="text-align: center;">No enrollments match the selected filters.</td></tr>';
       const resultCount = document.getElementById("enrollmentResultCount");
       if (resultCount) resultCount.textContent = "0 enrollments";
       window.updateEnrollmentSelectionState();
@@ -2776,27 +2816,6 @@ async function loadStudentEnrollments(options = {}) {
       ? loadedEnrollments.concat(visibleEnrollments)
       : visibleEnrollments;
 
-    window.populateEnrollmentFilter(
-      "filterAcademicYear",
-      loadedEnrollments.map((enr) => enr.academic_years?.year_label || "N/A"),
-      "All academic years",
-    );
-    window.populateEnrollmentFilter(
-      "filterSemester",
-      loadedEnrollments.map((enr) => enr.terms?.name || "N/A"),
-      "All semesters",
-    );
-    window.populateEnrollmentFilter(
-      "filterStatus",
-      loadedEnrollments.map((enr) => enr.enrollment_status || "Normal"),
-      "All statuses",
-    );
-    window.populateEnrollmentFilter(
-      "filterClass",
-      loadedEnrollments.map((enr) => enr.classes?.name || "N/A"),
-      "All classes",
-    );
-
     const rowsHTML = visibleEnrollments
       .map((enr) => {
         const studentName =
@@ -2823,10 +2842,10 @@ async function loadStudentEnrollments(options = {}) {
         <tr
           data-enrollment-row
           data-search="${escapeHtml(searchText.toLowerCase())}"
-          data-year="${escapeHtml(academicYearName)}"
-          data-semester="${escapeHtml(termName)}"
+          data-year="${escapeHtml(enr.academic_year_id || "")}"
+          data-semester="${escapeHtml(enr.term_id || "")}"
           data-status="${escapeHtml(enrollmentStatus)}"
-          data-class-name="${escapeHtml(className)}"
+          data-class-name="${escapeHtml(enr.class_id || "")}"
         >
           <td>
             <input
@@ -2895,4 +2914,180 @@ function escapeHtml(str) {
     .replace(/'/g, "&#039;");
 }
 
-document.addEventListener("DOMContentLoaded", loadStudentEnrollments);
+let enrollmentAllTerms = [];
+
+function isEnrollmentLookupActive(status) {
+  return String(status || "").trim().toLowerCase() === "active";
+}
+
+function populateEnrollmentTermFilterForYear(yearId) {
+  const termSelect = document.getElementById("filterSemester");
+  if (!termSelect) return;
+
+  const previousLabel =
+    termSelect.selectedOptions?.[0]?.textContent?.trim().toLowerCase() || "";
+  const previousValue = termSelect.value;
+
+  const sortedTerms = [...enrollmentAllTerms].sort((a, b) => {
+    const aYearMatch = yearId && String(a.academic_year_id) === String(yearId) ? 1 : 0;
+    const bYearMatch = yearId && String(b.academic_year_id) === String(yearId) ? 1 : 0;
+    if (bYearMatch !== aYearMatch) return bYearMatch - aYearMatch;
+
+    const aActive = isEnrollmentLookupActive(a.status) ? 1 : 0;
+    const bActive = isEnrollmentLookupActive(b.status) ? 1 : 0;
+    if (bActive !== aActive) return bActive - aActive;
+
+    return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+
+  const uniqueByName = new Map();
+  sortedTerms.forEach((term) => {
+    const key = String(term.name || "").trim().toLowerCase();
+    if (key && !uniqueByName.has(key)) uniqueByName.set(key, term);
+  });
+
+  const dedupedTerms = [...uniqueByName.values()].sort((a, b) => {
+    const aActive = isEnrollmentLookupActive(a.status) ? 1 : 0;
+    const bActive = isEnrollmentLookupActive(b.status) ? 1 : 0;
+    if (bActive !== aActive) return bActive - aActive;
+
+    return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+
+  if (!dedupedTerms.length) {
+    termSelect.replaceChildren(new Option("No semesters", ""));
+    return;
+  }
+
+  termSelect.replaceChildren(
+    ...dedupedTerms.map((term) => new Option(term.name, String(term.id))),
+  );
+
+  const matchById = dedupedTerms.find(
+    (t) => String(t.id) === String(previousValue),
+  );
+  const matchByName = previousLabel
+    ? dedupedTerms.find(
+        (t) => String(t.name || "").trim().toLowerCase() === previousLabel,
+      )
+    : null;
+  if (matchById) {
+    termSelect.value = String(matchById.id);
+  } else if (matchByName) {
+    termSelect.value = String(matchByName.id);
+  } else {
+    termSelect.selectedIndex = 0;
+  }
+}
+
+async function loadEnrollmentFilterLookups() {
+  const yearSelect = document.getElementById("filterAcademicYear");
+  const classSelect = document.getElementById("filterClass");
+  if (!yearSelect || !classSelect) return;
+
+  const {
+    data: { user },
+  } = await supabaseClient.auth.getUser();
+  if (!user) return;
+
+  const { data: profile, error: profileErr } = await supabaseClient
+    .from("profiles")
+    .select("school_id")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileErr || !profile?.school_id) return;
+
+  const schoolId = profile.school_id;
+  const [yearsRes, termsRes, classesRes] = await Promise.all([
+    supabaseClient
+      .from("academic_years")
+      .select("id, year_label, status")
+      .eq("school_id", schoolId)
+      .order("year_label", { ascending: false }),
+    supabaseClient
+      .from("terms")
+      .select("id, name, academic_year_id, status, is_archived, start_date")
+      .eq("school_id", schoolId)
+      .eq("is_archived", false)
+      .order("start_date", { ascending: true }),
+    supabaseClient
+      .from("classes")
+      .select("id, name, status, is_archived")
+      .eq("school_id", schoolId)
+      .eq("is_archived", false)
+      .order("name", { ascending: true }),
+  ]);
+
+  if (yearsRes.error) throw yearsRes.error;
+  if (termsRes.error) throw termsRes.error;
+  if (classesRes.error) throw classesRes.error;
+
+  const yearsSorted = (yearsRes.data || [])
+    .filter((yr) => String(yr.status || "").toLowerCase() !== "deleted")
+    .sort((a, b) => {
+      const activeDiff =
+        (isEnrollmentLookupActive(b.status) ? 1 : 0) -
+        (isEnrollmentLookupActive(a.status) ? 1 : 0);
+      if (activeDiff !== 0) return activeDiff;
+      return String(b.year_label || "").localeCompare(
+        String(a.year_label || ""),
+        undefined,
+        { numeric: true, sensitivity: "base" },
+      );
+    });
+  const uniqueYears = new Map();
+  yearsSorted.forEach((yr) => {
+    const key = String(yr.year_label || "").trim().toLowerCase();
+    if (key && !uniqueYears.has(key)) uniqueYears.set(key, yr);
+  });
+  const years = [...uniqueYears.values()];
+
+  if (years.length) {
+    yearSelect.replaceChildren(
+      ...years.map((yr) => new Option(yr.year_label, String(yr.id))),
+    );
+    yearSelect.selectedIndex = 0;
+  } else {
+    yearSelect.replaceChildren(new Option("No academic years", ""));
+  }
+
+  enrollmentAllTerms = termsRes.data || [];
+  populateEnrollmentTermFilterForYear(yearSelect.value);
+
+  const classesSorted = (classesRes.data || []).sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+  );
+  const uniqueClasses = new Map();
+  classesSorted.forEach((cls) => {
+    const key = String(cls.name || "").trim().toLowerCase();
+    if (key && !uniqueClasses.has(key)) uniqueClasses.set(key, cls);
+  });
+  const classes = [...uniqueClasses.values()];
+
+  if (classes.length) {
+    classSelect.replaceChildren(
+      ...classes.map((cls) => new Option(cls.name || "Class", String(cls.id))),
+    );
+    classSelect.selectedIndex = 0;
+  } else {
+    classSelect.replaceChildren(new Option("No classes", ""));
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    await loadEnrollmentFilterLookups();
+  } catch (err) {
+    console.error("Error loading enrollment filters:", err);
+  }
+  await loadStudentEnrollments();
+});

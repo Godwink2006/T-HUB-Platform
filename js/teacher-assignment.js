@@ -73,8 +73,123 @@ function showTeacherAssignmentError(error, action = "load") {
   return message;
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  loadAssignmentsTable();
+function isAssignmentLookupActive(status) {
+  return String(status || "").trim().toLowerCase() === "active";
+}
+
+async function loadAssignmentFilterLookups() {
+  const subjectSelect = document.getElementById("filterSubject");
+  const classSelect = document.getElementById("filterClass");
+  const yearSelect = document.getElementById("filterAcademicYear");
+  if (!subjectSelect || !classSelect || !yearSelect) return;
+
+  if (!window.supabaseClient) return;
+  const schoolId = await getCurrentUserSchoolId();
+
+  let yearsQuery = window.supabaseClient
+    .from("academic_years")
+    .select("id, year_label, status")
+    .order("year_label", { ascending: false });
+  let classesQuery = window.supabaseClient
+    .from("classes")
+    .select("id, name, status, is_archived")
+    .eq("is_archived", false)
+    .order("name", { ascending: true });
+  let subjectsQuery = window.supabaseClient
+    .from("subjects")
+    .select("id, name, status, is_archived")
+    .eq("is_archived", false)
+    .order("name", { ascending: true });
+
+  if (schoolId) {
+    yearsQuery = yearsQuery.eq("school_id", schoolId);
+    classesQuery = classesQuery.eq("school_id", schoolId);
+    subjectsQuery = subjectsQuery.eq("school_id", schoolId);
+  }
+
+  const [yearsRes, classesRes, subjectsRes] = await Promise.all([
+    yearsQuery,
+    classesQuery,
+    subjectsQuery,
+  ]);
+  if (yearsRes.error) throw yearsRes.error;
+  if (classesRes.error) throw classesRes.error;
+  if (subjectsRes.error) throw subjectsRes.error;
+
+  const yearsSorted = (yearsRes.data || [])
+    .filter((yr) => String(yr.status || "").toLowerCase() !== "deleted")
+    .sort((a, b) => {
+      const activeDiff =
+        (isAssignmentLookupActive(b.status) ? 1 : 0) -
+        (isAssignmentLookupActive(a.status) ? 1 : 0);
+      if (activeDiff !== 0) return activeDiff;
+      return String(b.year_label || "").localeCompare(
+        String(a.year_label || ""),
+        undefined,
+        { numeric: true, sensitivity: "base" },
+      );
+    });
+  const uniqueYears = new Map();
+  yearsSorted.forEach((yr) => {
+    const key = String(yr.year_label || "").trim().toLowerCase();
+    if (key && !uniqueYears.has(key)) uniqueYears.set(key, yr);
+  });
+  const years = [...uniqueYears.values()];
+  if (years.length) {
+    yearSelect.replaceChildren(
+      ...years.map((yr) => new Option(yr.year_label, String(yr.id))),
+    );
+    yearSelect.selectedIndex = 0;
+  } else {
+    yearSelect.replaceChildren(new Option("No academic years", ""));
+  }
+
+  const classesSorted = (classesRes.data || []).sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+  );
+  const uniqueClasses = new Map();
+  classesSorted.forEach((cls) => {
+    const key = String(cls.name || "").trim().toLowerCase();
+    if (key && !uniqueClasses.has(key)) uniqueClasses.set(key, cls);
+  });
+  const classes = [...uniqueClasses.values()];
+  if (classes.length) {
+    classSelect.replaceChildren(
+      ...classes.map((cls) => new Option(cls.name || "Class", String(cls.id))),
+    );
+    classSelect.selectedIndex = 0;
+  } else {
+    classSelect.replaceChildren(new Option("No classes", ""));
+  }
+
+  const subjectsSorted = (subjectsRes.data || []).sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+  );
+  const uniqueSubjects = new Map();
+  subjectsSorted.forEach((sub) => {
+    const key = String(sub.name || "").trim().toLowerCase();
+    if (key && !uniqueSubjects.has(key)) uniqueSubjects.set(key, sub);
+  });
+  const subjects = [...uniqueSubjects.values()];
+  subjectSelect.replaceChildren(
+    new Option("All Subjects", ""),
+    ...subjects.map((sub) => new Option(sub.name || "Subject", String(sub.id))),
+  );
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    await loadAssignmentFilterLookups();
+  } catch (err) {
+    console.error("Error loading assignment filter lookups:", err);
+  }
+  await loadAssignmentsTable();
 });
 
 function openModal(modal) {
@@ -744,8 +859,29 @@ async function loadAssignmentsTable(options = {}) {
       `,
       );
 
+    const selectedSubjectId =
+      document.getElementById("filterSubject")?.value || "";
+    const selectedClassId =
+      document.getElementById("filterClass")?.value || "";
+    const selectedYearId =
+      document.getElementById("filterAcademicYear")?.value || "";
+    const selectedStatus =
+      document.getElementById("filterStatus")?.value || "";
+
     if (schoolId) {
       query = query.eq("school_id", schoolId);
+    }
+    if (selectedSubjectId) {
+      query = query.eq("subject_id", selectedSubjectId);
+    }
+    if (selectedClassId) {
+      query = query.eq("class_id", selectedClassId);
+    }
+    if (selectedYearId) {
+      query = query.eq("academic_year_id", selectedYearId);
+    }
+    if (selectedStatus) {
+      query = query.ilike("status", selectedStatus);
     }
 
     const { data: assignments, error } = await query
@@ -762,8 +898,6 @@ async function loadAssignmentsTable(options = {}) {
     globalAssignmentsData = append
       ? globalAssignmentsData.concat(visiblePage)
       : visiblePage;
-
-    populateFilterDropdowns(globalAssignmentsData);
 
     filterAssignments();
   } catch (err) {
@@ -1018,10 +1152,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (searchInput) searchInput.addEventListener("input", filterAssignments);
   if (filterSubject)
-    filterSubject.addEventListener("change", filterAssignments);
-  if (filterClass) filterClass.addEventListener("change", filterAssignments);
-  if (filterYear) filterYear.addEventListener("change", filterAssignments);
-  if (filterStatus) filterStatus.addEventListener("change", filterAssignments);
+    filterSubject.addEventListener("change", () => loadAssignmentsTable());
+  if (filterClass)
+    filterClass.addEventListener("change", () => loadAssignmentsTable());
+  if (filterYear)
+    filterYear.addEventListener("change", () => loadAssignmentsTable());
+  if (filterStatus)
+    filterStatus.addEventListener("change", () => loadAssignmentsTable());
   if (nextButton) {
     nextButton.addEventListener("click", () => loadAssignmentsTable({ append: true }));
   }

@@ -91,6 +91,26 @@ function clearDraftStorage() {
     }
   }
 
+  let dropdownDataLoaded = false;
+  let dropdownDataPromise = null;
+
+  function ensureDropdownDataLoaded() {
+    if (dropdownDataLoaded) return Promise.resolve();
+    if (dropdownDataPromise) return dropdownDataPromise;
+    dropdownDataPromise = loadDropdownData()
+      .then(() => {
+        dropdownDataLoaded = true;
+      })
+      .catch((err) => {
+        dropdownDataLoaded = false;
+        throw err;
+      })
+      .finally(() => {
+        dropdownDataPromise = null;
+      });
+    return dropdownDataPromise;
+  }
+
   async function loadDropdownData() {
     try {
       const [
@@ -429,9 +449,11 @@ function clearDraftStorage() {
       state.editingTimetableId = timetableId;
 
       const [
+        ,
         { data: timetable, error: ttErr },
         { data: lessons, error: lessonsErr },
       ] = await Promise.all([
+        ensureDropdownDataLoaded(),
         supabaseClient
           .from("timetables")
           .select("id, status, class_id, academic_year_id, academic_years(id, year_label)")
@@ -504,6 +526,48 @@ function clearDraftStorage() {
     }
   }
 
+  async function loadTimetableFilterLookups() {
+    const yearSelect = getEl("academicYearFilter");
+    if (!yearSelect || !state.schoolId) return;
+
+    const { data, error } = await supabaseClient
+      .from("academic_years")
+      .select("id, year_label, status")
+      .eq("school_id", state.schoolId)
+      .order("year_label", { ascending: false });
+
+    if (error) throw error;
+
+    const sorted = (data || [])
+      .filter((yr) => String(yr.status || "").toLowerCase() !== "deleted")
+      .sort((a, b) => {
+        const aActive = String(a.status || "").trim().toLowerCase() === "active" ? 1 : 0;
+        const bActive = String(b.status || "").trim().toLowerCase() === "active" ? 1 : 0;
+        if (bActive !== aActive) return bActive - aActive;
+        return String(b.year_label || "").localeCompare(
+          String(a.year_label || ""),
+          undefined,
+          { numeric: true, sensitivity: "base" },
+        );
+      });
+
+    const uniqueYears = new Map();
+    sorted.forEach((yr) => {
+      const key = String(yr.year_label || "").trim().toLowerCase();
+      if (key && !uniqueYears.has(key)) uniqueYears.set(key, yr);
+    });
+    const years = [...uniqueYears.values()];
+
+    if (years.length) {
+      yearSelect.replaceChildren(
+        ...years.map((yr) => new Option(yr.year_label, String(yr.id))),
+      );
+      yearSelect.selectedIndex = 0;
+    } else {
+      yearSelect.replaceChildren(new Option("No academic years", ""));
+    }
+  }
+
   async function loadTimetables() {
     const tbody = getEl("timetablesTableBody");
     if (!tbody) return;
@@ -513,7 +577,10 @@ function clearDraftStorage() {
     try {
       if (!state.schoolId) return;
 
-      const { data: timetables, error } = await supabaseClient
+      const selectedYearId = getEl("academicYearFilter")?.value || "";
+      const selectedStatus = (getEl("statusFilter")?.value || "").trim();
+
+      let query = supabaseClient
         .from("timetables")
         .select(
           `
@@ -523,19 +590,30 @@ function clearDraftStorage() {
           academic_years ( id, year_label )
         `,
         )
-        .eq("school_id", state.schoolId)
-        .order("created_at", { ascending: false });
+        .eq("school_id", state.schoolId);
+
+      if (selectedYearId) {
+        query = query.eq("academic_year_id", selectedYearId);
+      }
+      if (selectedStatus) {
+        query = query.ilike("status", selectedStatus);
+      }
+
+      const { data: timetables, error } = await query.order("created_at", {
+        ascending: false,
+      });
 
       if (error) throw error;
 
       cachedTimetables = timetables || [];
 
-      populateAcademicYearFilterOptions(cachedTimetables);
-
       if (!timetables || timetables.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">No timetables found.</td></tr>`;
         return;
       }
+
+      applyTimetableFilters();
+      return;
 
       tbody.innerHTML = timetables
         .map((item) => {
@@ -587,6 +665,7 @@ function clearDraftStorage() {
         resetForm("timetableForm");
         renderLessonsTable();
         showModal(getEl("timetableModal"));
+        ensureDropdownDataLoaded().catch(() => {});
       }
 
       const editTrigger = e.target.closest(".timetables-actions-btn.edit");
@@ -1173,11 +1252,17 @@ function clearDraftStorage() {
     }
   }
   async function initApp() {
+    const tbody = getEl("timetablesTableBody");
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">Loading timetables...</td></tr>`;
+    }
     bindEvents();
     await fetchUserProfileAndSchool();
     if (state.schoolId) {
-      await Promise.all([loadDropdownData(), loadTimetables()]);
+      await loadTimetableFilterLookups();
+      await loadTimetables();
       bindCascadingEvents();
+      ensureDropdownDataLoaded().catch(() => {});
     }
   }
 
@@ -1287,11 +1372,8 @@ function clearDraftStorage() {
     "input",
     applyTimetableFilters,
   );
-  getEl("academicYearFilter")?.addEventListener(
-    "change",
-    applyTimetableFilters,
-  );
-  getEl("statusFilter")?.addEventListener("change", applyTimetableFilters);
+  getEl("academicYearFilter")?.addEventListener("change", loadTimetables);
+  getEl("statusFilter")?.addEventListener("change", loadTimetables);
 })();
 
 async function getActiveSchoolId() {
