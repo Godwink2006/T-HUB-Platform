@@ -809,3 +809,24 @@ tr {
     margin-top: 10px;
   }
 }
+
+.teachers-pagination {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0 24px;
+}
+
+.teachers-pagination button {
+  border: 0;
+  padding: 11px 24px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teachers-pagination button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

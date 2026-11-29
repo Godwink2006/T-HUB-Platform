@@ -865,15 +865,72 @@ if (editTeacherForm) {
 }
 
 let currentTeachersList = [];
+const TEACHERS_PAGE_SIZE = 30;
+let teachersOffset = 0;
+let teachersHasMore = false;
+let teachersIsLoading = false;
 
-async function loadTeachers() {
+function buildTeacherRowHtml(teacher) {
+  const profile = teacher.profiles || {};
+  const photoUrl = profile.photo_url || DEFAULT_AVATAR;
+
+  return `
+    <tr>
+      <td>
+        <span class="app-person-cell">
+        <img
+          src="${escapeHTML(photoUrl)}"
+          class="teacher-photo"
+          alt="${escapeHTML(profile.full_name || "Teacher")}"
+          loading="lazy"
+          onerror="this.onerror=null; this.src=DEFAULT_AVATAR;"
+        />
+          <span class="app-person-meta">
+            <span>${escapeHTML(profile.full_name || "-")}</span>
+            <small class="app-person-id">Staff ID: ${escapeHTML(teacher.staff_id || "-")}</small>
+          </span>
+        </span>
+      </td>
+      <td>${escapeHTML(teacher.gender || "-")}</td>
+      <td>${escapeHTML(profile.email || "-")}</td>
+      <td>
+        <span class="teachers-status-${String(profile.status || "active").toLowerCase() === "inactive" ? "inactive" : "active"}">
+          ${escapeHTML(profile.status || "Active")}
+        </span>
+      </td>
+      <td>
+        <button class="teachers-actions-btn view" data-id="${escapeHTML(teacher.id)}"><i class="fa-solid fa-eye"></i></button>
+        <button class="teachers-actions-btn edit" data-id="${escapeHTML(teacher.id)}"><i class="fa-solid fa-pen"></i></button>
+      </td>
+    </tr>`;
+}
+
+async function loadTeachers(options = {}) {
   const tbody = document.querySelector(".teachers-table-card tbody");
   if (!tbody) return;
+  const append = options.append === true;
+  const nextButton = document.getElementById("nextTeachersPage");
 
-  renderTeachersTableLoading();
+  if (teachersIsLoading || (append && !teachersHasMore)) return;
+  teachersIsLoading = true;
+
+  if (!append) {
+    teachersOffset = 0;
+    teachersHasMore = false;
+    currentTeachersList = [];
+    if (nextButton) {
+      nextButton.hidden = true;
+      nextButton.disabled = false;
+      nextButton.textContent = "Next";
+    }
+    renderTeachersTableLoading();
+  } else if (nextButton) {
+    nextButton.disabled = true;
+    nextButton.textContent = "Loading...";
+  }
 
   try {
-    const { data: teachers, error } = await supabaseClient
+    const { data: page, error } = await supabaseClient
       .from("teachers")
       .select(
         `
@@ -881,77 +938,68 @@ async function loadTeachers() {
     departments:department_id ( id, name ),
     profiles:id ( full_name, email, phone_number, status, photo_url )
   `,
-      );
+      )
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(teachersOffset, teachersOffset + TEACHERS_PAGE_SIZE);
 
     if (error) throw error;
 
-    currentTeachersList = teachers || [];
+    const teachers = page || [];
+    const visibleTeachers = teachers.slice(0, TEACHERS_PAGE_SIZE);
+    teachersHasMore = teachers.length > TEACHERS_PAGE_SIZE;
+    teachersOffset += visibleTeachers.length;
+
+    currentTeachersList = append
+      ? currentTeachersList.concat(visibleTeachers)
+      : visibleTeachers;
 
     setupTeacherToolbarFilters();
 
-    if (currentTeachersList.length === 0) {
+    if (!append && currentTeachersList.length === 0) {
       tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No teachers found.</td></tr>`;
       return;
     }
 
-    setTimeout(() => {
-      const rowsHtml = currentTeachersList
-        .map((teacher) => {
-          const profile = teacher.profiles || {};
-          const photoUrl = profile.photo_url || DEFAULT_AVATAR;
-
-          return `
-          <tr>
-            <td>
-              <span class="app-person-cell">
-              <img
-                src="${escapeHTML(photoUrl)}"
-                class="teacher-photo"
-                alt="${escapeHTML(profile.full_name || "Teacher")}"
-                loading="lazy"
-                onerror="this.onerror=null; this.src=DEFAULT_AVATAR;"
-              />
-                <span class="app-person-meta">
-                  <span>${escapeHTML(profile.full_name || "-")}</span>
-                  <small class="app-person-id">Staff ID: ${escapeHTML(teacher.staff_id || "-")}</small>
-                </span>
-              </span>
-            </td>
-            <td>${escapeHTML(teacher.gender || "-")}</td>
-            <td>${escapeHTML(profile.email || "-")}</td>
-            <td>
-              <span class="teachers-status-${String(profile.status || "active").toLowerCase() === "inactive" ? "inactive" : "active"}">
-                ${escapeHTML(profile.status || "Active")}
-              </span>
-            </td>
-            <td>
-              <button class="teachers-actions-btn view" data-id="${escapeHTML(teacher.id)}"><i class="fa-solid fa-eye"></i></button>
-              <button class="teachers-actions-btn edit" data-id="${escapeHTML(teacher.id)}"><i class="fa-solid fa-pen"></i></button>
-            </td>
-          </tr>`;
-        })
-        .join("");
-
+    const rowsHtml = visibleTeachers.map(buildTeacherRowHtml).join("");
+    if (append) {
+      tbody.insertAdjacentHTML("beforeend", rowsHtml);
+    } else {
       tbody.innerHTML = rowsHtml;
-    }, 50);
+    }
   } catch (err) {
     console.error("Failed to fetch teachers:", err);
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-    cell.colSpan = 5;
-    cell.className = "teachers-load-error";
-    const message = document.createElement("p");
-    message.textContent = teacherErrorMessage(err, "load");
-    const retryButton = document.createElement("button");
-    retryButton.type = "button";
-    retryButton.className = "teachers-retry-btn";
-    retryButton.textContent = "Try again";
-    retryButton.addEventListener("click", () => loadTeachers(), { once: true });
-    cell.append(message, retryButton);
-    row.appendChild(cell);
-    tbody.replaceChildren(row);
+    if (!append) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.className = "teachers-load-error";
+      const message = document.createElement("p");
+      message.textContent = teacherErrorMessage(err, "load");
+      const retryButton = document.createElement("button");
+      retryButton.type = "button";
+      retryButton.className = "teachers-retry-btn";
+      retryButton.textContent = "Try again";
+      retryButton.addEventListener("click", () => loadTeachers(), { once: true });
+      cell.append(message, retryButton);
+      row.appendChild(cell);
+      tbody.replaceChildren(row);
+    } else if (typeof showToast === "function") {
+      showToast(teacherErrorMessage(err, "load"), "error");
+    }
+  } finally {
+    teachersIsLoading = false;
+    if (nextButton) {
+      nextButton.hidden = !teachersHasMore;
+      nextButton.disabled = false;
+      nextButton.textContent = "Next";
+    }
   }
 }
+
+document
+  .getElementById("nextTeachersPage")
+  ?.addEventListener("click", () => loadTeachers({ append: true }));
 
 document
   .querySelector(".teachers-table-card tbody")
