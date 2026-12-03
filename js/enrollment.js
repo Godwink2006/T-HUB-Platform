@@ -2991,19 +2991,26 @@ async function loadEnrollmentFilterLookups() {
   const classSelect = document.getElementById("filterClass");
   if (!yearSelect || !classSelect) return;
 
-  const {
-    data: { user },
-  } = await supabaseClient.auth.getUser();
-  if (!user) return;
+  let schoolId = null;
+  if (typeof window.getAuthContext === "function") {
+    const authCtx = await window.getAuthContext();
+    schoolId = authCtx?.profile?.school_id || null;
+  }
 
-  const { data: profile, error: profileErr } = await supabaseClient
-    .from("profiles")
-    .select("school_id")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (profileErr || !profile?.school_id) return;
+  if (!schoolId) {
+    const {
+      data: { user },
+    } = await supabaseClient.auth.getUser();
+    if (!user) return;
 
-  const schoolId = profile.school_id;
+    const { data: profile, error: profileErr } = await supabaseClient
+      .from("profiles")
+      .select("school_id")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profileErr || !profile?.school_id) return;
+    schoolId = profile.school_id;
+  }
   const [yearsRes, termsRes, classesRes] = await Promise.all([
     supabaseClient
       .from("academic_years")

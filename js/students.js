@@ -1047,35 +1047,33 @@ const formatDate = (dateString) => {
 };
 
 async function viewStudent(id) {
-  let student = null;
+  let student = (window.allStudentsCache || []).find((s) => s.id === id) || null;
   let fetchError = null;
 
-  try {
-    const { data, error } = await supabaseClient
-      .from("students")
-      .select(
-        `
-        *,
-        profiles (*),
-        classes:class_id (name),
-        academic_years:academic_year_id (year_label)
-      `,
-      )
-      .eq("id", id)
-      .single();
-
-    if (error) throw error;
-    if (data) student = data;
-  } catch (err) {
-    fetchError = err;
-    console.warn(
-      "Could not fetch fresh student from network, checking cache...",
-      err,
-    );
-  }
-
   if (!student) {
-    student = (window.allStudentsCache || []).find((s) => s.id === id);
+    try {
+      const { data, error } = await supabaseClient
+        .from("students")
+        .select(
+          `
+          *,
+          profiles (*),
+          classes:class_id (name),
+          academic_years:academic_year_id (year_label)
+        `,
+        )
+        .eq("id", id)
+        .single();
+
+      if (error) throw error;
+      if (data) student = data;
+    } catch (err) {
+      fetchError = err;
+      console.warn(
+        "Could not fetch student from network:",
+        err,
+      );
+    }
   }
 
   if (!student) {

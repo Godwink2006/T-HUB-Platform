@@ -870,37 +870,61 @@ async function loadDashboardStats(schoolId) {
     const dashboardMarker = document.getElementById("totalStudentsCount");
     if (!dashboardMarker) return;
 
-    const [studentsResult, teachersResult, classesResult, attendanceResult] =
-      await Promise.all([
-        window.supabaseClient
-          .from("profiles")
-          .select("status")
+    const [
+      studentsTotalRes,
+      studentsActiveRes,
+      teachersTotalRes,
+      teachersActiveRes,
+      classesTotalRes,
+      classesActiveRes,
+      attendanceResult,
+    ] = await Promise.all([
+      window.supabaseClient
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", schoolId)
+        .eq("role", "student"),
+      window.supabaseClient
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", schoolId)
+        .eq("role", "student")
+        .ilike("status", "active"),
+      window.supabaseClient
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", schoolId)
+        .eq("role", "teacher"),
+      window.supabaseClient
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", schoolId)
+        .eq("role", "teacher")
+        .ilike("status", "active"),
+      window.supabaseClient
+        .from("classes")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", schoolId),
+      window.supabaseClient
+        .from("classes")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", schoolId)
+        .ilike("status", "active"),
+      (() => {
+        const today = new Date().toISOString().split("T")[0];
+        return window.supabaseClient
+          .from("attendance_records")
+          .select("status, attendance:attendance_id ( status )")
           .eq("school_id", schoolId)
-          .eq("role", "student"),
-        window.supabaseClient
-          .from("profiles")
-          .select("status")
-          .eq("school_id", schoolId)
-          .eq("role", "teacher"),
-        window.supabaseClient
-          .from("classes")
-          .select("status")
-          .eq("school_id", schoolId),
-        (() => {
-          const today = new Date().toISOString().split("T")[0];
-          return window.supabaseClient
-            .from("attendance_records")
-            .select("status, attendance:attendance_id ( status )")
-            .eq("school_id", schoolId)
-            .gte("created_at", `${today}T00:00:00`)
-            .lte("created_at", `${today}T23:59:59`);
-        })(),
-      ]);
+          .gte("created_at", `${today}T00:00:00`)
+          .lte("created_at", `${today}T23:59:59`);
+      })(),
+    ]);
     if (!dashboardMarker.isConnected) return;
 
-    const { data: studentsData, error: studentError } = studentsResult;
-    const { data: teachersData, error: teacherError } = teachersResult;
-    const { data: classesData, error: classError } = classesResult;
+    const studentError = studentsTotalRes.error || studentsActiveRes.error;
+    const teacherError = teachersTotalRes.error || teachersActiveRes.error;
+    const classError = classesTotalRes.error || classesActiveRes.error;
     const { data: attendanceData, error: attError } = attendanceResult;
 
     if (studentError) {
@@ -910,12 +934,10 @@ async function loadDashboardStats(schoolId) {
         studentError,
         "load student totals",
       );
-    } else if (studentsData) {
+    } else {
       clearDashboardMetricError("studentSubtext");
-      const totalStudents = studentsData.length;
-      const activeStudents = studentsData.filter(
-        (s) => (s.status || "").toLowerCase() === "active",
-      ).length;
+      const totalStudents = studentsTotalRes.count || 0;
+      const activeStudents = studentsActiveRes.count || 0;
 
       document.getElementById("totalStudentsCount").textContent = totalStudents;
       document.getElementById("studentSubtext").textContent =
@@ -929,12 +951,10 @@ async function loadDashboardStats(schoolId) {
         teacherError,
         "load teacher totals",
       );
-    } else if (teachersData) {
+    } else {
       clearDashboardMetricError("teacherSubtext");
-      const totalTeachers = teachersData.length;
-      const activeTeachers = teachersData.filter(
-        (t) => (t.status || "").toLowerCase() === "active",
-      ).length;
+      const totalTeachers = teachersTotalRes.count || 0;
+      const activeTeachers = teachersActiveRes.count || 0;
 
       document.getElementById("totalTeachersCount").textContent = totalTeachers;
       document.getElementById("teacherSubtext").textContent =
@@ -948,12 +968,10 @@ async function loadDashboardStats(schoolId) {
         classError,
         "load class totals",
       );
-    } else if (classesData) {
+    } else {
       clearDashboardMetricError("classSubtext");
-      const totalClasses = classesData.length;
-      const activeClasses = classesData.filter(
-        (c) => (c.status || "").toLowerCase() === "active",
-      ).length;
+      const totalClasses = classesTotalRes.count || 0;
+      const activeClasses = classesActiveRes.count || 0;
 
       document.getElementById("totalClassesCount").textContent = totalClasses;
       document.getElementById("classSubtext").textContent =
@@ -1208,28 +1226,37 @@ async function loadEnrollmentStats(
       return;
     }
 
-    const {
-      data: { user },
-      error: authError,
-    } = await window.supabaseClient.auth.getUser();
-    if (authError) throw authError;
+    const authContext = await window.getAuthContext?.();
+    let user = authContext?.user || null;
+    let userRole = authContext?.profile?.role || null;
+
+    if (!user) {
+      const {
+        data: { user: fetchedUser },
+        error: authError,
+      } = await window.supabaseClient.auth.getUser();
+      if (authError) throw authError;
+      user = fetchedUser;
+    }
+
     if (!user) {
       const error = new Error("Sign in required");
       error.code = "42501";
       throw error;
     }
 
-    const { data: profile, error: profileError } = await window.supabaseClient
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
+    if (!userRole) {
+      const { data: profile, error: profileError } = await window.supabaseClient
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
 
-    if (profileError || !profile) {
-      throw profileError || new Error("Could not verify the signed-in user's role.");
+      if (profileError || !profile) {
+        throw profileError || new Error("Could not verify the signed-in user's role.");
+      }
+      userRole = profile.role;
     }
-
-    const userRole = profile.role;
 
     const formattedStart = customStart ? `${customStart}T00:00:00` : null;
     const formattedEnd = customEnd ? `${customEnd}T23:59:59` : null;
