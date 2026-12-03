@@ -6,11 +6,24 @@ function hideModal(modal) {
   modal.classList.remove("active");
 }
 
+let getTimetableLookupsForView = () => ({ periods: [], subjects: [], teachers: [] });
+let ensureTimetableLookupsReady = () => Promise.resolve();
+
 function getTeacherStaffId(profile) {
   const teacherDetails = Array.isArray(profile?.teachers)
     ? profile.teachers[0]
     : profile?.teachers;
   return teacherDetails?.staff_id || "No ID found";
+}
+
+function escapeHTML(str) {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }
 
 const DRAFT_KEY = "draft_timetable_lessons";
@@ -52,16 +65,6 @@ function clearDraftStorage() {
   const getEl = (id) => document.getElementById(id);
   const supabaseClient = window.supabaseClient || window.supabase;
 
-  function escapeHTML(str) {
-    if (!str) return "";
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
-  }
-
   function showModal(modal) {
     if (!modal) return;
     modal.style.display = "flex";
@@ -91,6 +94,8 @@ function clearDraftStorage() {
     }
   }
 
+  getTimetableLookupsForView = () => state.lookups;
+  ensureTimetableLookupsReady = ensureDropdownDataLoaded;
   let dropdownDataLoaded = false;
   let dropdownDataPromise = null;
 
@@ -193,6 +198,7 @@ function clearDraftStorage() {
     } catch (err) {
       console.error("Failed loading dropdowns:", err);
       showToast("Error loading interface dropdowns.", "error");
+      throw err;
     }
   }
 
@@ -606,6 +612,7 @@ function clearDraftStorage() {
       if (error) throw error;
 
       cachedTimetables = timetables || [];
+      cachedTimetableLessonsById.clear();
 
       if (!timetables || timetables.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">No timetables found.</td></tr>`;
@@ -665,7 +672,17 @@ function clearDraftStorage() {
         resetForm("timetableForm");
         renderLessonsTable();
         showModal(getEl("timetableModal"));
-        ensureDropdownDataLoaded().catch(() => {});
+        if (!dropdownDataLoaded) {
+          const classSelect = getEl("timetableClassSelect");
+          const yearSelect = getEl("timetableYearSelect");
+          if (classSelect && classSelect.options.length <= 1) {
+            classSelect.innerHTML = `<option value="">Loading classes...</option>`;
+          }
+          if (yearSelect && yearSelect.options.length <= 1) {
+            yearSelect.innerHTML = `<option value="">Loading years...</option>`;
+          }
+          ensureDropdownDataLoaded().catch(() => {});
+        }
       }
 
       const editTrigger = e.target.closest(".timetables-actions-btn.edit");
@@ -1262,7 +1279,13 @@ function clearDraftStorage() {
       await loadTimetableFilterLookups();
       await loadTimetables();
       bindCascadingEvents();
-      ensureDropdownDataLoaded().catch(() => {});
+      ensureDropdownDataLoaded()
+        .then(() => {
+          if (cachedTimetables.length) {
+            preloadTimetableLessonsForView(cachedTimetables, state.schoolId);
+          }
+        })
+        .catch(() => {});
     }
   }
 
@@ -1385,67 +1408,137 @@ async function getActiveSchoolId() {
   }
 }
 
-async function handleViewTimetable(timetableId) {
+const cachedTimetableLessonsById = new Map();
+
+function enrichFlatTimetableLessons(rawLessons) {
+  const lookups = getTimetableLookupsForView() || {};
+  const periodById = new Map((lookups.periods || []).map((p) => [p.id, p]));
+  const subjectById = new Map((lookups.subjects || []).map((s) => [s.id, s]));
+  const teacherById = new Map((lookups.teachers || []).map((t) => [t.id, t]));
+
+  return (rawLessons || []).map((lesson) => ({
+    ...lesson,
+    periods: lesson.periods || periodById.get(lesson.period_id) || null,
+    subjects: lesson.subjects || subjectById.get(lesson.subject_id) || null,
+    teacher: lesson.teacher || teacherById.get(lesson.teacher_id) || null,
+  }));
+}
+
+async function preloadTimetableLessonsForView(timetables, schoolId) {
+  const ids = (timetables || []).map((t) => t.id).filter(Boolean);
+  if (!ids.length || !window.supabaseClient) return;
+
+  try {
+    let query = window.supabaseClient
+      .from("timetable_lessons")
+      .select("id, timetable_id, day_of_week, is_break, period_id, subject_id, teacher_id")
+      .in("timetable_id", ids);
+
+    if (schoolId) {
+      query = query.eq("school_id", schoolId);
+    }
+
+    const { data, error } = await query;
+    if (error) return;
+
+    ids.forEach((id) => cachedTimetableLessonsById.set(id, []));
+    (data || []).forEach((lesson) => {
+      const list = cachedTimetableLessonsById.get(lesson.timetable_id);
+      if (list) list.push(lesson);
+    });
+  } catch (err) {
+    console.warn("Background timetable view preload skipped:", err?.message);
+  }
+}
+
+async function handleViewTimetable(timetableId, rowEl = null) {
   const modal = document.getElementById("viewTimetableModal");
   if (!modal) return;
 
   modal.style.display = "flex";
+  modal.style.visibility = "visible";
+  modal.style.opacity = "1";
   modal.classList.add("active", "show", "open");
+  if (typeof lockBodyScroll === "function") lockBodyScroll();
 
   const classLabel = document.getElementById("viewClassLabel");
   const yearLabel = document.getElementById("viewYearLabel");
   const gridBody = document.getElementById("viewTimetableGridBody");
 
-  if (classLabel) classLabel.textContent = "Loading...";
-  if (yearLabel) yearLabel.textContent = "Loading...";
+  const rowCells = rowEl ? rowEl.querySelectorAll("td") : null;
+  const rowClassName = rowCells?.[0]?.textContent?.trim() || "";
+  const rowYearLabel = rowCells?.[1]?.textContent?.trim() || "";
+
+  if (classLabel) classLabel.textContent = rowClassName || "Loading...";
+  if (yearLabel) yearLabel.textContent = rowYearLabel || "Loading...";
+
+  const cachedLessons = cachedTimetableLessonsById.get(timetableId);
+  if (cachedLessons && rowClassName && rowYearLabel) {
+    renderViewTimetableGrid(gridBody, enrichFlatTimetableLessons(cachedLessons));
+    return;
+  }
+
   if (gridBody) {
     gridBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Loading timetable details...</td></tr>`;
   }
 
   try {
     const supabaseClient = window.supabaseClient || window.supabase;
+    const schoolId = await getActiveSchoolId();
 
-    const [
-      { data: timetable, error: ttError },
-      { data: lessons, error: lError },
-    ] = await Promise.all([
-      supabaseClient
-        .from("timetables")
-        .select("id, classes(name), academic_years(year_label)")
-        .eq("id", timetableId)
-        .single(),
+    // Flat query avoids 5-table nested RLS joins (periods/subjects/teacher:profiles!teacher_id ( full_name, teachers(staff_id) )) that cause 504 timeouts.
+    let lessonsQuery = supabaseClient
+      .from("timetable_lessons")
+      .select("id, day_of_week, is_break, period_id, subject_id, teacher_id")
+      .eq("timetable_id", timetableId);
 
-      supabaseClient
-        .from("timetable_lessons")
-        .select(
-          `
-      id,
-      day_of_week,
-      is_break,
-      period_id,
-      periods ( id, name, start_time, end_time),
-      subjects ( name ),
-      teacher:profiles!teacher_id ( full_name, teachers(staff_id) )
-    `,
-        )
-        .eq("timetable_id", timetableId),
+    if (schoolId) {
+      lessonsQuery = lessonsQuery.eq("school_id", schoolId);
+    }
+
+    const needsHeaderFetch = !rowClassName || !rowYearLabel;
+    const [ttResult, lessonsResult] = await Promise.all([
+      needsHeaderFetch
+        ? supabaseClient
+            .from("timetables")
+            .select("id, classes(name), academic_years(year_label)")
+            .eq("id", timetableId)
+            .single()
+        : Promise.resolve({ data: null, error: null }),
+      cachedLessons
+        ? Promise.resolve({ data: cachedLessons, error: null })
+        : lessonsQuery,
+      ensureTimetableLookupsReady(),
     ]);
 
-    if (ttError) throw ttError;
-    if (lError) throw lError;
+    if (ttResult.error) throw ttResult.error;
+    if (lessonsResult.error) throw lessonsResult.error;
 
-    if (classLabel) classLabel.textContent = timetable.classes?.name || "-";
-    if (yearLabel)
-      yearLabel.textContent = timetable.academic_years?.year_label || "-";
+    const timetable = ttResult.data;
+    const lessons = lessonsResult.data || [];
+    cachedTimetableLessonsById.set(timetableId, lessons);
 
-    const lessonList = lessons || [];
-
-    if (lessonList.length === 0) {
-      if (gridBody) {
-        gridBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">No lessons added to this timetable yet.</td></tr>`;
-      }
-      return;
+    if (timetable) {
+      if (classLabel) classLabel.textContent = timetable.classes?.name || "-";
+      if (yearLabel)
+        yearLabel.textContent = timetable.academic_years?.year_label || "-";
     }
+
+    renderViewTimetableGrid(gridBody, enrichFlatTimetableLessons(lessons));
+  } catch (err) {
+    console.error("Failed to load timetable view:", err.message);
+    if (gridBody) {
+      gridBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#dc2626;">Failed to display timetable: ${escapeHTML(err.message)}</td></tr>`;
+    }
+  }
+}
+
+function renderViewTimetableGrid(gridBody, lessonList) {
+  if (!gridBody) return;
+  if (!lessonList || lessonList.length === 0) {
+    gridBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">No lessons added to this timetable yet.</td></tr>`;
+    return;
+  }
 
     const periodMap = new Map();
     lessonList.forEach((lesson) => {
@@ -1460,8 +1553,7 @@ async function handleViewTimetable(timetableId) {
 
     const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
-    if (gridBody) {
-      gridBody.innerHTML = activePeriods
+    gridBody.innerHTML = activePeriods
         .map((period) => {
           const breakLesson = lessonList.find(
             (l) =>
@@ -1533,13 +1625,6 @@ async function handleViewTimetable(timetableId) {
           `;
         })
         .join("");
-    }
-  } catch (err) {
-    console.error("Failed to load timetable view:", err.message);
-    if (gridBody) {
-      gridBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#dc2626;">Failed to display timetable: ${escapeHTML(err.message)}</td></tr>`;
-    }
-  }
 }
 
 function closeViewModal() {
@@ -1548,6 +1633,7 @@ function closeViewModal() {
     modal.style.display = "none";
     modal.classList.remove("active", "show", "open");
   }
+  if (typeof unLockBodyScroll === "function") unLockBodyScroll();
 }
 
 document
@@ -1556,6 +1642,134 @@ document
 document
   .getElementById("closeViewBtn")
   ?.addEventListener("click", closeViewModal);
+
+let cachedTimetablePrintSchool = null;
+
+async function getTimetablePrintSchoolProfile() {
+  if (cachedTimetablePrintSchool) return cachedTimetablePrintSchool;
+  try {
+    const supabaseClient = window.supabaseClient || window.supabase;
+    const schoolId = await getActiveSchoolId();
+    if (!supabaseClient || !schoolId) return {};
+    const { data, error } = await supabaseClient
+      .from("schools")
+      .select("school_name, school_motto, logo_url, address, city, country")
+      .eq("id", schoolId)
+      .maybeSingle();
+    if (!error && data) {
+      cachedTimetablePrintSchool = data;
+      return data;
+    }
+  } catch (err) {
+    console.warn("Could not load school info for timetable print:", err?.message);
+  }
+  return {};
+}
+
+async function printCurrentTimetableSheet() {
+  const sheet = document.getElementById("timetablePrintSheet");
+  const gridBody = document.getElementById("viewTimetableGridBody");
+  if (!sheet || !gridBody) {
+    window.print();
+    return;
+  }
+
+  const className =
+    document.getElementById("viewClassLabel")?.textContent?.trim() || "-";
+  const yearLabel =
+    document.getElementById("viewYearLabel")?.textContent?.trim() || "-";
+  const school = await getTimetablePrintSchoolProfile();
+  const address = [school.address, school.city, school.country]
+    .filter(Boolean)
+    .join(", ");
+  const logoHtml = school.logo_url
+    ? `<img class="tt-print-logo" src="${escapeHTML(school.logo_url)}" alt="School logo" />`
+    : "";
+  const generatedDate = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+  sheet.innerHTML = `
+    <header class="tt-print-header">
+      <div class="tt-print-brand">
+        ${logoHtml}
+        <div class="tt-print-school">
+          <h1>${escapeHTML(school.school_name || "School Timetable")}</h1>
+          ${school.school_motto ? `<p class="tt-print-motto">${escapeHTML(school.school_motto)}</p>` : ""}
+          ${address ? `<p>${escapeHTML(address)}</p>` : ""}
+        </div>
+      </div>
+      <div class="tt-print-title">
+        <span class="tt-print-badge">Official Class Schedule</span>
+        <h2>Class Timetable</h2>
+      </div>
+    </header>
+
+    <section class="tt-print-meta">
+      <div class="tt-print-meta-item">
+        <span class="tt-print-meta-label">Class</span>
+        <span class="tt-print-meta-value">${escapeHTML(className)}</span>
+      </div>
+      <div class="tt-print-meta-item">
+        <span class="tt-print-meta-label">Academic Year</span>
+        <span class="tt-print-meta-value">${escapeHTML(yearLabel)}</span>
+      </div>
+    </section>
+
+    <div class="tt-print-table-wrap">
+      <table class="tt-print-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Monday</th>
+            <th>Tuesday</th>
+            <th>Wednesday</th>
+            <th>Thursday</th>
+            <th>Friday</th>
+          </tr>
+        </thead>
+        <tbody>${gridBody.innerHTML}</tbody>
+      </table>
+    </div>
+
+    <footer class="tt-print-footer">
+      <span>${escapeHTML(school.school_name || "School")} · Class Timetable</span>
+      <span>Generated ${escapeHTML(generatedDate)}</span>
+    </footer>
+  `;
+
+  const images = [...sheet.querySelectorAll("img")].filter((img) => !img.complete);
+  if (!images.length) {
+    window.requestAnimationFrame(() => window.print());
+    return;
+  }
+
+  let printed = false;
+  const runPrint = () => {
+    if (printed) return;
+    printed = true;
+    window.print();
+  };
+  const fallbackTimer = window.setTimeout(runPrint, 800);
+  Promise.all(
+    images.map(
+      (img) =>
+        new Promise((resolve) => {
+          img.addEventListener("load", resolve, { once: true });
+          img.addEventListener("error", resolve, { once: true });
+        }),
+    ),
+  ).then(() => {
+    window.clearTimeout(fallbackTimer);
+    runPrint();
+  });
+}
+
+document
+  .getElementById("printViewTimetableBtn")
+  ?.addEventListener("click", printCurrentTimetableSheet);
 
 window.addEventListener("click", (e) => {
   const modalIds = [
@@ -1586,7 +1800,7 @@ document
 
     if (viewBtn) {
       const timetableId = viewBtn.getAttribute("data-id");
-      if (timetableId) handleViewTimetable(timetableId);
+      if (timetableId) handleViewTimetable(timetableId, viewBtn.closest("tr"));
     } else if (editBtn) {
       const timetableId = editBtn.getAttribute("data-id");
       if (typeof handleEditTimetable === "function")
