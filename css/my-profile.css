@@ -22,12 +22,7 @@
 
 .page-header p {
   color: rgb(72, 69, 69);
-  font-size: 15 US px;
-}
-
-.profileForm,
-.save-btn {
-  display: none;
+  font-size: 15px;
 }
 
 .profile-information-notice {
@@ -37,21 +32,6 @@
   background: #eff6ff;
   color: #1e40af;
   font-size: 14px;
-}
-
-#profileInformationSection #profilePhotoActions,
-#profileInformationSection #resetProfileInfo,
-#profileInformationSection #saveProfileInfo {
-  display: none !important;
-}
-
-#profileInformationSection.profile-information-editable #profilePhotoActions {
-  display: flex !important;
-}
-
-#profileInformationSection.profile-information-editable #resetProfileInfo,
-#profileInformationSection.profile-information-editable #saveProfileInfo {
-  display: inline-flex !important;
 }
 
 .graduated-profile-readonly #profilePhotoActions,
@@ -305,28 +285,7 @@ body {
   .upload-btn,
   .back-my-profiles-btn,
   .avatar-edit-container,
-  .profile-information-notice,
-  .delete-photo-btn {
+  .profile-information-notice {
     border-radius: 10px !important;
   }
-}
-
-
-.upload-btn i,
-.delete-photo-btn i {
-  font-size: 1.1rem;
-}
-
-.delete-photo-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-  font-weight: 500;
-  background: #ffffff;
-  color: #dc2626;
-  border: 0.5px solid #fca5a5;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  padding: 0.2rem 0.55rem;
 }

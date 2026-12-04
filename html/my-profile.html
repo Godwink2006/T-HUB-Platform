@@ -8,7 +8,10 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/my-profile.css" />
     <link rel="stylesheet" href="/css/utils.css" />
@@ -84,15 +87,6 @@
                   <label for="myProfilePhoto" class="btn-secondary upload-btn">
                     <i class="bx bx-upload"></i> Change Photo
                   </label>
-
-                  <button
-                    type="button"
-                    id="deleteProfilePhotoBtn"
-                    class="btn-secondary delete-photo-btn"
-                  >
-                    <i class="bx bx-trash"></i> Delete Photo
-                  </button>
-
                   <input
                     type="file"
                     id="myProfilePhoto"
@@ -140,18 +134,17 @@
           </div>
 
           <div class="form-actions">
-            <button type="reset" class="cancel-btn" id="resetProfileInfo">
+            <button
+              type="reset"
+              class="cancel-btn"
+              id="resetProfileInfo"
+            >
               Reset
             </button>
 
-            <form
-              id="profileForm"
-              data-student-status="<%= studentStatusFromDB %>"
-            >
-              <button type="submit" id="saveProfileInfo" class="save-btn">
-                Save Changes
-              </button>
-            </form>
+            <button type="submit" id="saveProfileInfo" class="save-btn">
+              Save Changes
+            </button>
           </div>
         </div>
       </form>
