@@ -565,6 +565,7 @@ function updateDeletePhotoButtonState() {
     !myProfileDetailsReadOnly && (hasPendingFile || hasSavedPhoto);
   deleteBtn.hidden = !canDelete;
   deleteBtn.disabled = !canDelete;
+  deleteBtn.style.display = canDelete ? "inline-flex" : "none";
 }
 
 async function handleChangePassword(event) {
