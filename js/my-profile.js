@@ -7,7 +7,6 @@ const DEFAULT_AVATAR =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' width='128' height='128'><circle cx='64' cy='64' r='64' fill='%23E4E6EB'/><circle cx='64' cy='46' r='22' fill='%23B0B3B8'/><path d='M24 112c0-22 18-40 40-40s40 18 40 40' fill='%23B0B3B8'/></svg>";
 
 let currentProfileData = null;
-let myProfileDetailsReadOnly = false;
 
 function getMyProfileErrorMessage(
   error,
@@ -140,7 +139,6 @@ async function loadMyProfile() {
     };
 
     populateProfileForm(currentProfileData);
-
     checkProfileChanges();
   } catch (error) {
     showMyProfileError(error, "profile", "load");
@@ -198,13 +196,6 @@ function compressImageToBlob(file, maxWidth = 800, quality = 0.7) {
 
 async function handleUpdateProfile(event) {
   if (event) event.preventDefault();
-  if (myProfileDetailsReadOnly) {
-    showToast(
-      "Graduated or transferred students cannot edit profile information.",
-      "error",
-    );
-    return;
-  }
 
   let user;
   try {
@@ -323,9 +314,14 @@ async function handleUpdateProfile(event) {
       showToast("Profile updated successfully!", "success");
     }
 
-    await loadMyProfile();
-
     if (fileInput) fileInput.value = "";
+
+    try {
+      await loadMyProfile();
+    } catch (reloadErr) {
+      console.warn("Profile saved, but refreshing view failed:", reloadErr);
+    }
+
     updateDeletePhotoButtonState();
     checkProfileChanges();
   } catch (err) {
@@ -378,14 +374,6 @@ function extractAvatarStoragePath(photoUrl) {
 }
 
 async function handleDeleteProfilePhoto() {
-  if (myProfileDetailsReadOnly) {
-    showToast(
-      "Graduated or transferred students cannot edit profile information.",
-      "error",
-    );
-    return;
-  }
-
   let user;
   try {
     const { data, error: authError } = await supabaseClient.auth.getUser();
@@ -502,54 +490,6 @@ function validateProfileInputs(fullName, email, phone) {
   return null;
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  loadMyProfile();
-
-  const profileForm = document.getElementById("myProfileForm");
-  const fileInput = document.getElementById("myProfilePhoto");
-
-  if (profileForm) {
-    profileForm.addEventListener("submit", handleUpdateProfile);
-
-    profileForm.addEventListener("reset", (e) => {
-      e.preventDefault();
-      if (currentProfileData) populateProfileForm(currentProfileData);
-      if (fileInput) fileInput.value = "";
-    });
-  }
-
-  const passwordForm = document.getElementById("changeMyPassword");
-  if (passwordForm) {
-    passwordForm.addEventListener("submit", handleChangePassword);
-  }
-
-  if (fileInput) {
-    fileInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          document.getElementById("profileAvatar").src = event.target.result;
-        };
-        reader.readAsDataURL(file);
-      }
-    });
-  }
-
-  document
-    .getElementById("fullName")
-    ?.addEventListener("input", checkProfileChanges);
-  document
-    .getElementById("emailAddress")
-    ?.addEventListener("input", checkProfileChanges);
-  document
-    .getElementById("phoneNumber")
-    ?.addEventListener("input", checkProfileChanges);
-  document
-    .getElementById("myProfilePhoto")
-    ?.addEventListener("change", checkProfileChanges);
-});
-
 function updateDeletePhotoButtonState() {
   const deleteBtn = document.getElementById("deleteProfilePhotoBtn");
   if (!deleteBtn) return;
@@ -561,8 +501,7 @@ function updateDeletePhotoButtonState() {
     currentProfileData.photoUrl !== DEFAULT_AVATAR,
   );
 
-  const canDelete =
-    !myProfileDetailsReadOnly && (hasPendingFile || hasSavedPhoto);
+  const canDelete = hasPendingFile || hasSavedPhoto;
   deleteBtn.hidden = !canDelete;
   deleteBtn.disabled = !canDelete;
   deleteBtn.style.display = canDelete ? "inline-flex" : "none";
@@ -656,105 +595,61 @@ function validatePasswordRequirements(password) {
   return { isValid: true, message: "" };
 }
 
-document.addEventListener("DOMContentLoaded", async function () {
-  const saveBtn = document.getElementById("saveProfileInfo");
-  if (!saveBtn) return;
-  const profileSection = document.getElementById("profileInformationSection");
-  profileSection?.classList.remove("profile-information-editable");
-
-  try {
-    const { data, error: authError } = await supabaseClient.auth.getUser();
-    if (authError) throw authError;
-    const user = data?.user;
-
-    if (!user) {
-      showMyProfileError({ status: 401 }, "enrollment information", "load");
-      return;
-    }
-
-    const { data: profile, error: profileError } = await supabaseClient
-      .from("profiles")
-      .select("role, school_id")
-      .eq("id", user.id)
-      .single();
-    if (profileError) throw profileError;
-
-    if (
-      String(profile?.role || "")
-        .trim()
-        .toLowerCase() !== "student"
-    ) {
-      profileSection?.classList.add("profile-information-editable");
-      saveBtn.style.display = "flex";
-      return;
-    }
-
-    let enrollmentQuery = supabaseClient
-      .from("student_enrollments")
-      .select("enrollment_status")
-      .eq("student_id", user.id);
-    if (profile.school_id) {
-      enrollmentQuery = enrollmentQuery.eq("school_id", profile.school_id);
-    }
-    const { data: enrollment, error: dbError } = await enrollmentQuery;
-
-    if (dbError) {
-      showMyProfileError(dbError, "enrollment information", "load");
-      return;
-    }
-
-    const isRestrictedType = (enrollment || []).some((record) =>
-      ["graduated", "transferred", "transfered"].includes(
-        String(record.enrollment_status || "")
-          .trim()
-          .toLowerCase(),
-      ),
-    );
-
-    if (isRestrictedType) {
-      myProfileDetailsReadOnly = true;
-      const profileSection = document.getElementById(
-        "profileInformationSection",
-      );
-      profileSection?.classList.add("graduated-profile-readonly");
-
-      const notice = document.getElementById("profileInformationNotice");
-      if (notice) {
-        notice.textContent =
-          "Your enrollment is marked as graduated or transferred. Profile details are read-only; you can still change your password below.";
-        notice.hidden = false;
-      }
-
-      ["fullName", "emailAddress", "phoneNumber", "myProfilePhoto"].forEach(
-        (id) => {
-          const field = document.getElementById(id);
-          if (field) field.disabled = true;
-        },
-      );
-      saveBtn.style.display = "none";
-      document
-        .getElementById("resetProfileInfo")
-        ?.style.setProperty("display", "none", "important");
-      document
-        .getElementById("profilePhotoActions")
-        ?.style.setProperty("display", "none", "important");
-    } else {
-      profileSection?.classList.add("profile-information-editable");
-      saveBtn.style.display = "flex";
-    }
-  } catch (error) {
-    showMyProfileError(error, "enrollment information", "load");
-  }
-});
-
-document.addEventListener("DOMContentLoaded", async () => {
-  const backBtn = document.getElementById("backBtn");
-  if (!backBtn) return;
-  backBtn.onclick = () => window.location.replace("settings.html");
-});
-
 document.addEventListener("DOMContentLoaded", () => {
+  loadMyProfile();
+
+  const profileForm = document.getElementById("myProfileForm");
+  const fileInput = document.getElementById("myProfilePhoto");
+  const deleteBtn = document.getElementById("deleteProfilePhotoBtn");
+  const backBtn = document.getElementById("backBtn");
+
+  if (profileForm) {
+    profileForm.addEventListener("submit", handleUpdateProfile);
+
+    profileForm.addEventListener("reset", (e) => {
+      e.preventDefault();
+      if (currentProfileData) populateProfileForm(currentProfileData);
+      if (fileInput) fileInput.value = "";
+      updateDeletePhotoButtonState();
+    });
+  }
+
+  const passwordForm = document.getElementById("changeMyPassword");
+  if (passwordForm) {
+    passwordForm.addEventListener("submit", handleChangePassword);
+  }
+
+  if (fileInput) {
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          document.getElementById("profileAvatar").src = event.target.result;
+          updateDeletePhotoButtonState();
+          checkProfileChanges();
+        };
+        reader.readAsDataURL(file);
+      } else {
+        updateDeletePhotoButtonState();
+        checkProfileChanges();
+      }
+    });
+  }
+
+  deleteBtn?.addEventListener("click", handleDeleteProfilePhoto);
+
+  if (backBtn) {
+    backBtn.onclick = () => window.location.replace("settings.html");
+  }
+
   document
-    .getElementById("deleteProfilePhotoBtn")
-    ?.addEventListener("click", handleDeleteProfilePhoto);
+    .getElementById("fullName")
+    ?.addEventListener("input", checkProfileChanges);
+  document
+    .getElementById("emailAddress")
+    ?.addEventListener("input", checkProfileChanges);
+  document
+    .getElementById("phoneNumber")
+    ?.addEventListener("input", checkProfileChanges);
 });

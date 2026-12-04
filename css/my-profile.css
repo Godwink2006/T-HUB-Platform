@@ -330,12 +330,3 @@ body {
   transition: all 0.2s ease;
   padding: 0.2rem 0.55rem;
 }
-
-.delete-photo-btn:hover:not(:disabled) {
-  background: #fef2f2;
-  border-color: #dc2626;
-}
-
-.delete-photo-btn[hidden] {
-  display: none;
-}
