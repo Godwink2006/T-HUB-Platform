@@ -808,7 +808,7 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
       });
 
     if (rpcError) {
-      showToast(`Error saving attendance: ${rpcError.message}`, "error");
+      showToast(formatAttendanceSaveError(rpcError, "save"), "error");
       return;
     }
 
@@ -841,7 +841,7 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
 
     if (savedId) await refreshAttendanceTableRecord(savedId);
   } catch (err) {
-    showToast(`Failed to save attendance: ${err.message}`, "error");
+    showToast(formatAttendanceSaveError(err, "save"), "error");
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
@@ -849,6 +849,39 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
     }
     if (draftBtn) draftBtn.disabled = false;
   }
+}
+
+function formatAttendanceSaveError(error, action = "save") {
+  const code = String(error?.code || "").toUpperCase();
+  const status = Number(error?.status || error?.statusCode || 0);
+  const details = `${error?.message || ""} ${error?.details || ""} ${error?.hint || ""}`.toLowerCase();
+
+  if (
+    code === "23505" ||
+    /duplicate key|unique constraint|attendance_class_id_subject_id_period_id_date_key/.test(
+      details,
+    )
+  ) {
+    return "Attendance has already been recorded for this class, subject, period, and date. Edit the existing record instead.";
+  }
+  if (/school.{0,30}(inactive|not active)|inactive.{0,30}school|school is not active/.test(details)) {
+    return "This school is inactive, so attendance cannot be saved right now.";
+  }
+  if (
+    code === "42501" ||
+    status === 403 ||
+    /row-level security|permission denied|not authorized|unauthorized/.test(details)
+  ) {
+    return `You don't have permission to ${action} attendance for this class or school.`;
+  }
+  if (/jwt|session.*expired|not authenticated/.test(details) || status === 401) {
+    return "Your session has expired. Sign in again and retry.";
+  }
+  if (/failed to fetch|network|connection|timeout|timed out/.test(details)) {
+    return "Could not reach the server. Check your internet connection and try again.";
+  }
+
+  return `Could not ${action} attendance. Please try again.`;
 }
 
 function resetAttendanceModal() {
@@ -890,7 +923,7 @@ async function loadAttendanceTable(options = {}) {
   } else {
     attendanceOffset = 0;
     attendanceHasMore = false;
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">Loading attendance records...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">Loading 30 attendance records...</td></tr>`;
   }
 
   try {
@@ -2039,7 +2072,7 @@ async function handleSaveEditAttendance() {
       await refreshAttendanceTableRecord(updatedAttendanceId);
     }
   } catch (err) {
-    showToast(`Failed to update attendance: ${err.message}`, "error");
+    showToast(formatAttendanceSaveError(err, "update"), "error");
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
