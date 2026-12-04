@@ -127,6 +127,14 @@ async function initSettingsPage() {
           </button>
         </div>
 
+        <div id="nav-onboarding-guide" class="setting-card">
+          <h4>School Setup Guide</h4>
+          <p>Step-by-step onboarding checklist and printable PDF guide for new schools.</p>
+          <button onclick="window.location.href = 'school-onboarding-guide.html'" class="manage-btn">
+            Open Setup Guide <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
         ${
           isAdmin
             ? `

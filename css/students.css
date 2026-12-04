@@ -26,6 +26,18 @@ body {
   padding: 25px;
 }
 
+.toast-container {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999999999999999999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
 .logo {
   display: flex;
   align-items: center;
@@ -282,7 +294,6 @@ tr {
 }
 
 .students-actions-btn.delete {
-  border-radius: 4px;
   background: #fee2e2;
   color: #dc2626;
 }
@@ -931,7 +942,6 @@ tr {
   width: min(100%, 430px);
   padding: 1.25rem;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
   background: #fff;
   box-shadow: 0 20px 50px rgb(15 23 42 / 24%);
 }
@@ -941,7 +951,6 @@ tr {
   width: 42px;
   height: 42px;
   place-items: center;
-  border-radius: 50%;
   background: #fee2e2;
   color: #dc2626;
   font-size: 1.1rem;
@@ -972,7 +981,6 @@ tr {
   min-height: 38px;
   padding: 0.55rem 0.9rem;
   border: 1px solid transparent;
-  border-radius: 7px;
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
@@ -980,8 +988,8 @@ tr {
 
 .student-delete-cancel {
   border-color: #cbd5e1 !important;
-  background: #fff;
-  color: #334155;
+    background: #1f2937;
+  color: #f9fafb;
 }
 
 .student-delete-confirm {
@@ -1035,3 +1043,220 @@ tr {
 /* Keep student rows dark even after the shared light-mode row hover is restored
    during an SPA page visit. Apply the hover color to cells as well because
    table-cell backgrounds can hide the parent row's background. */
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.batch-import-btn {
+  background: #1d4ed8;
+  border-color: #1e40af;
+}
+
+.batch-modal-content {
+  width: 980px;
+  max-width: 96%;
+  height: auto;
+  max-height: 90vh;
+}
+
+.batch-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.batch-step-box {
+  border: 1px solid #e2e8f0;
+  padding: 16px;
+  background: #f8fafc;
+}
+
+.batch-step-box h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.batch-hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.batch-hint code {
+  background: #e2e8f0;
+  color: #0f172a;
+  padding: 1px 5px;
+  font-size: 12px;
+}
+
+.batch-defaults-grid {
+  gap: 14px;
+}
+
+.batch-step-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.batch-actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.batch-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.batch-secondary-btn:hover {
+  background: #f1f5f9;
+}
+
+.batch-paste-textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  background: #ffffff;
+  color: #0f172a;
+  resize: vertical;
+  outline: none;
+}
+
+.batch-paste-textarea:focus {
+  border-color: #2563eb;
+}
+
+.batch-summary-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.batch-pill {
+  padding: 4px 10px;
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.batch-pill--ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.batch-pill--err {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.batch-preview-wrap {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.batch-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.batch-preview-table th,
+.batch-preview-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  color: #0f172a;
+}
+
+.batch-preview-table th {
+  position: sticky;
+  top: 0;
+  background: #f1f5f9;
+  font-weight: 600;
+  z-index: 1;
+}
+
+.batch-status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.batch-status-badge--ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.batch-status-badge--err {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.batch-progress-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.batch-progress-track {
+  width: 100%;
+  height: 10px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.batch-progress-fill {
+  height: 100%;
+  background: #2563eb;
+  transition: width 0.2s ease;
+}
+
+.batch-result-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .topbar-actions {
+    width: 100%;
+  }
+
+  .batch-modal-content {
+    width: 96%;
+    max-height: 92vh;
+  }
+
+  .batch-defaults-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -182,7 +182,8 @@ tbody tr:hover {
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 99999999999;
+  z-index: 2147483647 !important;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -197,6 +198,7 @@ tbody tr:hover {
   font-size: 14px;
   font-weight: 500;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -220,6 +222,10 @@ tbody tr:hover {
 
 .toast-info {
   background-color: #3b82f6;
+}
+
+.toast-warning {
+  background-color: #d97706;
 }
 
 .details-item label {

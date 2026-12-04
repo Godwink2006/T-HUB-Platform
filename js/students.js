@@ -1431,3 +1431,669 @@ function populateEditStudentModal(student) {
     medicalNotes: (student.medical_notes || "").trim(),
   };
 }
+
+// ==========================================
+// BATCH STUDENT IMPORT
+// ==========================================
+const BATCH_DEFAULT_HEADERS = [
+  "student_id",
+  "first_name",
+  "last_name",
+  "gender",
+  "date_of_birth",
+  "class_name",
+  "admission_date",
+  "status",
+  "phone_number",
+  "email",
+  "password",
+  "address",
+  "medical_notes",
+];
+
+const BATCH_HEADER_ALIASES = {
+  student_id: "student_id",
+  studentid: "student_id",
+  id: "student_id",
+  first_name: "first_name",
+  firstname: "first_name",
+  last_name: "last_name",
+  lastname: "last_name",
+  gender: "gender",
+  sex: "gender",
+  date_of_birth: "date_of_birth",
+  dateofbirth: "date_of_birth",
+  dob: "date_of_birth",
+  birth_date: "date_of_birth",
+  birthdate: "date_of_birth",
+  class_name: "class_name",
+  classname: "class_name",
+  class: "class_name",
+  grade: "class_name",
+  academic_year: "academic_year",
+  academicyear: "academic_year",
+  year: "academic_year",
+  admission_date: "admission_date",
+  admissiondate: "admission_date",
+  status: "status",
+  phone_number: "phone_number",
+  phonenumber: "phone_number",
+  phone: "phone_number",
+  email: "email",
+  password: "password",
+  address: "address",
+  medical_notes: "medical_notes",
+  medicalnotes: "medical_notes",
+};
+
+function normalizeBatchHeaderKey(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  if (BATCH_HEADER_ALIASES[cleaned]) return BATCH_HEADER_ALIASES[cleaned];
+  const compact = cleaned.replace(/_/g, "");
+  return BATCH_HEADER_ALIASES[compact] || null;
+}
+
+function detectBatchDelimiter(text) {
+  const firstLine = (String(text || "").split(/\r?\n/).find((l) => l.trim()) || "");
+  const tabCount = (firstLine.match(/\t/g) || []).length;
+  const commaCount = (firstLine.match(/,/g) || []).length;
+  return tabCount > commaCount ? "\t" : ",";
+}
+
+function parseDelimitedText(rawText) {
+  const text = String(rawText || "").replace(/^\uFEFF/, "").trim();
+  if (!text) return [];
+  const delimiter = detectBatchDelimiter(text);
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (ch === '"') {
+      if (inQuotes && next === '"') {
+        cell += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      row.push(cell.trim());
+      cell = "";
+    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+      if (ch === "\r" && next === "\n") i += 1;
+      row.push(cell.trim());
+      if (row.some((v) => v !== "")) rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+
+  row.push(cell.trim());
+  if (row.some((v) => v !== "")) rows.push(row);
+  return rows;
+}
+
+function normalizeBatchDate(rawValue) {
+  const val = String(rawValue || "").trim();
+  if (!val) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+
+  const slashMatch = val.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (slashMatch) {
+    const first = Number(slashMatch[1]);
+    const second = Number(slashMatch[2]);
+    const year = slashMatch[3];
+    let month = first;
+    let day = second;
+    if (first > 12 && second <= 12) {
+      day = first;
+      month = second;
+    }
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+  }
+
+  const parsed = new Date(val);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+function normalizeBatchGender(rawGender) {
+  const g = String(rawGender || "").trim().toLowerCase();
+  if (g === "m" || g === "male") return "Male";
+  if (g === "f" || g === "female") return "Female";
+  return "";
+}
+
+function escapeCsvCell(value) {
+  const str = String(value ?? "");
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function downloadCsvFile(filename, headers, rows) {
+  const lines = [
+    headers.map(escapeCsvCell).join(","),
+    ...rows.map((r) => headers.map((h) => escapeCsvCell(r[h] ?? "")).join(",")),
+  ];
+  const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function invokeCreateStudentApi(payload, accessToken) {
+  const { data, error } = await supabaseClient.functions.invoke("create-student", {
+    body: payload,
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (error) {
+    let serverMessage = null;
+    if (error.context) {
+      try {
+        const bodyText = await error.context.text();
+        const jsonBody = JSON.parse(bodyText);
+        serverMessage = jsonBody.message;
+      } catch (_parseErr) {
+        // Ignore non-JSON error body
+      }
+    }
+    throw new Error(serverMessage || data?.message || error.message || "Failed to create student.");
+  }
+
+  if (data && !data.success) {
+    throw new Error(data.message || "Failed to create student.");
+  }
+
+  return data;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const openBatchBtn = document.getElementById("batchImportStudentsBtn");
+  const batchModal = document.getElementById("batchImportModal");
+  const closeBatchBtn = document.getElementById("closeBatchImportModal");
+  const cancelBatchBtn = document.getElementById("cancelBatchImportBtn");
+  const defaultClassEl = document.getElementById("batchDefaultClass");
+  const defaultYearEl = document.getElementById("batchDefaultAcademicYear");
+  const defaultAdmDateEl = document.getElementById("batchDefaultAdmissionDate");
+  const defaultStatusEl = document.getElementById("batchDefaultStatus");
+  const passwordGroupEl = document.getElementById("batchPasswordGroup");
+  const defaultPasswordEl = document.getElementById("batchDefaultPassword");
+  const downloadTemplateBtn = document.getElementById("downloadStudentTemplateBtn");
+  const csvFileInput = document.getElementById("batchCsvFileInput");
+  const clearInputBtn = document.getElementById("clearBatchInputBtn");
+  const pasteInputEl = document.getElementById("batchPasteInput");
+  const previewSection = document.getElementById("batchPreviewSection");
+  const summaryBar = document.getElementById("batchSummaryBar");
+  const previewBody = document.getElementById("batchPreviewBody");
+  const progressWrap = document.getElementById("batchProgressWrap");
+  const progressText = document.getElementById("batchProgressText");
+  const progressCounts = document.getElementById("batchProgressCounts");
+  const progressBar = document.getElementById("batchProgressBar");
+  const resultActions = document.getElementById("batchResultActions");
+  const downloadFailedBtn = document.getElementById("downloadFailedBatchBtn");
+  const startImportBtn = document.getElementById("startBatchImportBtn");
+
+  if (!openBatchBtn || !batchModal) return;
+
+  let existingStudentIds = new Set();
+  let validatedRows = [];
+  let failedImportRows = [];
+  let isImporting = false;
+
+  async function ensureBatchLookupsAndIds() {
+    const authCtx =
+      typeof window.getAuthContext === "function"
+        ? await window.getAuthContext()
+        : null;
+    const schoolId = authCtx?.schoolId;
+
+    if (!cachedClasses.length || !cachedAcademicYears.length) {
+      const [classesRes, yearsRes] = await Promise.all([
+        supabaseClient
+          .from("classes")
+          .select("id, name")
+          .eq("school_id", schoolId)
+          .eq("status", "active")
+          .order("name", { ascending: true }),
+        supabaseClient
+          .from("academic_years")
+          .select("id, year_label, status")
+          .eq("status", "Active")
+          .order("year_label", { ascending: false }),
+      ]);
+      if (!classesRes.error) cachedClasses = classesRes.data || [];
+      if (!yearsRes.error) cachedAcademicYears = yearsRes.data || [];
+    }
+
+    if (defaultClassEl) {
+      const prev = defaultClassEl.value;
+      defaultClassEl.innerHTML = `<option value="">Select class (or use class_name column)</option>`;
+      cachedClasses.forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = c.name;
+        defaultClassEl.appendChild(opt);
+      });
+      if (prev) defaultClassEl.value = prev;
+    }
+
+    if (defaultYearEl) {
+      const prev = defaultYearEl.value;
+      defaultYearEl.innerHTML = `<option value="">Select academic year</option>`;
+      cachedAcademicYears.forEach((yr) => {
+        const opt = document.createElement("option");
+        opt.value = yr.id;
+        opt.textContent = yr.year_label;
+        defaultYearEl.appendChild(opt);
+      });
+      if (prev) {
+        defaultYearEl.value = prev;
+      } else if (cachedAcademicYears.length > 0) {
+        defaultYearEl.value = cachedAcademicYears[0].id;
+      }
+    }
+
+    if (defaultAdmDateEl && !defaultAdmDateEl.value) {
+      defaultAdmDateEl.value = new Date().toISOString().slice(0, 10);
+    }
+
+    if (schoolId) {
+      const { data: idRows } = await supabaseClient
+        .from("students")
+        .select("student_id")
+        .eq("school_id", schoolId);
+      existingStudentIds = new Set(
+        (idRows || [])
+          .map((r) => String(r.student_id || "").trim().toLowerCase())
+          .filter(Boolean),
+      );
+    }
+  }
+
+  function buildAndRenderPreview() {
+    const rawText = pasteInputEl?.value || "";
+    const parsed = parseDelimitedText(rawText);
+
+    if (!parsed.length) {
+      validatedRows = [];
+      if (previewSection) previewSection.style.display = "none";
+      if (passwordGroupEl) {
+        const defaultEligible = isEligibleClass(defaultClassEl?.value || "");
+        passwordGroupEl.style.display = defaultEligible ? "flex" : "none";
+      }
+      if (startImportBtn) {
+        startImportBtn.disabled = true;
+        startImportBtn.textContent = "Import Ready Students";
+      }
+      return;
+    }
+
+    const firstRowKeys = parsed[0].map(normalizeBatchHeaderKey);
+    const hasHeaderRow = firstRowKeys.filter(Boolean).length >= 2;
+    const headers = hasHeaderRow
+      ? firstRowKeys.map((k, idx) => k || `col_${idx}`)
+      : BATCH_DEFAULT_HEADERS;
+    const dataRows = hasHeaderRow ? parsed.slice(1) : parsed;
+
+    const classByName = new Map(
+      cachedClasses.map((c) => [String(c.name || "").trim().toLowerCase(), c]),
+    );
+    const classById = new Map(cachedClasses.map((c) => [c.id, c]));
+    const yearByLabel = new Map(
+      cachedAcademicYears.map((y) => [String(y.year_label || "").trim().toLowerCase(), y.id]),
+    );
+
+    const seenInBatch = new Set();
+    let anySeniorClass = isEligibleClass(defaultClassEl?.value || "");
+
+    validatedRows = dataRows.map((cells, idx) => {
+      const rawObj = {};
+      headers.forEach((h, colIdx) => {
+        rawObj[h] = (cells[colIdx] || "").trim();
+      });
+
+      const errors = [];
+      const studentId = rawObj.student_id || "";
+      const firstName = rawObj.first_name || "";
+      const lastName = rawObj.last_name || "";
+      const gender = normalizeBatchGender(rawObj.gender);
+      const dob = normalizeBatchDate(rawObj.date_of_birth);
+
+      if (!studentId) errors.push("Missing student_id");
+      if (!firstName) errors.push("Missing first_name");
+      if (!lastName) errors.push("Missing last_name");
+      if (!gender) errors.push("Invalid gender (Male/Female)");
+      if (!dob) errors.push("Invalid date_of_birth");
+
+      const idKey = studentId.toLowerCase();
+      if (studentId) {
+        if (seenInBatch.has(idKey)) errors.push("Duplicate student_id in batch");
+        if (existingStudentIds.has(idKey)) errors.push("student_id already exists");
+        seenInBatch.add(idKey);
+      }
+
+      let resolvedClass = null;
+      if (rawObj.class_name) {
+        resolvedClass = classByName.get(rawObj.class_name.toLowerCase()) || null;
+        if (!resolvedClass) errors.push(`Unknown class "${rawObj.class_name}"`);
+      } else if (defaultClassEl?.value) {
+        resolvedClass = classById.get(defaultClassEl.value) || null;
+      } else {
+        errors.push("Missing class");
+      }
+
+      let resolvedYearId = defaultYearEl?.value || "";
+      if (rawObj.academic_year) {
+        const matchedYearId = yearByLabel.get(rawObj.academic_year.toLowerCase());
+        if (!matchedYearId) errors.push(`Unknown academic year "${rawObj.academic_year}"`);
+        else resolvedYearId = matchedYearId;
+      }
+      if (!resolvedYearId) errors.push("Missing academic year");
+
+      const rawAdmDate = rawObj.admission_date || defaultAdmDateEl?.value || "";
+      const admissionDate = normalizeBatchDate(rawAdmDate);
+      if (!admissionDate) errors.push("Invalid admission_date");
+
+      const rawStatus = rawObj.status || defaultStatusEl?.value || "Active";
+      const status =
+        rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
+      if (status !== "Active" && status !== "Inactive") {
+        errors.push("Status must be Active or Inactive");
+      }
+
+      const isSenior = resolvedClass ? isEligibleClass(resolvedClass.id) : false;
+      if (isSenior) anySeniorClass = true;
+
+      const email = rawObj.email || "";
+      const password = rawObj.password || defaultPasswordEl?.value || "";
+      if (isSenior) {
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          errors.push("Valid email required (Grades 10–12)");
+        }
+        if (!password) {
+          errors.push("Password required (Grades 10–12)");
+        }
+      }
+
+      const payload = {
+        student_id: studentId,
+        first_name: firstName,
+        last_name: lastName,
+        full_name: `${firstName} ${lastName}`.trim(),
+        class_id: resolvedClass ? resolvedClass.id : "",
+        academic_year_id: resolvedYearId,
+        date_of_birth: dob || "",
+        gender,
+        admission_date: admissionDate || "",
+        status,
+        phone_number: rawObj.phone_number || "",
+        address: rawObj.address || "",
+        medical_notes: rawObj.medical_notes || "",
+        photo: null,
+      };
+
+      if (isSenior) {
+        payload.email = email;
+        payload.role = "student";
+        payload.password = password;
+      }
+
+      return {
+        rowNumber: idx + 1,
+        raw: rawObj,
+        className: resolvedClass ? resolvedClass.name : rawObj.class_name || "—",
+        payload,
+        errors,
+        valid: errors.length === 0,
+      };
+    });
+
+    if (passwordGroupEl) {
+      passwordGroupEl.style.display = anySeniorClass ? "flex" : "none";
+    }
+
+    const readyCount = validatedRows.filter((r) => r.valid).length;
+    const errorCount = validatedRows.length - readyCount;
+
+    if (summaryBar) {
+      summaryBar.innerHTML = `
+        <span class="batch-pill">Total: ${validatedRows.length}</span>
+        <span class="batch-pill batch-pill--ok">Ready: ${readyCount}</span>
+        ${errorCount > 0 ? `<span class="batch-pill batch-pill--err">Errors: ${errorCount}</span>` : ""}
+      `;
+    }
+
+    if (previewBody) {
+      previewBody.innerHTML = validatedRows
+        .map(
+          (row) => `
+          <tr>
+            <td>${row.rowNumber}</td>
+            <td>${escapeHTML(row.payload.student_id || "—")}</td>
+            <td>${escapeHTML(row.payload.full_name || "—")}</td>
+            <td>${escapeHTML(row.payload.gender || "—")}</td>
+            <td>${escapeHTML(row.payload.date_of_birth || "—")}</td>
+            <td>${escapeHTML(row.className)}</td>
+            <td>${escapeHTML(row.payload.status || "—")}</td>
+            <td>
+              ${
+                row.valid
+                  ? `<span class="batch-status-badge batch-status-badge--ok">Ready</span>`
+                  : `<span class="batch-status-badge batch-status-badge--err">${escapeHTML(row.errors.join("; "))}</span>`
+              }
+            </td>
+          </tr>
+        `,
+        )
+        .join("");
+    }
+
+    if (previewSection) previewSection.style.display = "block";
+    if (startImportBtn) {
+      startImportBtn.disabled = readyCount === 0 || isImporting;
+      startImportBtn.textContent =
+        readyCount > 0
+          ? `Import ${readyCount} Ready Student${readyCount === 1 ? "" : "s"}`
+          : "Import Ready Students";
+    }
+  }
+
+  function closeBatchModal() {
+    if (isImporting) return;
+    batchModal.style.display = "none";
+    batchModal.setAttribute("aria-hidden", "true");
+  }
+
+  openBatchBtn.addEventListener("click", async () => {
+    batchModal.style.display = "flex";
+    batchModal.setAttribute("aria-hidden", "false");
+    if (progressWrap) progressWrap.style.display = "none";
+    if (resultActions) resultActions.style.display = "none";
+    failedImportRows = [];
+    await ensureBatchLookupsAndIds();
+    buildAndRenderPreview();
+  });
+
+  if (closeBatchBtn) closeBatchBtn.addEventListener("click", closeBatchModal);
+  if (cancelBatchBtn) cancelBatchBtn.addEventListener("click", closeBatchModal);
+  batchModal.addEventListener("click", (e) => {
+    if (e.target === batchModal) closeBatchModal();
+  });
+
+  [
+    defaultClassEl,
+    defaultYearEl,
+    defaultAdmDateEl,
+    defaultStatusEl,
+    defaultPasswordEl,
+    pasteInputEl,
+  ].forEach((el) => {
+    if (el) {
+      el.addEventListener("input", buildAndRenderPreview);
+      el.addEventListener("change", buildAndRenderPreview);
+    }
+  });
+
+  if (csvFileInput) {
+    csvFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      if (pasteInputEl) pasteInputEl.value = text;
+      buildAndRenderPreview();
+      csvFileInput.value = "";
+    });
+  }
+
+  if (clearInputBtn) {
+    clearInputBtn.addEventListener("click", () => {
+      if (pasteInputEl) pasteInputEl.value = "";
+      if (progressWrap) progressWrap.style.display = "none";
+      if (resultActions) resultActions.style.display = "none";
+      failedImportRows = [];
+      buildAndRenderPreview();
+    });
+  }
+
+  if (downloadTemplateBtn) {
+    downloadTemplateBtn.addEventListener("click", () => {
+      const sampleClass = cachedClasses[0]?.name || "Grade 7";
+      downloadCsvFile("students-import-template.csv", BATCH_DEFAULT_HEADERS, [
+        {
+          student_id: "ST-101",
+          first_name: "Martha",
+          last_name: "Kollie",
+          gender: "Female",
+          date_of_birth: "2011-04-15",
+          class_name: sampleClass,
+          admission_date: new Date().toISOString().slice(0, 10),
+          status: "Active",
+          phone_number: "0775637800",
+          email: "martha.kollie@example.com",
+          password: "password123",
+          address: "Monrovia",
+          medical_notes: "no",
+        },
+      ]);
+    });
+  }
+
+  if (downloadFailedBtn) {
+    downloadFailedBtn.addEventListener("click", () => {
+      if (!failedImportRows.length) return;
+      downloadCsvFile(
+        "students-import-failed.csv",
+        [...BATCH_DEFAULT_HEADERS, "error"],
+        failedImportRows,
+      );
+    });
+  }
+
+  if (startImportBtn) {
+    startImportBtn.addEventListener("click", async () => {
+      const readyRows = validatedRows.filter((r) => r.valid);
+      if (!readyRows.length || isImporting) return;
+
+      isImporting = true;
+      failedImportRows = [];
+      startImportBtn.disabled = true;
+      startImportBtn.textContent = "Importing...";
+      if (progressWrap) progressWrap.style.display = "block";
+      if (resultActions) resultActions.style.display = "none";
+
+      try {
+        const { data: sessionData, error: sessionError } =
+          await supabaseClient.auth.getSession();
+        if (sessionError || !sessionData.session) {
+          throw new Error("User session expired. Please log in again.");
+        }
+
+        const accessToken = sessionData.session.access_token;
+        let completed = 0;
+        let succeeded = 0;
+
+        for (const row of readyRows) {
+          if (progressText) {
+            progressText.textContent = `Importing ${row.payload.full_name} (${row.payload.student_id})...`;
+          }
+          if (progressCounts) {
+            progressCounts.textContent = `${completed} / ${readyRows.length}`;
+          }
+
+          try {
+            await invokeCreateStudentApi(row.payload, accessToken);
+            succeeded += 1;
+            existingStudentIds.add(row.payload.student_id.toLowerCase());
+          } catch (err) {
+            failedImportRows.push({
+              ...row.raw,
+              student_id: row.payload.student_id,
+              first_name: row.payload.first_name,
+              last_name: row.payload.last_name,
+              gender: row.payload.gender,
+              date_of_birth: row.payload.date_of_birth,
+              class_name: row.className,
+              admission_date: row.payload.admission_date,
+              status: row.payload.status,
+              error: err.message || "Failed to create student",
+            });
+          }
+
+          completed += 1;
+          const pct = Math.round((completed / readyRows.length) * 100);
+          if (progressBar) progressBar.style.width = `${pct}%`;
+          if (progressCounts) {
+            progressCounts.textContent = `${completed} / ${readyRows.length}`;
+          }
+        }
+
+        if (progressText) {
+          progressText.textContent = `Finished: ${succeeded} imported, ${failedImportRows.length} failed.`;
+        }
+
+        if (failedImportRows.length > 0 && resultActions) {
+          resultActions.style.display = "flex";
+        }
+
+        if (succeeded > 0 && typeof loadStudentsTable === "function") {
+          await loadStudentsTable();
+        }
+
+        if (typeof showToast === "function") {
+          showToast(
+            failedImportRows.length === 0
+              ? `Successfully imported ${succeeded} student${succeeded === 1 ? "" : "s"}!`
+              : `Imported ${succeeded} students. ${failedImportRows.length} failed (download CSV to retry).`,
+            failedImportRows.length === 0 ? "success" : "warning",
+          );
+        }
+      } catch (err) {
+        showStudentError(err, "batch");
+      } finally {
+        isImporting = false;
+        buildAndRenderPreview();
+      }
+    });
+  }
+});

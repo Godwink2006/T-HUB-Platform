@@ -197,7 +197,10 @@ function showToast(message, type = "success", duration = 5000) {
     container.id = "toastContainer";
     container.className = "toast-container";
     document.body.appendChild(container);
+  } else if (container.parentElement !== document.body) {
+    document.body.appendChild(container);
   }
+  container.style.zIndex = "2147483647";
 
   const messageText = String(message);
   const existingToast = Array.from(container.children).find(
