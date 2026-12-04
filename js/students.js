@@ -1895,7 +1895,13 @@ document.addEventListener("DOMContentLoaded", () => {
             <td>${escapeHTML(row.payload.gender || "—")}</td>
             <td>${escapeHTML(row.payload.date_of_birth || "—")}</td>
             <td>${escapeHTML(row.className)}</td>
+            <td>${escapeHTML(row.payload.admission_date || "—")}</td>
             <td>${escapeHTML(row.payload.status || "—")}</td>
+            <td>${escapeHTML(row.payload.phone_number || "—")}</td>
+            <td>${escapeHTML(row.payload.email || "—")}</td>
+            <td>${escapeHTML(row.payload.password || "—")}</td>
+            <td>${escapeHTML(row.payload.address || "—")}</td>
+            <td>${escapeHTML(row.payload.medical_notes || "—")}</td>
             <td>
               ${
                 row.valid
@@ -1989,11 +1995,11 @@ document.addEventListener("DOMContentLoaded", () => {
           class_name: sampleClass,
           admission_date: new Date().toISOString().slice(0, 10),
           status: "Active",
-          phone_number: "0775637800",
-          email: "martha.kollie@example.com",
-          password: "password123",
+          phone_number: "",
+          email: "",
+          password: "",
           address: "Monrovia",
-          medical_notes: "no",
+          medical_notes: "",
         },
       ]);
     });

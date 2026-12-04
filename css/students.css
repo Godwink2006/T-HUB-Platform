@@ -26,18 +26,6 @@ body {
   padding: 25px;
 }
 
-.toast-container {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9999999999999999999;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
 .logo {
   display: flex;
   align-items: center;
@@ -988,8 +976,8 @@ tr {
 
 .student-delete-cancel {
   border-color: #cbd5e1 !important;
-    background: #1f2937;
-  color: #f9fafb;
+  background: #fff;
+  color: #334155;
 }
 
 .student-delete-confirm {
@@ -1040,9 +1028,7 @@ tr {
 
 
 
-/* Keep student rows dark even after the shared light-mode row hover is restored
-   during an SPA page visit. Apply the hover color to cells as well because
-   table-cell backgrounds can hide the parent row's background. */
+
 
 .topbar-actions {
   display: flex;
@@ -1191,6 +1177,7 @@ tr {
   border-bottom: 1px solid #e2e8f0;
   text-align: left;
   color: #0f172a;
+  white-space: nowrap;
 }
 
 .batch-preview-table th {
