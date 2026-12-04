@@ -9,18 +9,29 @@ const DEFAULT_AVATAR =
 let currentProfileData = null;
 let myProfileDetailsReadOnly = false;
 
-function getMyProfileErrorMessage(error, context = "profile", action = "update") {
+function getMyProfileErrorMessage(
+  error,
+  context = "profile",
+  action = "update",
+) {
   const code = String(error?.code || "").toLowerCase();
   const status = Number(error?.status || error?.statusCode || 0);
-  const diagnostic = `${error?.message || ""} ${error?.details || ""} ${error?.hint || ""}`.toLowerCase();
+  const diagnostic =
+    `${error?.message || ""} ${error?.details || ""} ${error?.hint || ""}`.toLowerCase();
 
-  if (/school.{0,30}inactive|inactive.{0,30}school|school is not active/.test(diagnostic)) {
+  if (
+    /school.{0,30}inactive|inactive.{0,30}school|school is not active/.test(
+      diagnostic,
+    )
+  ) {
     return "This school is inactive, so this change is not allowed right now. Contact your school administrator for help.";
   }
   if (
     code === "42501" ||
     status === 403 ||
-    /row-level security|permission denied|insufficient privilege|not authorized|unauthorized|access denied|not allowed/.test(diagnostic)
+    /row-level security|permission denied|insufficient privilege|not authorized|unauthorized|access denied|not allowed/.test(
+      diagnostic,
+    )
   ) {
     if (action === "load") {
       return `Could not load your ${context} because your account does not have permission. Contact your school administrator if you need help.`;
@@ -54,7 +65,12 @@ function getMyProfileErrorMessage(error, context = "profile", action = "update")
     }
     return "An account with that email address already exists. Use a different email address.";
   }
-  if (code === "invalid_credentials" || /invalid login credentials|current password.*incorrect|password.*incorrect/.test(diagnostic)) {
+  if (
+    code === "invalid_credentials" ||
+    /invalid login credentials|current password.*incorrect|password.*incorrect/.test(
+      diagnostic,
+    )
+  ) {
     return "The current password is incorrect. Check it and try again.";
   }
   if (/same password|different from the old password/.test(diagnostic)) {
@@ -63,13 +79,20 @@ function getMyProfileErrorMessage(error, context = "profile", action = "update")
   if (code === "same_password") {
     return "Choose a new password that is different from your current password.";
   }
-  if (/weak password|password should be at least|password.*too short/.test(diagnostic)) {
+  if (
+    /weak password|password should be at least|password.*too short/.test(
+      diagnostic,
+    )
+  ) {
     return "That password does not meet the security requirements. Choose a stronger password and try again.";
   }
   if (/email rate limit|rate limit/.test(diagnostic)) {
     return "Too many attempts were made. Wait a little while, then try again.";
   }
-  if (/file size|payload too large|object.*too large/.test(diagnostic) || status === 413) {
+  if (
+    /file size|payload too large|object.*too large/.test(diagnostic) ||
+    status === 413
+  ) {
     return "The profile photo is too large. Choose a smaller image and try again.";
   }
   return `Could not update your ${context}. Please try again.`;
@@ -129,6 +152,7 @@ function populateProfileForm(data) {
   document.getElementById("emailAddress").value = data.email;
   document.getElementById("phoneNumber").value = data.phone;
   document.getElementById("profileAvatar").src = data.photoUrl;
+  updateDeletePhotoButtonState();
 }
 
 function compressImageToBlob(file, maxWidth = 800, quality = 0.7) {
@@ -175,10 +199,10 @@ function compressImageToBlob(file, maxWidth = 800, quality = 0.7) {
 async function handleUpdateProfile(event) {
   if (event) event.preventDefault();
   if (myProfileDetailsReadOnly) {
-      showToast(
-        "Graduated or transferred students cannot edit profile information.",
-        "error",
-      );
+    showToast(
+      "Graduated or transferred students cannot edit profile information.",
+      "error",
+    );
     return;
   }
 
@@ -302,6 +326,7 @@ async function handleUpdateProfile(event) {
     await loadMyProfile();
 
     if (fileInput) fileInput.value = "";
+    updateDeletePhotoButtonState();
     checkProfileChanges();
   } catch (err) {
     if (uploadedAvatarPath) {
@@ -310,10 +335,16 @@ async function handleUpdateProfile(event) {
           .from("avatars")
           .remove([uploadedAvatarPath]);
         if (cleanupError) {
-          console.error("Could not remove unused profile photo upload:", cleanupError);
+          console.error(
+            "Could not remove unused profile photo upload:",
+            cleanupError,
+          );
         }
       } catch (cleanupError) {
-        console.error("Could not remove unused profile photo upload:", cleanupError);
+        console.error(
+          "Could not remove unused profile photo upload:",
+          cleanupError,
+        );
       }
     }
 
@@ -336,6 +367,118 @@ function checkProfileChanges() {
   if (!saveBtn) return;
 
   saveBtn.disabled = false;
+}
+
+function extractAvatarStoragePath(photoUrl) {
+  const rawUrl = String(photoUrl || "").split("?")[0];
+  const marker = "/storage/v1/object/public/avatars/";
+  const idx = rawUrl.indexOf(marker);
+  if (idx === -1) return "";
+  return decodeURIComponent(rawUrl.slice(idx + marker.length));
+}
+
+async function handleDeleteProfilePhoto() {
+  if (myProfileDetailsReadOnly) {
+    showToast(
+      "Graduated or transferred students cannot edit profile information.",
+      "error",
+    );
+    return;
+  }
+
+  let user;
+  try {
+    const { data, error: authError } = await supabaseClient.auth.getUser();
+    if (authError) throw authError;
+    user = data?.user;
+    if (!user) {
+      showMyProfileError({ status: 401 }, "profile");
+      return;
+    }
+  } catch (authErr) {
+    showMyProfileError(authErr, "profile");
+    return;
+  }
+
+  const fileInput = document.getElementById("myProfilePhoto");
+  const avatarImg = document.getElementById("profileAvatar");
+  const deleteBtn = document.getElementById("deleteProfilePhotoBtn");
+
+  if (fileInput?.files?.length) {
+    fileInput.value = "";
+    if (avatarImg) {
+      avatarImg.src = currentProfileData?.photoUrl || DEFAULT_AVATAR;
+    }
+    updateDeletePhotoButtonState();
+    checkProfileChanges();
+    showToast("Selected photo cleared.", "info");
+    return;
+  }
+
+  const existingPhotoUrl = currentProfileData?.photoUrl;
+  if (!existingPhotoUrl || existingPhotoUrl === DEFAULT_AVATAR) {
+    updateDeletePhotoButtonState();
+    return;
+  }
+
+  if (deleteBtn) {
+    deleteBtn.disabled = true;
+    deleteBtn.innerHTML =
+      '<i class="bx bx-loader-alt bx-spin"></i> Deleting...';
+  }
+
+  try {
+    const { data: updatedProfile, error: updateError } = await supabaseClient
+      .from("profiles")
+      .update({ photo_url: null })
+      .eq("id", user.id)
+      .select("id");
+
+    if (updateError) throw updateError;
+    if (!updatedProfile || updatedProfile.length === 0) {
+      const noProfileRowError = new Error("Profile update returned no rows.");
+      noProfileRowError.code = "42501";
+      throw noProfileRowError;
+    }
+
+    const oldStoragePath = extractAvatarStoragePath(existingPhotoUrl);
+    if (oldStoragePath) {
+      const { error: storageError } = await supabaseClient.storage
+        .from("avatars")
+        .remove([oldStoragePath]);
+      if (storageError) {
+        console.warn(
+          "Could not remove old avatar file from storage:",
+          storageError,
+        );
+      }
+    }
+
+    if (currentProfileData) {
+      currentProfileData.photoUrl = DEFAULT_AVATAR;
+    }
+    if (avatarImg) avatarImg.src = DEFAULT_AVATAR;
+    if (fileInput) fileInput.value = "";
+
+    try {
+      window.clearAuthContext?.();
+      if (typeof saveMyProfileCache === "function") {
+        await saveMyProfileCache(user.id);
+      }
+    } catch (cacheErr) {
+      console.warn("Photo deleted, but cache refresh failed:", cacheErr);
+    }
+
+    showToast("Profile photo deleted.", "success");
+  } catch (err) {
+    showMyProfileError(err, "profile");
+  } finally {
+    if (deleteBtn) {
+      deleteBtn.innerHTML = '<i class="bx bx-trash"></i> Delete Photo';
+    }
+    updateDeletePhotoButtonState();
+    checkProfileChanges();
+  }
 }
 
 function validateProfileInputs(fullName, email, phone) {
@@ -406,6 +549,23 @@ document.addEventListener("DOMContentLoaded", () => {
     .getElementById("myProfilePhoto")
     ?.addEventListener("change", checkProfileChanges);
 });
+
+function updateDeletePhotoButtonState() {
+  const deleteBtn = document.getElementById("deleteProfilePhotoBtn");
+  if (!deleteBtn) return;
+
+  const fileInput = document.getElementById("myProfilePhoto");
+  const hasPendingFile = Boolean(fileInput?.files?.length);
+  const hasSavedPhoto = Boolean(
+    currentProfileData?.photoUrl &&
+    currentProfileData.photoUrl !== DEFAULT_AVATAR,
+  );
+
+  const canDelete =
+    !myProfileDetailsReadOnly && (hasPendingFile || hasSavedPhoto);
+  deleteBtn.hidden = !canDelete;
+  deleteBtn.disabled = !canDelete;
+}
 
 async function handleChangePassword(event) {
   if (event) event.preventDefault();
@@ -518,7 +678,11 @@ document.addEventListener("DOMContentLoaded", async function () {
       .single();
     if (profileError) throw profileError;
 
-    if (String(profile?.role || "").trim().toLowerCase() !== "student") {
+    if (
+      String(profile?.role || "")
+        .trim()
+        .toLowerCase() !== "student"
+    ) {
       profileSection?.classList.add("profile-information-editable");
       saveBtn.style.display = "flex";
       return;
@@ -540,13 +704,17 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     const isRestrictedType = (enrollment || []).some((record) =>
       ["graduated", "transferred", "transfered"].includes(
-        String(record.enrollment_status || "").trim().toLowerCase(),
+        String(record.enrollment_status || "")
+          .trim()
+          .toLowerCase(),
       ),
     );
 
     if (isRestrictedType) {
       myProfileDetailsReadOnly = true;
-      const profileSection = document.getElementById("profileInformationSection");
+      const profileSection = document.getElementById(
+        "profileInformationSection",
+      );
       profileSection?.classList.add("graduated-profile-readonly");
 
       const notice = document.getElementById("profileInformationNotice");
@@ -556,10 +724,12 @@ document.addEventListener("DOMContentLoaded", async function () {
         notice.hidden = false;
       }
 
-      ["fullName", "emailAddress", "phoneNumber", "myProfilePhoto"].forEach((id) => {
-        const field = document.getElementById(id);
-        if (field) field.disabled = true;
-      });
+      ["fullName", "emailAddress", "phoneNumber", "myProfilePhoto"].forEach(
+        (id) => {
+          const field = document.getElementById(id);
+          if (field) field.disabled = true;
+        },
+      );
       saveBtn.style.display = "none";
       document
         .getElementById("resetProfileInfo")
@@ -580,4 +750,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const backBtn = document.getElementById("backBtn");
   if (!backBtn) return;
   backBtn.onclick = () => window.location.replace("settings.html");
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  document
+    .getElementById("deleteProfilePhotoBtn")
+    ?.addEventListener("click", handleDeleteProfilePhoto);
 });
