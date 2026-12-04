@@ -47,7 +47,7 @@ async function initializeParentInvitations() {
 
     const { data: students, error: studentsError } = await client
       .from("students")
-      .select("id, student_id, profiles(full_name)")
+      .select("id, student_id, profiles(full_name, photo_url)")
       .eq("school_id", profile.school_id);
     if (studentsError) throw studentsError;
     parentInviteStudents = [...(students || [])].sort((a, b) =>
@@ -497,20 +497,32 @@ function renderOfflineParentContacts(query = "") {
     return;
   }
 
+  const DEFAULT_AVATAR =
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' width='44' height='44'><circle cx='64' cy='64' r='64' fill='%23E4E6EB'/><circle cx='64' cy='46' r='22' fill='%23B0B3B8'/><path d='M24 112c0-22 18-40 40-40s40 18 40 40' fill='%23B0B3B8'/></svg>";
+
   const visible = filtered.slice(0, offlineParentsVisibleCount);
   const rows = visible.map((contact) => {
     const student = studentById.get(contact.student_id);
     const studentName = student?.profiles?.full_name || "Student";
     const studentCode = student?.student_id || "";
+    const studentPhoto = student?.profiles?.photo_url || DEFAULT_AVATAR;
 
     const row = document.createElement("div");
     row.className = "parent-link-row";
 
-    const iconBadge = document.createElement("div");
-    iconBadge.style.cssText =
-      "width: 44px; height: 44px; border-radius: 50%; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 18px;";
-    iconBadge.setAttribute("aria-hidden", "true");
-    iconBadge.innerHTML = '<i class="fa-solid fa-user"></i>';
+    const avatarStack = document.createElement("div");
+    avatarStack.className = "parent-student-avatar-stack";
+    avatarStack.style.cssText =
+      "position: relative; width: 44px; height: 44px; flex-shrink: 0;";
+
+    const studentAvatar = document.createElement("img");
+    studentAvatar.src = studentPhoto;
+    studentAvatar.alt = studentName;
+    studentAvatar.title = `Student: ${studentName}`;
+    studentAvatar.style.cssText =
+      "width: 44px; height: 44px; border-radius: 50%; object-fit: cover; display: block;";
+
+    avatarStack.appendChild(studentAvatar);
 
     const details = document.createElement("div");
 
@@ -538,7 +550,7 @@ function renderOfflineParentContacts(query = "") {
     );
     removeBtn.addEventListener("click", () => deleteOfflineParentContact(contact, removeBtn));
 
-    row.append(iconBadge, details, removeBtn);
+    row.append(avatarStack, details, removeBtn);
     return row;
   });
 
