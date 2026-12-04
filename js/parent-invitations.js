@@ -1,7 +1,10 @@
 let parentInviteStudents = [];
 let parentInviteLinks = [];
+let offlineParentContacts = [];
+let parentInviteContext = { userId: null, schoolId: null };
 const PARENT_LINKS_PAGE_SIZE = 30;
 let parentLinksVisibleCount = PARENT_LINKS_PAGE_SIZE;
+let offlineParentsVisibleCount = PARENT_LINKS_PAGE_SIZE;
 document.addEventListener("DOMContentLoaded", initializeParentInvitations);
 
 async function initializeParentInvitations() {
@@ -40,6 +43,8 @@ async function initializeParentInvitations() {
       return;
     }
 
+    parentInviteContext = { userId: user.id, schoolId: profile.school_id };
+
     const { data: students, error: studentsError } = await client
       .from("students")
       .select("id, student_id, profiles(full_name)")
@@ -53,6 +58,10 @@ async function initializeParentInvitations() {
       ),
     );
     renderParentInviteStudentOptions(select, search.value);
+    const offlineSelect = document.getElementById("offlineParentStudentSelect");
+    if (offlineSelect) {
+      renderParentInviteStudentOptions(offlineSelect, "");
+    }
     search.addEventListener("input", () =>
       renderParentInviteStudentOptions(select, search.value),
     );
@@ -69,7 +78,23 @@ async function initializeParentInvitations() {
         const linkSearch = document.getElementById("parentLinkSearch");
         renderParentLinks(linkSearch?.value || "");
       });
-    await loadParentLinks();
+    document
+      .getElementById("offlineParentSearch")
+      ?.addEventListener("input", (event) => {
+        offlineParentsVisibleCount = PARENT_LINKS_PAGE_SIZE;
+        renderOfflineParentContacts(event.currentTarget.value);
+      });
+    document
+      .getElementById("nextOfflineParentsPage")
+      ?.addEventListener("click", () => {
+        offlineParentsVisibleCount += PARENT_LINKS_PAGE_SIZE;
+        const offlineSearch = document.getElementById("offlineParentSearch");
+        renderOfflineParentContacts(offlineSearch?.value || "");
+      });
+    document
+      .getElementById("offlineParentForm")
+      ?.addEventListener("submit", saveOfflineParentContact);
+    await Promise.all([loadParentLinks(), loadOfflineParentContacts()]);
   } catch (error) {
     console.error("Could not initialize parent invitations:", error);
     showParentInviteMessage(
@@ -397,4 +422,195 @@ function escapeParentInvite(value) {
         "'": "&#39;",
       })[character],
   );
+}
+
+function showOfflineParentMessage(message, isError = false, isSuccess = false) {
+  const box = document.getElementById("offlineParentMessage");
+  if (!box) return;
+  box.textContent = message;
+  box.className = `parent-form-message${isError ? " is-error" : ""}${isSuccess ? " is-success" : ""}`;
+}
+
+async function loadOfflineParentContacts() {
+  const list = document.getElementById("offlineParentsList");
+  const client = window.supabaseClient;
+  if (!list || !client || !parentInviteContext.schoolId) return;
+  list.setAttribute("aria-busy", "true");
+
+  try {
+    const { data, error } = await client
+      .from("parent_contacts")
+      .select("id, student_id, full_name, phone, relationship, address, notes, created_at")
+      .eq("school_id", parentInviteContext.schoolId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+    offlineParentContacts = data || [];
+    offlineParentsVisibleCount = PARENT_LINKS_PAGE_SIZE;
+    const searchEl = document.getElementById("offlineParentSearch");
+    renderOfflineParentContacts(searchEl?.value || "");
+  } catch (error) {
+    console.error("Could not load offline parent contacts:", error);
+    const p = document.createElement("p");
+    p.className = "parent-state is-error";
+    p.textContent = "Could not load offline parent contacts. Ensure the parent_contacts table migration has been applied.";
+    list.replaceChildren(p);
+  } finally {
+    list.setAttribute("aria-busy", "false");
+  }
+}
+
+function renderOfflineParentContacts(query = "") {
+  const list = document.getElementById("offlineParentsList");
+  const nextBtn = document.getElementById("nextOfflineParentsPage");
+  if (!list) return;
+
+  const studentById = new Map(parentInviteStudents.map((s) => [s.id, s]));
+  const normalizedQuery = String(query || "").trim().toLowerCase();
+
+  const filtered = offlineParentContacts.filter((contact) => {
+    if (!normalizedQuery) return true;
+    const student = studentById.get(contact.student_id);
+    const searchable = [
+      contact.full_name,
+      contact.phone,
+      contact.relationship,
+      contact.address,
+      contact.notes,
+      student?.profiles?.full_name,
+      student?.student_id,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return searchable.includes(normalizedQuery);
+  });
+
+  if (!filtered.length) {
+    const empty = document.createElement("p");
+    empty.className = "parent-state";
+    empty.textContent = normalizedQuery
+      ? "No offline parent contacts match your search."
+      : "No offline parent contacts saved yet.";
+    list.replaceChildren(empty);
+    if (nextBtn) nextBtn.hidden = true;
+    return;
+  }
+
+  const visible = filtered.slice(0, offlineParentsVisibleCount);
+  const rows = visible.map((contact) => {
+    const student = studentById.get(contact.student_id);
+    const studentName = student?.profiles?.full_name || "Student";
+    const studentCode = student?.student_id || "";
+
+    const row = document.createElement("div");
+    row.className = "parent-link-row";
+
+    const iconBadge = document.createElement("div");
+    iconBadge.style.cssText =
+      "width: 44px; height: 44px; border-radius: 50%; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 18px;";
+    iconBadge.setAttribute("aria-hidden", "true");
+    iconBadge.innerHTML = '<i class="fa-solid fa-user"></i>';
+
+    const details = document.createElement("div");
+
+    const title = document.createElement("strong");
+    title.textContent = contact.full_name || "Parent";
+
+    const contactInfo = document.createElement("small");
+    contactInfo.style.cssText =
+      "display: block; color: #64748b; font-size: 13px;";
+    contactInfo.textContent = [contact.phone, contact.address, contact.notes]
+      .filter(Boolean)
+      .join(" · ");
+
+    const studentLine = document.createElement("span");
+    studentLine.textContent = `${studentName}${studentCode ? ` · ${studentCode}` : ""} · ${contact.relationship || "Parent"}`;
+
+    details.append(title, contactInfo, studentLine);
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.innerHTML = '<i class="fa-solid fa-trash" aria-hidden="true"></i> Remove';
+    removeBtn.setAttribute(
+      "aria-label",
+      `Remove ${contact.full_name || "contact"}`,
+    );
+    removeBtn.addEventListener("click", () => deleteOfflineParentContact(contact, removeBtn));
+
+    row.append(iconBadge, details, removeBtn);
+    return row;
+  });
+
+  list.replaceChildren(...rows);
+  if (nextBtn) {
+    nextBtn.hidden = filtered.length <= offlineParentsVisibleCount;
+  }
+}
+
+async function saveOfflineParentContact(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+
+  const client = window.supabaseClient;
+  const button = document.getElementById("saveOfflineParentBtn");
+  if (!client || !parentInviteContext.schoolId) return;
+
+  const formData = new FormData(form);
+  const payload = {
+    school_id: parentInviteContext.schoolId,
+    student_id: String(formData.get("student_id") || "").trim(),
+    full_name: String(formData.get("full_name") || "").trim(),
+    phone: String(formData.get("phone") || "").trim(),
+    relationship: String(formData.get("relationship") || "Parent").trim() || "Parent",
+    address: String(formData.get("address") || "").trim() || null,
+    notes: String(formData.get("notes") || "").trim() || null,
+    created_by: parentInviteContext.userId,
+  };
+
+  showOfflineParentMessage("Saving contact…");
+  if (button) button.disabled = true;
+
+  try {
+    const { error } = await client.from("parent_contacts").insert(payload);
+    if (error) throw error;
+
+    showOfflineParentMessage("Offline parent contact saved.", false, true);
+    form.reset();
+    await loadOfflineParentContacts();
+  } catch (error) {
+    console.error("Failed to save offline parent contact:", error);
+    showOfflineParentMessage(
+      error?.message || "Could not save offline parent contact.",
+      true,
+    );
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function deleteOfflineParentContact(contact, button) {
+  const client = window.supabaseClient;
+  if (!client || !contact?.id) return;
+
+  if (button) button.disabled = true;
+  try {
+    const { error } = await client
+      .from("parent_contacts")
+      .delete()
+      .eq("id", contact.id)
+      .eq("school_id", parentInviteContext.schoolId);
+    if (error) throw error;
+
+    showOfflineParentMessage(`Removed ${contact.full_name}.`, false, true);
+    await loadOfflineParentContacts();
+  } catch (error) {
+    console.error("Failed to delete offline parent contact:", error);
+    showOfflineParentMessage(
+      error?.message || "Could not remove offline parent contact.",
+      true,
+    );
+    if (button) button.disabled = false;
+  }
 }

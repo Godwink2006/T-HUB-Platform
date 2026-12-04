@@ -1367,6 +1367,7 @@ body.parent-portal {
 
 .parent-links-pagination button {
   border: 0;
+  border-radius: 8px;
   padding: 11px 24px;
   background: #2563eb;
   color: #fff;
@@ -1375,7 +1376,36 @@ body.parent-portal {
   cursor: pointer;
 }
 
+.parent-links-pagination button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
 .parent-links-pagination button:disabled {
   opacity: 0.65;
   cursor: wait;
+}
+
+.parent-invitation-page .parent-form-main {
+  max-width: 1240px;
+}
+
+.parent-invite-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.parent-invite-columns .parent-linked-parents {
+  margin-top: 0;
+}
+
+.parent-invite-lists-row {
+  margin-top: 24px;
+}
+
+@media (max-width: 960px) {
+  .parent-invite-columns {
+    grid-template-columns: 1fr;
+  }
 }

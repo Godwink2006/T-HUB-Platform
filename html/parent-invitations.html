@@ -53,6 +53,7 @@
           this student.
         </p>
       </section>
+      <div class="parent-invite-columns">
       <form id="parentInviteForm" class="parent-form" novalidate>
         <label for="parentStudentSearch">Search students</label>
         <input
@@ -118,6 +119,81 @@
           invitation
         </button>
       </form>
+
+      <form id="offlineParentForm" class="parent-form" aria-labelledby="offlineParentTitle">
+        <div class="section-heading">
+          <div>
+            <p class="parent-eyebrow">No email / smartphone</p>
+            <h2 id="offlineParentTitle">Offline parent contact</h2>
+            <p>Save phone and guardian details for parents who cannot use email or the Parent Portal.</p>
+          </div>
+        </div>
+        <label for="offlineParentStudentSelect">Student</label>
+        <select id="offlineParentStudentSelect" name="student_id" required>
+          <option value="">Loading students…</option>
+        </select>
+
+        <label for="offlineParentName">Parent / Guardian full name</label>
+        <input
+          id="offlineParentName"
+          name="full_name"
+          type="text"
+          maxlength="120"
+          required
+        />
+
+        <label for="offlineParentPhone">Phone number</label>
+        <input
+          id="offlineParentPhone"
+          name="phone"
+          type="tel"
+          placeholder="0770123456"
+          maxlength="30"
+          required
+        />
+
+        <label for="offlineParentRelationship">Relationship</label>
+        <select id="offlineParentRelationship" name="relationship">
+          <option value="Parent">Parent</option>
+          <option value="Guardian">Guardian</option>
+          <option value="Other">Other</option>
+        </select>
+
+        <label for="offlineParentAddress">Address (Optional)</label>
+        <input
+          id="offlineParentAddress"
+          name="address"
+          type="text"
+          maxlength="200"
+          placeholder="Community or street address"
+        />
+
+        <label for="offlineParentNotes">Notes (Optional)</label>
+        <input
+          id="offlineParentNotes"
+          name="notes"
+          type="text"
+          maxlength="250"
+          placeholder="e.g. Prefers phone call, no smartphone"
+        />
+
+        <div
+          id="offlineParentMessage"
+          class="parent-form-message"
+          role="status"
+          aria-live="polite"
+        ></div>
+        <button
+          id="saveOfflineParentBtn"
+          class="parent-primary-button"
+          type="submit"
+        >
+          <i class="fa-solid fa-address-book" aria-hidden="true"></i> Save contact
+        </button>
+      </form>
+      </div>
+
+      <div class="parent-invite-columns parent-invite-lists-row">
       <section class="parent-form parent-linked-parents" aria-labelledby="linkedParentsTitle">
         <div class="section-heading">
           <div>
@@ -135,6 +211,31 @@
           <button id="nextParentLinksPage" type="button" hidden>Next</button>
         </div>
       </section>
+
+      <section class="parent-form parent-linked-parents" aria-labelledby="offlineContactsListTitle">
+        <div class="section-heading">
+          <div>
+            <p class="parent-eyebrow">Offline directory</p>
+            <h2 id="offlineContactsListTitle">Saved offline contacts</h2>
+            <p>Parents and guardians without portal accounts.</p>
+          </div>
+        </div>
+        <label class="parent-link-search-label" for="offlineParentSearch">Search offline contacts</label>
+        <input
+          id="offlineParentSearch"
+          class="parent-link-search"
+          type="search"
+          placeholder="Search by parent, phone, student, or student ID"
+          autocomplete="off"
+        />
+        <div id="offlineParentsList" class="parent-links-list" aria-live="polite" aria-busy="true">
+          <p class="parent-state">Loading offline contacts…</p>
+        </div>
+        <div class="parent-links-pagination">
+          <button id="nextOfflineParentsPage" type="button" hidden>Next</button>
+        </div>
+      </section>
+      </div>
     </main>
     <dialog id="parentUnlinkDialog" class="parent-unlink-dialog" aria-labelledby="parentUnlinkTitle" aria-describedby="parentUnlinkMessage">
       <div class="parent-unlink-dialog-content">
