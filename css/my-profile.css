@@ -306,7 +306,8 @@ body {
   .upload-btn,
   .back-my-profiles-btn,
   .avatar-edit-container,
-  .profile-information-notice {
+  .profile-information-notice,
+  .remove-photo-btn {
     border-radius: 10px !important;
   }
 }
