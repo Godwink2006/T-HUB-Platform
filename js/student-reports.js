@@ -34,10 +34,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function fetchAndRenderData() {
     ReportsCommon.renderLoading(
       summaryBody,
-      8,
+      6,
       "Loading student statistics...",
     );
-    ReportsCommon.renderLoading(detailBody, 7, "Loading student roster...");
+    ReportsCommon.renderLoading(detailBody, 6, "Loading student roster...");
 
     try {
       let query = client
@@ -78,74 +78,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       const { data: students, error } = await query;
       if (error) throw error;
 
-      if (!students || students.length === 0) {
-        allStudentsData = [];
-        renderSummary([]);
-        renderDetails([]);
-        return;
-      }
-
-      const studentIds = students.map((s) => s.id);
-
-      const { data: attRecords } = await client
-        .from("attendance_records")
-        .select("student_id, status")
-        .in("student_id", studentIds);
-
-      const studentAttMap = new Map();
-      (attRecords || []).forEach((r) => {
-        if (!studentAttMap.has(r.student_id)) {
-          studentAttMap.set(r.student_id, { total: 0, present: 0 });
-        }
-        const st = studentAttMap.get(r.student_id);
-        st.total++;
-        const s = (r.status || "").toLowerCase();
-        if (s === "present" || s === "late") st.present++;
-      });
-
-      const { data: grRecords } = await client
-        .from("grade_records")
-        .select("student_id, score")
-        .in("student_id", studentIds);
-
-      const studentGradeMap = new Map();
-      (grRecords || []).forEach((r) => {
-        if (r.score !== null && r.score !== undefined && !isNaN(r.score)) {
-          if (!studentGradeMap.has(r.student_id)) {
-            studentGradeMap.set(r.student_id, []);
-          }
-          studentGradeMap.get(r.student_id).push(Number(r.score));
-        }
-      });
-
-      allStudentsData = students.map((student) => {
-        const att = studentAttMap.get(student.id);
-        const attRate =
-          att && att.total > 0 ? (att.present / att.total) * 100 : null;
-
-        const scores = studentGradeMap.get(student.id) || [];
-        const avgScore =
-          scores.length > 0
-            ? scores.reduce((sum, v) => sum + v, 0) / scores.length
-            : null;
-
-        return {
-          ...student,
-          attendanceRate: attRate,
-          averageScore: avgScore,
-          isPass: avgScore !== null ? avgScore >= 50 : null,
-        };
-      });
-
+      allStudentsData = students || [];
       renderSummary(allStudentsData);
       renderDetails(allStudentsData);
     } catch (err) {
       console.error("Error fetching student reports:", err);
       if (summaryBody) {
-        summaryBody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load student statistics.</td></tr>`;
+        summaryBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load student statistics.</td></tr>`;
       }
       if (detailBody) {
-        detailBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load student roster.</td></tr>`;
+        detailBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load student roster.</td></tr>`;
       }
     }
   }
@@ -159,10 +101,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>0</td>
-          <td>0%</td>
           <td>0</td>
-          <td>0%</td>
-          <td>0%</td>
+          <td>0</td>
           <td>
             <button class="students-report-actions-btn btn-print" onclick="ReportsCommon.printReport()">
               <i class="fa-solid fa-print"></i> Print
@@ -179,46 +119,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     const totalStudents = students.length;
     let maleCount = 0;
     let femaleCount = 0;
-    let attSum = 0;
-    let attCount = 0;
-    let scoreSum = 0;
-    let scoreCount = 0;
-    let passCount = 0;
-    let failCount = 0;
+    let activeCount = 0;
+    let inactiveCount = 0;
 
     students.forEach((s) => {
       const g = (s.gender || "").toLowerCase();
       if (g === "male") maleCount++;
       else if (g === "female") femaleCount++;
 
-      if (s.attendanceRate !== null) {
-        attSum += s.attendanceRate;
-        attCount++;
-      }
-
-      if (s.averageScore !== null) {
-        scoreSum += s.averageScore;
-        scoreCount++;
-        if (s.isPass) passCount++;
-        else failCount++;
-      }
+      const isInactive =
+        typeof window.isAccountExplicitlyInactive === "function"
+          ? window.isAccountExplicitlyInactive(s.profiles?.status)
+          : String(s.profiles?.status || "").trim().toLowerCase() === "inactive";
+      if (isInactive) inactiveCount++;
+      else activeCount++;
     });
-
-    const avgAttendance = attCount > 0 ? attSum / attCount : 0;
-    const avgGrade = scoreCount > 0 ? scoreSum / scoreCount : 0;
-    const totalGraded = passCount + failCount;
-    const passRate = totalGraded > 0 ? (passCount / totalGraded) * 100 : 0;
-    const failRate = totalGraded > 0 ? (failCount / totalGraded) * 100 : 0;
 
     summaryBody.innerHTML = `
       <tr>
         <td><strong>${ReportsCommon.formatNumber(totalStudents)}</strong></td>
         <td>${ReportsCommon.formatNumber(maleCount)}</td>
         <td>${ReportsCommon.formatNumber(femaleCount)}</td>
-        <td><strong>${ReportsCommon.formatPercent(avgAttendance)}</strong></td>
-        <td><strong>${avgGrade.toFixed(1)}</strong></td>
-        <td><span style="color: #16a34a; font-weight: 600;">${ReportsCommon.formatPercent(passRate)}</span></td>
-        <td><span style="color: #dc2626; font-weight: 600;">${ReportsCommon.formatPercent(failRate)}</span></td>
+        <td><span style="color: #16a34a; font-weight: 600;">${ReportsCommon.formatNumber(activeCount)}</span></td>
+        <td><span style="color: #dc2626; font-weight: 600;">${ReportsCommon.formatNumber(inactiveCount)}</span></td>
         <td>
           <button class="students-report-actions-btn btn-print" title="Print Report" onclick="ReportsCommon.printReport()">
             <i class="fa-solid fa-print"></i> Print
@@ -244,7 +167,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!students || students.length === 0) {
       ReportsCommon.renderEmpty(
         detailBody,
-        7,
+        6,
         "No students match the selected filters.",
       );
       return;
@@ -256,19 +179,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         const studentName = item.profiles?.full_name || "Unknown Student";
         const gender = item.gender || "N/A";
         const className = item.classes?.name || "N/A";
-        const attText =
-          item.attendanceRate !== null
-            ? ReportsCommon.formatPercent(item.attendanceRate)
-            : "-";
-        const gradeText =
-          item.averageScore !== null ? item.averageScore.toFixed(1) : "-";
-
-        let statusBadge = `<span style="color: #94a3b8;">Pending</span>`;
-        if (item.isPass !== null) {
-          statusBadge = item.isPass
-            ? `<span class="result-badge pass">Pass</span>`
-            : `<span class="result-badge fail">Fail</span>`;
-        }
+        const yearLabel = item.academic_years?.year_label || "N/A";
+        const rawStatus = String(item.profiles?.status || "active").trim();
+        const isInactive =
+          typeof window.isAccountExplicitlyInactive === "function"
+            ? window.isAccountExplicitlyInactive(rawStatus)
+            : rawStatus.toLowerCase() === "inactive";
+        const statusBadge = isInactive
+          ? `<span class="result-badge fail">${ReportsCommon.escapeHTML(rawStatus || "Inactive")}</span>`
+          : `<span class="result-badge pass">${ReportsCommon.escapeHTML(rawStatus || "Active")}</span>`;
 
         return `
           <tr>
@@ -276,8 +195,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <td><strong>${ReportsCommon.escapeHTML(studentName)}</strong></td>
             <td style="text-transform: capitalize;">${ReportsCommon.escapeHTML(gender)}</td>
             <td>${ReportsCommon.escapeHTML(className)}</td>
-            <td>${attText}</td>
-            <td><strong>${gradeText}</strong></td>
+            <td>${ReportsCommon.escapeHTML(yearLabel)}</td>
             <td>${statusBadge}</td>
           </tr>
         `;
@@ -292,9 +210,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Gender",
       "Class",
       "Academic Year",
-      "Attendance Rate (%)",
-      "Average Score",
-      "Pass/Fail Status",
+      "Status",
     ];
 
     const rows = allStudentsData.map((s) => [
@@ -303,9 +219,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       s.gender || "N/A",
       s.classes?.name || "N/A",
       s.academic_years?.year_label || "N/A",
-      s.attendanceRate !== null ? s.attendanceRate.toFixed(1) : "N/A",
-      s.averageScore !== null ? s.averageScore.toFixed(1) : "N/A",
-      s.isPass !== null ? (s.isPass ? "Pass" : "Fail") : "Pending",
+      s.profiles?.status || "active",
     ]);
 
     ReportsCommon.exportToCSV("Student_Report", headers, rows);

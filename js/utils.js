@@ -67,7 +67,6 @@ const ADMIN_ONLY_PAGES = [
   "attendance-report.html",
   "class-report.html",
   "grades-report.html",
-  "student-reports.html",
   "subject-report.html",
   "teacher-reports.html",
   "timetable-report.html",
@@ -76,6 +75,7 @@ const ADMIN_ONLY_PAGES = [
 
 const ADMIN_ACCOUNTANT_PAGES = [
   "students.html",
+  "student-reports.html",
   "parent-invitations.html",
   "finance.html",
   "enrollment.html",
