@@ -263,30 +263,366 @@ tbody tr:hover {
 }
 
 /* Print Styles */
+.teacher-print-sheet {
+  display: none;
+}
+
 @media print {
-  body {
-    background: #ffffff;
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
   }
 
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a;
+    font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    margin: 0;
+  }
+
+  .teachers-report-container,
   .back-teachers-report-btn,
   .toolbar,
   .teachers-report-actions-btn,
-  .menu-toggle {
+  .menu-toggle,
+  #toastContainer {
     display: none !important;
   }
 
-  .teachers-report-main-content {
-    padding: 0 !important;
-    max-width: 100% !important;
+  .teacher-print-sheet {
+    display: block !important;
+    width: 100%;
+    background: #ffffff;
+    border-top: 4px solid #1e40af !important;
+    padding-top: 14px;
   }
 
-  .teachers-report-table-card {
-    box-shadow: none;
-    border: 0.5px solid #ccc;
+  .tp-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+    margin-bottom: 14px;
+    break-inside: avoid;
   }
 
-  table {
+  .tp-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .tp-logo {
+    width: 54px;
+    height: 54px;
+    object-fit: contain;
+    border: 1px solid #e2e8f0 !important;
+    padding: 4px;
+    background: #ffffff;
+    flex-shrink: 0;
+  }
+
+  .tp-school h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.25;
+  }
+
+  .tp-school p {
+    margin: 2px 0 0;
+    font-size: 10.5px;
+    color: #64748b;
+  }
+
+  .tp-motto {
+    font-style: italic;
+    color: #475569 !important;
+  }
+
+  .tp-title-block {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .tp-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe !important;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  .tp-title-block h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .tp-generated {
+    margin: 3px 0 0;
+    font-size: 10px;
+    color: #64748b;
+  }
+
+  .tp-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+    break-inside: avoid;
+  }
+
+  .tp-meta-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0 !important;
+    padding: 7px 10px;
+  }
+
+  .tp-meta-label {
+    display: block;
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    margin-bottom: 2px;
+  }
+
+  .tp-meta-value {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tp-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #334155;
+    margin: 0 0 8px;
+  }
+
+  .tp-summary-group {
+    margin-bottom: 14px;
+    break-inside: avoid;
+  }
+
+  .tp-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .tp-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0 !important;
+    padding: 8px 10px;
+  }
+
+  .tp-kpi-card.is-total {
+    border-left: 3px solid #2563eb !important;
+  }
+
+  .tp-kpi-card.is-active {
+    border-left: 3px solid #16a34a !important;
+  }
+
+  .tp-kpi-card.is-inactive {
+    border-left: 3px solid #dc2626 !important;
+  }
+
+  .tp-kpi-card.is-subjects {
+    border-left: 3px solid #7c3aed !important;
+  }
+
+  .tp-kpi-card.is-classes {
+    border-left: 3px solid #0284c7 !important;
+  }
+
+  .tp-kpi-card.is-periods {
+    border-left: 3px solid #1e40af !important;
+  }
+
+  .tp-kpi-label {
+    display: block;
+    font-size: 9px;
+    font-weight: 600;
+    color: #64748b;
+    margin-bottom: 3px;
+  }
+
+  .tp-kpi-value {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .tp-kpi-card.is-active .tp-kpi-value {
+    color: #15803d;
+  }
+
+  .tp-kpi-card.is-inactive .tp-kpi-value {
+    color: #b91c1c;
+  }
+
+  .tp-kpi-card.is-periods .tp-kpi-value {
+    color: #1d4ed8;
+  }
+
+  .tp-pill {
+    display: inline-block;
+    padding: 2px 7px;
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  .tp-pill.active {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0 !important;
+  }
+
+  .tp-pill.inactive {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fecaca !important;
+  }
+
+  .tp-table-wrap {
+    border: 1px solid #cbd5e1 !important;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+
+  .tp-table {
+    width: 100%;
     min-width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+  }
+
+  .tp-table thead {
+    display: table-header-group;
+    background: #f1f5f9 !important;
+  }
+
+  .tp-table th {
+    padding: 7px 8px;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #1e293b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+    white-space: nowrap;
+    text-align: left;
+  }
+
+  .tp-table td {
+    padding: 6px 8px;
+    font-size: 10px;
+    color: #0f172a;
+    border-bottom: 0.5px solid #e2e8f0 !important;
+    vertical-align: middle;
+  }
+
+  .tp-table tbody tr {
+    break-inside: avoid;
+  }
+
+  .tp-table tbody tr:nth-child(even) {
+    background: #f8fafc;
+  }
+
+  .tp-table th.num,
+  .tp-table td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tp-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 9.5px;
+    color: #334155;
+  }
+
+  .tp-empty {
+    text-align: center;
+    padding: 18px;
+    color: #64748b;
+    font-style: italic;
+  }
+
+  .tp-footer {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px dashed #cbd5e1 !important;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    break-inside: avoid;
+  }
+
+  .tp-prepared-title {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 6px;
+  }
+
+  .tp-tick-options {
+    display: flex;
+    gap: 14px;
+    font-size: 10px;
+    color: #0f172a;
+  }
+
+  .tp-tick-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .tp-tick-box {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border: 1px solid #475569 !important;
+  }
+
+  .tp-signature-line {
+    min-width: 200px;
+    border-top: 1px solid #334155 !important;
+    padding-top: 4px;
+    text-align: center;
+    font-size: 9.5px;
+    color: #475569;
   }
 }
 
