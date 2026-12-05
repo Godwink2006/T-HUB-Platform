@@ -41,7 +41,6 @@ body {
 
 .finance-pagination button {
   border: 0;
-  border-radius: 8px;
   padding: 11px 24px;
   background: #2563eb;
   color: #fff;
@@ -361,7 +360,8 @@ td {
   .payments-status-active,
   .payments-status-inactive,
   .payments-status-partial,
-  .view {
+  .view,
+  .finance-topbar-link {
     border-radius: 10px;
   }
 
@@ -517,7 +517,6 @@ body {
 }
 
 .menu li a {
-  border-radius: 12px;
   color: #dbeafe;
   font-weight: 500;
 }
@@ -562,7 +561,6 @@ body {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  border-radius: 8px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #1e293b;
@@ -592,7 +590,6 @@ body {
   margin: 0 0 20px;
   padding: 16px;
   border: 1px solid #e5eaf2;
-  border-radius: 10px;
   background: #ffffff;
   box-shadow: 0 5px 18px rgba(15, 23, 42, 0.035);
 }
@@ -600,7 +597,6 @@ body {
 .toolbar input,
 .toolbar select {
   height: 44px;
-  border-radius: 10px;
   color: #334155;
 }
 
@@ -659,7 +655,6 @@ body {
 .payments-status-partial {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
   padding: 5px 10px;
   font-size: 12px;
   font-weight: 600;
@@ -685,7 +680,6 @@ body {
   height: 36px;
   margin: 0;
   border: 0.5px solid #bfdbfe;
-  border-radius: 10px;
   background: #eff6ff;
   color: #2563eb;
 }
@@ -734,7 +728,6 @@ body {
   height: auto;
   max-height: 88vh;
   border: 1px solid #e5eaf2;
-  border-radius: 18px;
   background: #ffffff;
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.25);
 }

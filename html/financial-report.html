@@ -55,19 +55,12 @@
             <option value="">All Academic Years</option>
           </select>
 
-          <select id="filterTerm">
-            <option value="">All Terms</option>
+          <select id="filterSemester">
+            <option value="">All Semesters</option>
           </select>
 
           <select id="filterClass">
             <option value="">All Classes</option>
-          </select>
-
-          <select id="filterStatus">
-            <option value="">All Payment Statuses</option>
-            <option value="paid">Paid</option>
-            <option value="partial">Partial</option>
-            <option value="unpaid">Unpaid</option>
           </select>
         </section>
 
@@ -111,7 +104,7 @@
                   <th>Student ID</th>
                   <th>Student Name</th>
                   <th>Class</th>
-                  <th>Term</th>
+                  <th>Semester</th>
                   <th>Expected Fee</th>
                   <th>Amount Paid</th>
                   <th>Balance Due</th>
@@ -130,6 +123,8 @@
         </section>
       </main>
     </div>
+
+    <div id="financialPrintSheet" class="financial-print-sheet" aria-hidden="true"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
     <script src="/js/supabase.js"></script>
