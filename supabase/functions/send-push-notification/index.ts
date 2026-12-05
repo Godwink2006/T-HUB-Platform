@@ -245,24 +245,43 @@ async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
     return json({ error: "Could not load announcement push subscriptions" }, 500);
   }
 
+  let schoolName = "";
+  if (subscriptions?.length) {
+    const { data: school, error: schoolError } = await adminClient
+      .from("schools")
+      .select("school_name")
+      .eq("id", announcement.school_id)
+      .maybeSingle();
+    if (schoolError) {
+      console.warn("Could not load school name for announcement push:", schoolError.message);
+    } else if (typeof school?.school_name === "string") {
+      schoolName = school.school_name.trim();
+    }
+  }
+
   const urgency = String(announcement.status || "").toLowerCase();
-  const title = urgency === "urgent"
+  const baseTitle = urgency === "urgent"
     ? "Urgent Announcement"
     : urgency === "important"
       ? "Important Announcement"
       : "School Announcement";
+  const title = schoolName ? `${schoolName} — ${baseTitle}` : baseTitle;
   const messagePreview = String(announcement.message || "").trim().replace(/\s+/g, " ");
-  const body = messagePreview
-    ? `${announcement.title}: ${messagePreview}`.slice(0, 180)
+  const rawBody = messagePreview
+    ? `${announcement.title}: ${messagePreview}`
     : announcement.title;
+  const body = (schoolName ? `${schoolName} • ${rawBody}` : rawBody).slice(0, 180);
 
-  return await deliverPushes(subscriptions || [], (subscription) => ({
-    title,
-    body,
-    url: parentUserIds.has(subscription.user_id)
-      ? "/html/parent-dashboard.html"
-      : "/html/dashboard.html",
-  }));
+  return await deliverPushes(subscriptions || [], (subscription) => {
+    const isParent = parentUserIds.has(subscription.user_id);
+    return {
+      title,
+      body,
+      url: isParent
+        ? "/html/parent-dashboard.html"
+        : "/html/dashboard.html",
+    };
+  });
 }
 
 async function deliverPushes(
