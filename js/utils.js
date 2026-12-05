@@ -52,7 +52,6 @@ const ADMIN_ONLY_PAGES = [
   "subjects.html",
   "department.html",
   "academic-year.html",
-  "structures.html",
   "classes.html",
   "audit-logs.html",
   "periods.html",
@@ -64,6 +63,14 @@ const ADMIN_ONLY_PAGES = [
   "timetable.html",
   "library.html",
   "library-reports.html",
+  "reports.html",
+  "attendance-report.html",
+  "class-report.html",
+  "grades-report.html",
+  "student-reports.html",
+  "subject-report.html",
+  "teacher-reports.html",
+  "timetable-report.html",
 ];
 
 const ADMIN_ACCOUNTANT_PAGES = [
@@ -71,6 +78,8 @@ const ADMIN_ACCOUNTANT_PAGES = [
   "parent-invitations.html",
   "finance.html",
   "enrollment.html",
+  "structures.html",
+  "financial-report.html",
 ];
 
 const ADMIN_TEACHER_PAGES = [
@@ -342,7 +351,9 @@ window.isAccountExplicitlyInactive = function (status) {
   );
 };
 async function checkPageAccess() {
-  const currentPage = window.location.pathname.split("/").pop();
+  const rawPage = window.location.pathname.split("/").pop() || "";
+  const currentPage =
+    rawPage && !rawPage.includes(".") ? `${rawPage}.html` : rawPage;
 
   const isAdminOnly = ADMIN_ONLY_PAGES.includes(currentPage);
   const isAdminOrAccountantOnly = ADMIN_ACCOUNTANT_PAGES.includes(currentPage);

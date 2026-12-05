@@ -42,7 +42,7 @@
             <p>Comprehensive overview of school revenue, fee collections, and student payment statuses.</p>
           </div>
           <button
-            onclick="window.location.href = 'reports.html'"
+            onclick="window.location.href = document.referrer.includes('reports.html') ? 'reports.html' : 'finance.html'"
             class="back-financials-record-btn"
           >
             <i class="fa-solid fa-chevron-left"></i>

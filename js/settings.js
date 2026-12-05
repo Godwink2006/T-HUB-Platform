@@ -25,6 +25,7 @@ async function initSettingsPage() {
 
     const userRole = profile?.role;
     const isAdmin = userRole === "admin";
+    const isAccountant = userRole === "accountant";
 
     if (containerEl) {
       const allCardsHTML = `
@@ -76,14 +77,6 @@ async function initSettingsPage() {
           </button>
         </div>
 
-         <div class="setting-card">
-          <h4>Fee Structures</h4>
-          <p>Create and manage fee structures.</p>
-          <button onclick="window.location.href = 'structures.html'" class="manage-btn">
-            Manage Structures <i class="fa-solid fa-chevron-right"></i>
-          </button>
-        </div>
-
         <div class="setting-card">
           <h4>Classes</h4>
           <p>Create and manage all school classes.</p>
@@ -113,6 +106,20 @@ async function initSettingsPage() {
           <p>Create and manage assessments.</p>
           <button onclick="window.location.href = 'assessments.html'" class="manage-btn">
             Manage Assessments <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+        `
+            : ""
+        }
+
+        ${
+          isAdmin || isAccountant
+            ? `
+         <div class="setting-card">
+          <h4>Fee Structures</h4>
+          <p>Create and manage fee structures.</p>
+          <button onclick="window.location.href = 'structures.html'" class="manage-btn">
+            Manage Structures <i class="fa-solid fa-chevron-right"></i>
           </button>
         </div>
         `
