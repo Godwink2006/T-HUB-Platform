@@ -37,7 +37,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Library Reports": "fa-book-open",
       "Class Reports": "fa-landmark",
       "Subject Reports": "fa-book-bookmark",
-      "Timetable Reports": "fa-calendar-days",
       "Attendance Reports": "fa-calendar-check",
       "Financial Reports": "fa-money-bill-trend-up",
       "Grade Reports": "fa-chart-column",

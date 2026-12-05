@@ -19,6 +19,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const detailCount = document.getElementById("detailRecordCount");
 
   let allSubjectsData = [];
+  let displayedSubjectsData = [];
 
   // Populate lookups
   const lookups = await ReportsCommon.getLookups();
@@ -79,6 +80,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (!subjects || subjects.length === 0) {
         allSubjectsData = [];
+        displayedSubjectsData = [];
         renderSummary([]);
         renderDetails([]);
         return;
@@ -141,6 +143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (selectedClass) {
         displaySubjects = allSubjectsData.filter((s) => s.classesList.length > 0);
       }
+      displayedSubjectsData = displaySubjects;
 
       renderSummary(displaySubjects);
       renderDetails(displaySubjects);
@@ -165,7 +168,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>
-            <button class="subjects-report-actions-btn btn-print" onclick="ReportsCommon.printReport()">
+            <button class="subjects-report-actions-btn btn-print" onclick="window.printSubjectReport()">
               <i class="fa-solid fa-print"></i> Print
             </button>
             <button class="subjects-report-actions-btn btn-excel" onclick="window.exportSubjectReport()">
@@ -192,10 +195,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><strong style="color: #16a34a;">${ReportsCommon.formatNumber(assignedCount)}</strong></td>
         <td><strong style="color: #dc2626;">${ReportsCommon.formatNumber(unassignedCount)}</strong></td>
         <td>
-          <button class="subjects-report-actions-btn btn-print" title="Print Report" onclick="ReportsCommon.printReport()">
+          <button class="subjects-report-actions-btn btn-print" title="Print Report" onclick="window.printSubjectReport()">
             <i class="fa-solid fa-print"></i> Print
           </button>
-          <button class="subjects-report-actions-btn btn-pdf" title="Export PDF" onclick="ReportsCommon.printReport()">
+          <button class="subjects-report-actions-btn btn-pdf" title="Export PDF" onclick="window.printSubjectReport()">
             <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
           <button class="subjects-report-actions-btn btn-excel" title="Export Excel" onclick="window.exportSubjectReport()">
@@ -242,6 +245,207 @@ document.addEventListener("DOMContentLoaded", async () => {
       })
       .join("");
   }
+
+  let cachedSchoolProfile = null;
+  async function getSchoolProfileForPrint() {
+    if (cachedSchoolProfile) return cachedSchoolProfile;
+    const schoolId = authCtx?.schoolId || authCtx?.profile?.school_id;
+    try {
+      let query = client
+        .from("schools")
+        .select("school_name, school_motto, logo_url, address, city, country");
+      query = schoolId ? query.eq("id", schoolId) : query.limit(1);
+      const { data, error } = await query.maybeSingle();
+      if (!error && data) {
+        cachedSchoolProfile = data;
+        if (data.logo_url) {
+          const preload = new Image();
+          preload.src = data.logo_url;
+        }
+        return data;
+      }
+    } catch (err) {
+      console.warn("Could not load school profile for print:", err);
+    }
+    return {};
+  }
+
+  function waitForPrintImages(container, timeoutMs = 2500) {
+    if (!container) return Promise.resolve();
+    const imgs = [...container.querySelectorAll("img")];
+    if (imgs.length === 0) return Promise.resolve();
+
+    return Promise.race([
+      Promise.all(
+        imgs.map((img) => {
+          if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+          return new Promise((resolve) => {
+            img.addEventListener("load", resolve, { once: true });
+            img.addEventListener("error", resolve, { once: true });
+          });
+        }),
+      ),
+      new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+    ]);
+  }
+
+  function renderPrintSheet(school = {}) {
+    const sheet = document.getElementById("subjectPrintSheet");
+    if (!sheet) return;
+
+    const esc = ReportsCommon.escapeHTML;
+    const schoolName = school.school_name || "School Subject Report";
+    const schoolAddress = [school.address, school.city, school.country]
+      .filter(Boolean)
+      .join(", ");
+    const logoHtml = school.logo_url
+      ? `<img class="subp-logo" src="${esc(school.logo_url)}" alt="${esc(schoolName)} logo" />`
+      : "";
+
+    const deptLabel = filterDepartment?.selectedOptions?.[0]?.text || "All Departments";
+    const classLabel = filterClass?.selectedOptions?.[0]?.text || "All Classes";
+    const yearLabel = filterYear?.selectedOptions?.[0]?.text || "All Academic Years";
+    const generatedAt = new Date().toLocaleString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const subjects = displayedSubjectsData;
+    const totalSubjects = subjects.length;
+    let assignedCount = 0;
+    let unassignedCount = 0;
+
+    subjects.forEach((s) => {
+      if (s.isAssigned) assignedCount++;
+      else unassignedCount++;
+    });
+
+    const detailRowsHtml =
+      subjects.length > 0
+        ? subjects
+            .map((item) => {
+              const badgeClass = item.isAssigned ? "assigned" : "unassigned";
+              const badgeLabel = item.isAssigned ? "Assigned" : "Unassigned";
+              const teachersText =
+                item.teachersList.length > 0 ? item.teachersList.join(", ") : "-";
+              const classesText =
+                item.classesList.length > 0 ? item.classesList.join(", ") : "-";
+              return `
+                <tr>
+                  <td><strong>${esc(item.name || "N/A")}</strong></td>
+                  <td>${esc(item.departments?.name || "General")}</td>
+                  <td>${esc(teachersText)}</td>
+                  <td>${esc(classesText)}</td>
+                  <td><span class="subp-pill ${badgeClass}">${badgeLabel}</span></td>
+                </tr>
+              `;
+            })
+            .join("")
+        : `<tr><td colspan="5" class="subp-empty">No subjects found matching the filters.</td></tr>`;
+
+    sheet.innerHTML = `
+      <header class="subp-header">
+        <div class="subp-brand">
+          ${logoHtml}
+          <div class="subp-school">
+            <h1>${esc(schoolName)}</h1>
+            ${school.school_motto ? `<p class="subp-motto">"${esc(school.school_motto)}"</p>` : ""}
+            ${schoolAddress ? `<p>${esc(schoolAddress)}</p>` : ""}
+          </div>
+        </div>
+        <div class="subp-title-block">
+          <span class="subp-badge">Subject Report</span>
+          <h2>Curriculum &amp; Allocations</h2>
+          <p class="subp-generated">Generated ${esc(generatedAt)}</p>
+        </div>
+      </header>
+
+      <section class="subp-meta-grid">
+        <div class="subp-meta-card">
+          <span class="subp-meta-label">Department</span>
+          <span class="subp-meta-value">${esc(deptLabel)}</span>
+        </div>
+        <div class="subp-meta-card">
+          <span class="subp-meta-label">Class</span>
+          <span class="subp-meta-value">${esc(classLabel)}</span>
+        </div>
+        <div class="subp-meta-card">
+          <span class="subp-meta-label">Academic Year</span>
+          <span class="subp-meta-value">${esc(yearLabel)}</span>
+        </div>
+        <div class="subp-meta-card">
+          <span class="subp-meta-label">Total Subjects</span>
+          <span class="subp-meta-value">${ReportsCommon.formatNumber(totalSubjects)}</span>
+        </div>
+      </section>
+
+      <section class="subp-summary-group">
+        <p class="subp-section-title">Subject Summary</p>
+        <div class="subp-kpi-grid">
+          <div class="subp-kpi-card is-total">
+            <span class="subp-kpi-label">Total Subjects</span>
+            <span class="subp-kpi-value">${ReportsCommon.formatNumber(totalSubjects)}</span>
+          </div>
+          <div class="subp-kpi-card is-assigned">
+            <span class="subp-kpi-label">Assigned Subjects</span>
+            <span class="subp-kpi-value">${ReportsCommon.formatNumber(assignedCount)}</span>
+          </div>
+          <div class="subp-kpi-card is-unassigned">
+            <span class="subp-kpi-label">Unassigned Subjects</span>
+            <span class="subp-kpi-value">${ReportsCommon.formatNumber(unassignedCount)}</span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <p class="subp-section-title">Subject Curriculum &amp; Teaching Allocations</p>
+        <div class="subp-table-wrap">
+          <table class="subp-table">
+            <thead>
+              <tr>
+                <th>Subject Name</th>
+                <th>Department</th>
+                <th>Assigned Teacher(s)</th>
+                <th>Assigned Class(es)</th>
+                <th>Coverage Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detailRowsHtml}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="subp-footer">
+        <div>
+          <span class="subp-prepared-title">Prepared By (tick one):</span>
+          <div class="subp-tick-options">
+            <span class="subp-tick-option"><span class="subp-tick-box"></span> Admin / Principal</span>
+            <span class="subp-tick-option"><span class="subp-tick-box"></span> Academic Dean</span>
+          </div>
+        </div>
+        <div class="subp-signature-line">Authorized Signature &amp; Date</div>
+      </footer>
+    `;
+  }
+
+  getSchoolProfileForPrint().then((school) => {
+    renderPrintSheet(school);
+  });
+  window.addEventListener("beforeprint", () => {
+    renderPrintSheet(cachedSchoolProfile || {});
+  });
+
+  window.printSubjectReport = async function () {
+    const school = await getSchoolProfileForPrint();
+    renderPrintSheet(school);
+    await waitForPrintImages(document.getElementById("subjectPrintSheet"));
+    window.print();
+  };
 
   // Global Excel Export
   window.exportSubjectReport = function () {
