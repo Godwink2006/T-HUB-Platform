@@ -39,7 +39,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Subject Reports": "fa-book-bookmark",
       "Attendance Reports": "fa-calendar-check",
       "Financial Reports": "fa-money-bill-trend-up",
-      "Grade Reports": "fa-chart-column",
     };
 
     document.querySelectorAll(".report-card").forEach((card) => {

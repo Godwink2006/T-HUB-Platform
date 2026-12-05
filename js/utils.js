@@ -66,7 +66,6 @@ const ADMIN_ONLY_PAGES = [
   "reports.html",
   "attendance-report.html",
   "class-report.html",
-  "grades-report.html",
   "subject-report.html",
   "teacher-reports.html",
   "school-onboarding-guide.html",
