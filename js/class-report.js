@@ -118,7 +118,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>
-            <button class="classes-report-actions-btn btn-print" onclick="ReportsCommon.printReport()">
+            <button class="classes-report-actions-btn btn-print" onclick="window.printClassReport()">
               <i class="fa-solid fa-print"></i> Print
             </button>
             <button class="classes-report-actions-btn btn-excel" onclick="window.exportClassReport()">
@@ -146,10 +146,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><strong style="color: #16a34a;">${ReportsCommon.formatNumber(activeClasses)}</strong></td>
         <td><strong style="color: #dc2626;">${ReportsCommon.formatNumber(inactiveClasses)}</strong></td>
         <td>
-          <button class="classes-report-actions-btn btn-print" title="Print Report" onclick="ReportsCommon.printReport()">
+          <button class="classes-report-actions-btn btn-print" title="Print Report" onclick="window.printClassReport()">
             <i class="fa-solid fa-print"></i> Print
           </button>
-          <button class="classes-report-actions-btn btn-pdf" title="Export PDF" onclick="ReportsCommon.printReport()">
+          <button class="classes-report-actions-btn btn-pdf" title="Export PDF" onclick="window.printClassReport()">
             <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
           <button class="classes-report-actions-btn btn-excel" title="Export Excel" onclick="window.exportClassReport()">
@@ -203,6 +203,222 @@ document.addEventListener("DOMContentLoaded", async () => {
       })
       .join("");
   }
+
+  let cachedSchoolProfile = null;
+  async function getSchoolProfileForPrint() {
+    if (cachedSchoolProfile) return cachedSchoolProfile;
+    const schoolId = authCtx?.schoolId || authCtx?.profile?.school_id;
+    try {
+      let query = client
+        .from("schools")
+        .select("school_name, school_motto, logo_url, address, city, country");
+      query = schoolId ? query.eq("id", schoolId) : query.limit(1);
+      const { data, error } = await query.maybeSingle();
+      if (!error && data) {
+        cachedSchoolProfile = data;
+        if (data.logo_url) {
+          const preload = new Image();
+          preload.src = data.logo_url;
+        }
+        return data;
+      }
+    } catch (err) {
+      console.warn("Could not load school profile for print:", err);
+    }
+    return {};
+  }
+
+  function waitForPrintImages(container, timeoutMs = 2500) {
+    if (!container) return Promise.resolve();
+    const imgs = [...container.querySelectorAll("img")];
+    if (imgs.length === 0) return Promise.resolve();
+
+    return Promise.race([
+      Promise.all(
+        imgs.map((img) => {
+          if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+          return new Promise((resolve) => {
+            img.addEventListener("load", resolve, { once: true });
+            img.addEventListener("error", resolve, { once: true });
+          });
+        }),
+      ),
+      new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+    ]);
+  }
+
+  function renderPrintSheet(school = {}) {
+    const sheet = document.getElementById("classPrintSheet");
+    if (!sheet) return;
+
+    const esc = ReportsCommon.escapeHTML;
+    const schoolName = school.school_name || "School Class Report";
+    const schoolAddress = [school.address, school.city, school.country]
+      .filter(Boolean)
+      .join(", ");
+    const logoHtml = school.logo_url
+      ? `<img class="cp-logo" src="${esc(school.logo_url)}" alt="${esc(schoolName)} logo" />`
+      : "";
+
+    const statusLabel = filterStatus?.selectedOptions?.[0]?.text || "All Statuses";
+    const yearLabel = filterYear?.selectedOptions?.[0]?.text || "All Academic Years";
+    const generatedAt = new Date().toLocaleString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const totalClasses = allClassesData.length;
+    let activeClasses = 0;
+    let inactiveClasses = 0;
+    let totalCapacity = 0;
+    let totalEnrolled = 0;
+
+    allClassesData.forEach((c) => {
+      const st = (c.status || "active").toLowerCase();
+      if (st === "active") activeClasses++;
+      else inactiveClasses++;
+      totalCapacity += Number(c.capacity) || 0;
+      totalEnrolled += Number(c.enrolled) || 0;
+    });
+
+    const detailRowsHtml =
+      allClassesData.length > 0
+        ? allClassesData
+            .map((item) => {
+              const status = (item.status || "active").toLowerCase();
+              const statusClass = status === "active" ? "active" : "inactive";
+              const util = Math.min(100, Math.round(item.utilization || 0));
+              let progressClass = "";
+              if (util >= 95) progressClass = "danger";
+              else if (util >= 80) progressClass = "warning";
+
+              return `
+                <tr>
+                  <td><strong>${esc(item.name || "N/A")}</strong></td>
+                  <td style="text-transform: capitalize;">${esc(item.school_level || "-")}</td>
+                  <td class="num">${ReportsCommon.formatNumber(item.capacity || 0)}</td>
+                  <td class="num"><strong>${ReportsCommon.formatNumber(item.enrolled || 0)}</strong></td>
+                  <td>
+                    <div class="cp-util-wrap">
+                      <div class="cp-util-bar"><div class="cp-util-fill ${progressClass}" style="width: ${util}%;"></div></div>
+                      <span>${(item.utilization || 0).toFixed(1)}%</span>
+                    </div>
+                  </td>
+                  <td><span class="cp-pill ${statusClass}">${esc(status)}</span></td>
+                </tr>
+              `;
+            })
+            .join("")
+        : `<tr><td colspan="6" class="cp-empty">No classes match the selected filters.</td></tr>`;
+
+    sheet.innerHTML = `
+      <header class="cp-header">
+        <div class="cp-brand">
+          ${logoHtml}
+          <div class="cp-school">
+            <h1>${esc(schoolName)}</h1>
+            ${school.school_motto ? `<p class="cp-motto">"${esc(school.school_motto)}"</p>` : ""}
+            ${schoolAddress ? `<p>${esc(schoolAddress)}</p>` : ""}
+          </div>
+        </div>
+        <div class="cp-title-block">
+          <span class="cp-badge">Class Report</span>
+          <h2>Capacity &amp; Enrollment</h2>
+          <p class="cp-generated">Generated ${esc(generatedAt)}</p>
+        </div>
+      </header>
+
+      <section class="cp-meta-grid">
+        <div class="cp-meta-card">
+          <span class="cp-meta-label">Status</span>
+          <span class="cp-meta-value">${esc(statusLabel)}</span>
+        </div>
+        <div class="cp-meta-card">
+          <span class="cp-meta-label">Academic Year</span>
+          <span class="cp-meta-value">${esc(yearLabel)}</span>
+        </div>
+        <div class="cp-meta-card">
+          <span class="cp-meta-label">Total Classes</span>
+          <span class="cp-meta-value">${ReportsCommon.formatNumber(totalClasses)}</span>
+        </div>
+      </section>
+
+      <section class="cp-summary-group">
+        <p class="cp-section-title">Class Summary</p>
+        <div class="cp-kpi-grid">
+          <div class="cp-kpi-card is-total">
+            <span class="cp-kpi-label">Total Classes</span>
+            <span class="cp-kpi-value">${ReportsCommon.formatNumber(totalClasses)}</span>
+          </div>
+          <div class="cp-kpi-card is-active">
+            <span class="cp-kpi-label">Active</span>
+            <span class="cp-kpi-value">${ReportsCommon.formatNumber(activeClasses)}</span>
+          </div>
+          <div class="cp-kpi-card is-inactive">
+            <span class="cp-kpi-label">Inactive</span>
+            <span class="cp-kpi-value">${ReportsCommon.formatNumber(inactiveClasses)}</span>
+          </div>
+          <div class="cp-kpi-card is-capacity">
+            <span class="cp-kpi-label">Total Capacity</span>
+            <span class="cp-kpi-value">${ReportsCommon.formatNumber(totalCapacity)}</span>
+          </div>
+          <div class="cp-kpi-card is-enrolled">
+            <span class="cp-kpi-label">Total Enrolled</span>
+            <span class="cp-kpi-value">${ReportsCommon.formatNumber(totalEnrolled)}</span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <p class="cp-section-title">Classroom Capacity &amp; Enrollment Roster</p>
+        <div class="cp-table-wrap">
+          <table class="cp-table">
+            <thead>
+              <tr>
+                <th>Class Name</th>
+                <th>School Level</th>
+                <th class="num">Capacity</th>
+                <th class="num">Enrolled Students</th>
+                <th>Utilization</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detailRowsHtml}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="cp-footer">
+        <div>
+          <span class="cp-prepared-title">Prepared By (tick one):</span>
+          <div class="cp-tick-options">
+            <span class="cp-tick-option"><span class="cp-tick-box"></span> Admin / Principal</span>
+            <span class="cp-tick-option"><span class="cp-tick-box"></span> Academic Dean</span>
+          </div>
+        </div>
+        <div class="cp-signature-line">Authorized Signature &amp; Date</div>
+      </footer>
+    `;
+  }
+
+  getSchoolProfileForPrint().then((school) => {
+    renderPrintSheet(school);
+  });
+  window.addEventListener("beforeprint", () => {
+    renderPrintSheet(cachedSchoolProfile || {});
+  });
+
+  window.printClassReport = async function () {
+    const school = await getSchoolProfileForPrint();
+    renderPrintSheet(school);
+    await waitForPrintImages(document.getElementById("classPrintSheet"));
+    window.print();
+  };
 
   // Global Excel Export
   window.exportClassReport = function () {
