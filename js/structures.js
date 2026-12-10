@@ -40,9 +40,15 @@ function getFeeStructureErrorMessage(error, action, entity = "fee structure") {
       : `Could not load ${entity} details. Refresh the page and try again.`;
   }
   if (code === "22023" || code === "23514" || code === "22P02") {
+    if (diagnostic.includes("exactly one active academic year")) {
+      return "Your school must have exactly one active academic year before copying a fee structure.";
+    }
     return "Some fee structure information is invalid. Review your selections and try again.";
   }
   if (code === "23503") {
+    if (diagnostic.includes("no matching semester")) {
+      return error?.message || "No matching semester was found in the active academic year.";
+    }
     return "The selected class, academic year, or semester is no longer available. Refresh the page and try again.";
   }
   return action === "load"
@@ -1095,12 +1101,158 @@ function renderFeeStructuresTable(structures) {
   <button class="structures-actions-btn edit" data-id="${struct.id}" title="Edit">
     <i class="fa-solid fa-pen"></i>
   </button>
+  <button class="structures-actions-btn copy" data-id="${escapeHTML(struct.id)}" title="Copy to active academic year" aria-label="Copy fee structure to active academic year">
+    <i class="fa-solid fa-copy"></i>
+  </button>
 </td>
     `;
     tbody.appendChild(tr);
   });
 
   updateStructureSelectionUI();
+}
+
+async function openCopyStructureModal(structureId) {
+  const modal = document.getElementById("copyStructureModal");
+  const sourceIdInput = document.getElementById("copySourceStructureId");
+  const sourceSummary = document.getElementById("copySourceSummary");
+  const targetYearLabel = document.getElementById("copyTargetYearLabel");
+  const targetTermSelect = document.getElementById("copyTargetTermSelect");
+  if (!modal || !sourceIdInput || !targetTermSelect) return;
+
+  const sourceStruct = (allFeeStructures || []).find(
+    (item) => String(item.id) === String(structureId),
+  );
+  const className = sourceStruct?.classes?.name || "Selected Class";
+  const sourceTermName = sourceStruct?.terms?.name || "";
+  const sourceYearLabel = sourceStruct?.academic_years?.year_label || "";
+
+  sourceIdInput.value = structureId;
+  if (sourceSummary) {
+    sourceSummary.textContent = [className, sourceTermName, sourceYearLabel]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (targetYearLabel) targetYearLabel.textContent = "Loading...";
+  targetTermSelect.innerHTML = `<option value="">Loading semesters...</option>`;
+
+  if (typeof lockBodyScroll === "function") lockBodyScroll();
+  modal.style.display = "flex";
+
+  try {
+    const { data: activeYears, error: yearError } = await supabaseClient
+      .from("academic_years")
+      .select("id, year_label")
+      .ilike("status", "active");
+
+    if (yearError) throw yearError;
+    if (!activeYears || activeYears.length !== 1) {
+      throw Object.assign(
+        new Error("Your school must have exactly one active academic year."),
+        { code: "23514" },
+      );
+    }
+
+    const activeYear = activeYears[0];
+    if (targetYearLabel) {
+      targetYearLabel.textContent = activeYear.year_label || "Active Academic Year";
+    }
+
+    const { data: terms, error: termsError } = await supabaseClient
+      .from("terms")
+      .select("id, name, status")
+      .eq("academic_year_id", activeYear.id)
+      .order("name", { ascending: true });
+
+    if (termsError) throw termsError;
+    if (!terms || terms.length === 0) {
+      targetTermSelect.innerHTML = `<option value="">No semesters found in active year</option>`;
+      return;
+    }
+
+    targetTermSelect.replaceChildren(new Option("Select Target Semester", ""));
+    let defaultTermId = "";
+    const normalizedSourceTerm = sourceTermName.trim().toLowerCase();
+
+    terms.forEach((term) => {
+      const label =
+        String(term.status || "").toLowerCase() === "active"
+          ? `${term.name} (Active)`
+          : term.name;
+      targetTermSelect.add(new Option(String(label || ""), String(term.id || "")));
+      if (
+        !defaultTermId &&
+        normalizedSourceTerm &&
+        String(term.name || "").trim().toLowerCase() === normalizedSourceTerm
+      ) {
+        defaultTermId = String(term.id);
+      }
+    });
+
+    if (defaultTermId) {
+      targetTermSelect.value = defaultTermId;
+    }
+  } catch (err) {
+    modal.style.display = "none";
+    if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+    showFeeStructureError(err, "copy");
+  }
+}
+
+function closeCopyStructureModal() {
+  const modal = document.getElementById("copyStructureModal");
+  if (modal) modal.style.display = "none";
+  if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+}
+
+async function copyFeeStructureToActiveYear(structureId, targetTermId = null, button = null) {
+  if (!window.supabaseClient) {
+    showFeeStructureError(new Error("Supabase client is unavailable"), "copy");
+    return;
+  }
+
+  const originalText = button?.textContent || "Copy Structure";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Copying...";
+  }
+
+  try {
+    const { data, error } = await window.supabaseClient.rpc(
+      "copy_fee_structure_to_active_year",
+      {
+        p_fee_structure_id: structureId,
+        p_target_term_id: targetTermId || null,
+      },
+    );
+    if (error) throw error;
+
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result?.fee_structure_id) {
+      throw new Error("The copy completed without returning a fee structure.");
+    }
+
+    const replacedCount = Number(result.replaced_structures || 0);
+    const copiedItems = Number(result.copied_items || 0);
+    const replacedMessage = replacedCount
+      ? ` Replaced ${replacedCount} active duplicate${replacedCount === 1 ? "" : "s"} for this class and semester.`
+      : "";
+    if (typeof showToast === "function") {
+      showToast(
+        `Fee structure copied (${copiedItems} item${copiedItems === 1 ? "" : "s"}).${replacedMessage}`,
+        "success",
+      );
+    }
+    closeCopyStructureModal();
+    await loadFeeStructures();
+  } catch (err) {
+    showFeeStructureError(err, "copy");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = originalText;
+    }
+  }
 }
 
 async function openViewStructureModal(structureId) {
@@ -1474,8 +1626,37 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
+      const copyBtn = e.target.closest(".structures-actions-btn.copy");
+      if (copyBtn) {
+        const id = copyBtn.getAttribute("data-id");
+        if (id) openCopyStructureModal(id);
+        return;
+      }
+
     });
   }
+
+  document
+    .getElementById("closeCopyStructureModal")
+    ?.addEventListener("click", closeCopyStructureModal);
+  document
+    .getElementById("cancelCopyStructureModal")
+    ?.addEventListener("click", closeCopyStructureModal);
+  document
+    .getElementById("copyStructureForm")
+    ?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const sourceId = document.getElementById("copySourceStructureId")?.value;
+      const targetTermId = document.getElementById("copyTargetTermSelect")?.value;
+      const submitBtn = document.getElementById("confirmCopyStructureBtn");
+      if (!sourceId || !targetTermId) {
+        if (typeof showToast === "function") {
+          showToast("Please select a target semester.", "error");
+        }
+        return;
+      }
+      await copyFeeStructureToActiveYear(sourceId, targetTermId, submitBtn);
+    });
 
   document
     .getElementById("btnUpdateStructure")

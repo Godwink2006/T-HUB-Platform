@@ -475,6 +475,48 @@
       </div>
     </div>
 
+    <div id="copyStructureModal" class="addItem-modal">
+      <div class="addItem-modal-content">
+        <div class="addItem-modal-header">
+          <h2>Copy Fee Structure</h2>
+          <button type="button" id="closeCopyStructureModal">&times;</button>
+        </div>
+
+        <div class="addItem-modal-body">
+          <form id="copyStructureForm">
+            <input type="hidden" id="copySourceStructureId" />
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Source Fee Structure</label>
+                <p id="copySourceSummary" style="margin: 6px 0 0; color: #334155; font-weight: 500;">-</p>
+              </div>
+
+              <div class="form-group">
+                <label>Target Academic Year</label>
+                <p id="copyTargetYearLabel" style="margin: 6px 0 0; color: #334155; font-weight: 500;">Active Academic Year</p>
+              </div>
+
+              <div class="form-group" style="grid-column: 1 / -1;">
+                <label for="copyTargetTermSelect">Target Semester *</label>
+                <select id="copyTargetTermSelect" required>
+                  <option value="">Loading semesters...</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="addItem-modal-footer">
+              <button type="button" class="cancel-btn" id="cancelCopyStructureModal">
+                Cancel
+              </button>
+              <button type="submit" id="confirmCopyStructureBtn" class="save-btn">
+                Copy Structure
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
     <div id="structurePrintSheet" class="structure-print-sheet" aria-hidden="true"></div>
 
     <div id="toastContainer" class="toast-container"></div>

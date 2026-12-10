@@ -157,6 +157,11 @@ tr {
   color: #d97706;
 }
 
+.copy {
+  background: #dcfce7;
+  color: #15803d;
+}
+
 .modal-structure {
   position: fixed;
   top: 0;
