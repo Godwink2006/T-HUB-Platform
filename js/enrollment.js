@@ -2966,6 +2966,7 @@ function populateEnrollmentTermFilterForYear(yearId) {
   }
 
   termSelect.replaceChildren(
+    new Option("All Semesters", ""),
     ...dedupedTerms.map((term) => new Option(term.name, String(term.id))),
   );
 

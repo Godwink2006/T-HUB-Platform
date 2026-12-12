@@ -12,7 +12,7 @@
 
 .enrollment-pagination button {
   border: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   padding: 11px 24px;
   background: #2563eb;
   color: #fff;
@@ -39,7 +39,7 @@
   margin-top: 10px;
   padding: 8px 14px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 15px;
   background: #2563eb;
   color: #fff;
   font: inherit;
@@ -57,6 +57,7 @@
   background: #fff;
   overflow: hidden;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  border-radius: 15px;
 }
 
 * {
@@ -139,7 +140,7 @@ body.modal-open {
 .clear-filters-btn {
   min-height: 40px;
   padding: 8px 12px;
-  border-radius: 0;
+  border-radius: 15px;
   background: #1f2937;
   color: #fff;
   cursor: pointer;
@@ -524,6 +525,7 @@ tr {
   .table-container {
     margin-bottom: 450px;
   }
+}
 
   .bulk-action-bar,
   .bulk-action-bar button,
@@ -537,9 +539,8 @@ tr {
   .enrollment-search-field input,
   .enrollment-filter-field select,
   .enrollment-filters {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-}
 
 @media (max-width: 480px) {
   .modal-overlay {
@@ -583,17 +584,6 @@ tr {
     margin-bottom: 450px;
   }
 
-  .bulk-action-bar,
-  .bulk-action-bar button,
-  .modal-content,
-  .form-control,
-  .btn-primary,
-  .btn-secondary,
-  .status-badge,
-  .back-academics-btn {
-    border-radius: 10px;
-  }
-
   .back-academics-btn {
     width: 70px;
   }
@@ -609,3 +599,14 @@ tr {
   color: #64748b;
   font-size: 0.8em;
 }
+
+  .bulk-action-bar,
+  .bulk-action-bar button,
+  .modal-content,
+  .form-control,
+  .btn-primary,
+  .btn-secondary,
+  .status-badge,
+  .back-academics-btn {
+    border-radius: 15px;
+  }
