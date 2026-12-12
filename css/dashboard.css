@@ -883,6 +883,13 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
     font-size: 12px !important;
   }
 
+  .date-modal-content,
+  .announcement-modal-content {
+    max-width: 95%;
+    width: 100%;
+  }
+}
+
   .announcement-cards,
   .cancel-btn,
   .save-btn,
@@ -910,15 +917,8 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   .dashboard-error-retry,
   body.dashboard-auth-error-open .dashboard-auth-loading__content,
 .dashboard-auth-loading__retry {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-
-  .date-modal-content,
-  .announcement-modal-content {
-    max-width: 95%;
-    width: 100%;
-  }
-}
 
 
 

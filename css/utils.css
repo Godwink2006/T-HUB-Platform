@@ -59,10 +59,11 @@ tbody tr:hover {
   object-fit: cover;
 }
 
-@media screen and (max-width: 768px) {
 .toast{
-  border-radius: 10px;
+  border-radius: 15px;
 }
+
+@media screen and (max-width: 768px) {
 
   .menu-toggle {
     display: flex;
@@ -171,11 +172,13 @@ tbody tr:hover {
     padding-top: 70px;
   }
 
+
+}
+
   .menu li a,
   .sidebar-school-name {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-}
 
 .toast-container {
   position: fixed;

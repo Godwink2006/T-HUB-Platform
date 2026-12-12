@@ -133,9 +133,8 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
+ background: #1d4ed8;
   color: #ffffff;
-  border: 0.5px solid #14532d;
 }
 
 .toolbar {
@@ -160,6 +159,7 @@ body {
 .students-table-card {
   background: #ffff;
   overflow: hidden;
+    border-radius: 15px;
 }
 
 .students-pagination {
@@ -170,7 +170,7 @@ body {
 
 .students-pagination button {
   border: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   padding: 11px 24px;
   background: #2563eb;
   color: #fff;
@@ -198,7 +198,7 @@ body {
 .students-retry-btn {
   margin-top: 0.75rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   padding: 0.6rem 1rem;
   background: #2563eb;
   color: #fff;
@@ -598,6 +598,22 @@ tr {
   cursor: pointer;
 }
 
+  .edit-student-modal-content,
+  .student-modal-content,
+  .view-student-modal-content {
+    border-radius: 15px;
+  }
+
+  .confirm-modal,
+       .add-students-btn,
+  .toolbar input,
+  .toolbar select,
+    .students-actions-btn,
+      .students-status-active {
+    border-radius: 15px;
+
+  }
+
 @media screen and (max-width: 768px) {
   .topbar {
     display: grid !important;
@@ -631,7 +647,7 @@ tr {
 
   .add-students-btn {
     grid-column: 2;
-    background: #15803d;
+    background: #1d4ed8;
     color: #ffffff;
     flex: 1 !important;
     height: 40px !important;
@@ -644,7 +660,6 @@ tr {
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .toolbar {
@@ -662,7 +677,6 @@ tr {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .students-table-card {
@@ -686,13 +700,11 @@ tr {
     background: #dcfce7;
     color: #166534;
     padding: 10px;
-    border-radius: 10px;
   }
 
   .students-actions-btn {
     width: 38px;
     height: 38px;
-    border-radius: 10px;
   }
 
   .edit-student-modal-content,
@@ -704,7 +716,6 @@ tr {
     max-width: 95%;
     height: 100%;
     max-height: 650px;
-    border-radius: 10px;
     overflow: auto;
   }
 
@@ -714,7 +725,6 @@ tr {
     max-width: 350px;
     height: 420px;
     max-height: 85vh;
-    border-radius: 10px;
     overflow: hidden;
   }
 
@@ -735,7 +745,6 @@ tr {
     height: 34px;
     width: 34px;
     font-size: 16px;
-    border-radius: 10px !important;
   }
 
   .student-modal-body,
@@ -772,7 +781,6 @@ tr {
   .form-group textarea {
     padding: 10px;
     font-size: 13px;
-    border-radius: 10px;
   }
 
   .cancel-btn,
@@ -780,28 +788,50 @@ tr {
   .edit-btn {
     flex: 1;
     padding: 10px 16px;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
   }
 
   .confirm-icon {
     padding: 10px;
-    border-radius: 10px;
   }
 
   .view-student-status {
     padding: 10px;
     margin-top: 10px;
-    border-radius: 10px;
+  }
+}
+
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    border-radius: 15px;
+  }
+
+  .cancel-btn,
+  .save-btn,
+  .edit-btn {
+    border-radius: 15px;
+  }
+
+ .confirm-icon {
+    border-radius: 15px;
+  }
+
+  .view-student-status {
+    border-radius: 15px;
   }
 
   .avatar-edit-container,
   .upload-btn,
   .view-student-modal-header button {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-}
+
+    .student-modal-header button,
+  .edit-student-modal-header button {
+    border-radius: 15px !important;
+  }
 
 .password-field {
   position: relative;
@@ -879,7 +909,7 @@ tr {
   padding: 0.5rem 1rem;
   font-size: 0.85rem;
   font-weight: 500;
-  background: #15803d;
+background: #1d4ed8;
   color: #ffffff;
   border: 0.5px solid #cbd5e1;
   cursor: pointer;
@@ -887,7 +917,7 @@ tr {
 }
 
 .upload-btn:hover {
-  background-color: #5b8646;
+  background-color: #1e40af;
   border-color: #94a3b8;
 }
 
@@ -932,6 +962,7 @@ tr {
   border: 1px solid #e2e8f0;
   background: #fff;
   box-shadow: 0 20px 50px rgb(15 23 42 / 24%);
+  border-radius: 15px;
 }
 
 .student-delete-icon {
@@ -942,6 +973,7 @@ tr {
   background: #fee2e2;
   color: #dc2626;
   font-size: 1.1rem;
+  border-radius: 50%;
 }
 
 .student-delete-copy h2 {
@@ -972,12 +1004,13 @@ tr {
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
+  border-radius: 15px;
 }
 
 .student-delete-cancel {
   border-color: #cbd5e1 !important;
-  background: #fff;
-  color: #334155;
+  background: #1f2937;
+  color: #ffff;
 }
 
 .student-delete-confirm {
@@ -1059,6 +1092,7 @@ tr {
   border: 1px solid #e2e8f0;
   padding: 16px;
   background: #f8fafc;
+    border-radius: 15px;
 }
 
 .batch-step-box h3 {
@@ -1110,6 +1144,7 @@ tr {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+    border-radius: 15px;
 }
 
 .batch-secondary-btn:hover {
@@ -1127,6 +1162,7 @@ tr {
   color: #0f172a;
   resize: vertical;
   outline: none;
+    border-radius: 15px;
 }
 
 .batch-paste-textarea:focus {

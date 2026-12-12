@@ -468,6 +468,7 @@ body.parent-auth-checking .parent-auth-loading {
     padding: 7px 0;
     text-align: center;
   }
+}
 
   .parent-signout,
   .children-section,
@@ -479,9 +480,8 @@ body.parent-auth-checking .parent-auth-loading {
   .parent-portal .parent-link-row,
   .parent-link-row button,
   .parent-badges {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-}
 
 .parent-link-row button:disabled {
   cursor: wait;
@@ -563,8 +563,9 @@ body.parent-auth-checking .parent-auth-loading {
 }
 .parent-signout-dialog-icon {
   align-items: center;
-  background: #fee2e2;
-  color: #dc2626;
+   background: #111827;
+  border-color: #111827;
+  color: #fff;
   display: inline-flex;
   height: 42px;
   justify-content: center;
@@ -944,8 +945,8 @@ body.parent-portal {
 }
 .parent-portal .parent-signout {
 
-  background: #b42318;
-  border: 0.5px solid #dc2626;
+ background: #111827;
+  border-color: #111827;
   color: white;
 
   border: 0;
@@ -1066,46 +1067,21 @@ body.parent-portal {
   .parent-child-card button {
     width: 100%;
   }
-  .parent-portal .parent-brand > img {
-    border-radius: 10px;
-  }
-  .parent-portal .parent-signout,
-  .parent-push-card,
-  .parent-push-toggle,
-  .parent-badges {
-    border-radius: 10px;
-  }
-  .parent-portal .children-section,
-  .parent-portal .selected-student-panel,
-  .parent-portal .parent-form,
-  .parent-portal .parent-record-panel,
-  .parent-portal .parent-signout-dialog {
-    border-radius: 10px;
-  }
-  .parent-portal .parent-form input,
-  .parent-portal .parent-form select,
-  .parent-portal .parent-record-filters select,
-  .parent-signout-dialog-icon,
-  .parent-signout-dialog-actions button,
-  .parent-profile-header-card,
-  .parent-badge,
-  .contact-pill,
-  .contact-pill i,
-  .btn-change-profile,
-  .parent-record-author .parent-class-teacher-badge,
-.parent-timetable-class-teacher {
-    border-radius: 10px;
-  }
-  .parent-record-filter-button {
-    border-radius: 10px;
+
+    .parent-record-filter-button {
     width: 100%;
+  }
+}
+
+  .parent-record-filter-button {
+    border-radius: 15px;
   }
   .parent-portal .parent-child-card,
   .parent-portal .parent-record-link,
   .parent-portal .parent-record-tabs a,
   .parent-portal .portal-coming-soon,
   .parent-portal .parent-link-row {
-    border-radius: 10px;
+    border-radius: 15px;
   }
   .parent-portal .parent-primary-button,
   .parent-portal .parent-child-card button,
@@ -1113,10 +1089,10 @@ body.parent-portal {
   .parent-portal .parent-unlink-dialog,
   .parent-portal .parent-unlink-icon,
   .parent-portal .parent-unlink-dialog-actions button {
-    border-radius: 10px;
+    border-radius: 15px;
   }
   .parent-portal .parent-back-link {
-    border-radius: 10px;
+    border-radius: 15px;
   }
 
   .parent-signout,
@@ -1136,9 +1112,39 @@ body.parent-portal {
   .parent-form input,
   .parent-form select,
   .parent-stat-card {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-}
+
+.parent-portal .parent-brand > img {
+    border-radius: 15px;
+  }
+  .parent-portal .parent-signout,
+  .parent-push-card,
+  .parent-push-toggle,
+  .parent-badges {
+    border-radius: 15px;
+  }
+  .parent-portal .children-section,
+  .parent-portal .selected-student-panel,
+  .parent-portal .parent-form,
+  .parent-portal .parent-record-panel,
+  .parent-portal .parent-signout-dialog {
+    border-radius: 15px;
+  }
+  .parent-portal .parent-form input,
+  .parent-portal .parent-form select,
+  .parent-portal .parent-record-filters select,
+  .parent-signout-dialog-icon,
+  .parent-signout-dialog-actions button,
+  .parent-profile-header-card,
+  .parent-badge,
+  .contact-pill,
+  .contact-pill i,
+  .btn-change-profile,
+  .parent-record-author .parent-class-teacher-badge,
+.parent-timetable-class-teacher {
+    border-radius: 15px;
+  }
 
 .empty-state-wrapper {
   display: flex;
@@ -1367,7 +1373,7 @@ body.parent-portal {
 
 .parent-links-pagination button {
   border: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   padding: 11px 24px;
   background: #2563eb;
   color: #fff;
