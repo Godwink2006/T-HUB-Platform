@@ -43,7 +43,7 @@
   background: #ffffff;
   color: #334155;
   border: 0.5px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 15px;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -68,7 +68,7 @@
 .toolbar input {
   height: 42px;
   border: 0.5px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 15px;
   padding: 0 14px;
   outline: none;
   background: #ffffff;
@@ -86,7 +86,7 @@
 
 .students-report-table-card {
   background: #ffffff;
-  border-radius: 12px;
+  border-radius: 15px;
   border: 0.5px solid #e2e8f0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   overflow-x: auto;
@@ -140,7 +140,7 @@ tbody tr:hover {
   padding: 7px 14px;
   font-size: 13px;
   font-weight: 500;
-  border-radius: 6px;
+  border-radius: 15px;
   cursor: pointer;
   border: none;
   transition: all 0.2s ease;
@@ -180,7 +180,7 @@ tbody tr:hover {
 .result-badge {
   display: inline-block;
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: 15px;
   font-size: 12px;
   font-weight: 600;
 }
@@ -218,7 +218,7 @@ tbody tr:hover {
   color: #64748b;
   background: #e2e8f0;
   padding: 3px 10px;
-  border-radius: 12px;
+  border-radius: 15px;
   font-weight: 500;
 }
 
@@ -636,7 +636,7 @@ tbody tr:hover {
   min-width: 0;
   padding: 7px 12px;
   border: 0.5px solid rgb(219, 215, 215);
-  border-radius: 0;
+  border-radius: 15px;
   background: #1f2937;
   color: #ffffff;
   font-size: 14px;
@@ -665,7 +665,7 @@ body {
 [class*="-report-table-card"],
 [class*="-record-table-card"],
 table {
-  border-radius: 0 !important;
+  border-radius: 15px !important;
 }
 .topbar > button:hover {
   background: #111827;
@@ -681,44 +681,44 @@ table {
 /* Rounded UI surfaces on phones; square UI on larger screens. */
 @media screen and (min-width: 769px) {
   body *:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 
 @media screen and (max-width: 768px) {
   body *:not(img):not(svg):not(canvas) {
-    border-radius: 8px !important;
+    border-radius: 15px !important;
   }
 
   body table:not(img):not(svg):not(canvas),
   body table *:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 /* Ensure class-based card and badge rules follow the same responsive radius. */
 @media screen and (min-width: 769px) {
   body [class]:not(img):not(svg):not(canvas),
   body *:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 
 @media screen and (max-width: 768px) {
   body [class]:not(img):not(svg):not(canvas),
   body *:not(img):not(svg):not(canvas) {
-    border-radius: 8px !important;
+    border-radius: 15px !important;
   }
 
   body table:not(img):not(svg):not(canvas),
   body table [class]:not(img):not(svg):not(canvas),
   body table *:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 @media screen and (max-width: 768px) {
   body [class*="-report-table-card"]:not(img):not(svg):not(canvas),
   body [class*="-record-table-card"]:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 @media screen and (max-width: 768px) {
@@ -726,6 +726,6 @@ table {
   body table [class*="btn"]:not(img):not(svg):not(canvas),
   body table [class*="badge"]:not(img):not(svg):not(canvas),
   body table [class*="status"]:not(img):not(svg):not(canvas) {
-    border-radius: 8px !important;
+    border-radius: 15px !important;
   }
 }
