@@ -229,16 +229,9 @@ body {
     font-size: 14px;
   }
 
-  .academic-card .manage-btn,
-  .academic-card .manage-academic-btn,
-  .academic-card {
-    border-radius: 10px;
-  }
-
   .academic-cards {
     grid-template-columns: 1fr;
     gap: 15px;
-    border-radius: 10px;
   }
 
   .button-group {
@@ -261,3 +254,10 @@ body {
     border-radius: 0;
   }
 }
+
+  .academic-card .manage-btn,
+  .academic-card .manage-academic-btn,
+  .academic-card,
+   .academic-cards {
+    border-radius: 15px;
+  }

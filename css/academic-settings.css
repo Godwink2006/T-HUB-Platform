@@ -122,7 +122,7 @@ tr {
 
 .status {
   padding: 6px 14px;
-  border-radius: 30px;
+  border-radius: 15px;
   font-size: 13px;
   font-weight: 500;
 }
@@ -524,18 +524,9 @@ tr {
 }
 
 @media screen and (max-width: 768px) {
-  .terms-status-active,
-  .terms-actions-btn,
-  .terms-status-inactive,
-  .academic-years-actions-btn,
-  .academic-years-status-inactive,
-  .academic-years-status-active {
-    border-radius: 10px;
-  }
 
   .confirm-icon {
     padding: 10px;
-    border-radius: 10px;
   }
 
   .confirm-modal {
@@ -545,7 +536,6 @@ tr {
     height: 390px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -607,7 +597,6 @@ tr {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .add-academic-years-btn,
@@ -627,7 +616,6 @@ tr {
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .toolbar {
@@ -648,7 +636,6 @@ tr {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .terms-table-card,
@@ -705,7 +692,6 @@ tr {
     height: 350px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -718,7 +704,6 @@ tr {
     height: 590px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -731,7 +716,6 @@ tr {
     height: 350px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -744,7 +728,6 @@ tr {
     height: 590px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -780,12 +763,10 @@ tr {
     color: #f9fafb;
     border: none;
     height: 34px;
-    border-radius: 0;
     width: 34px;
     font-size: 16px;
     background: #1f2937;
     border: 0.5px solid rgb(219, 215, 215);
-    border-radius: 10px;
   }
 
   .academic-year-modal-body,
@@ -815,7 +796,6 @@ tr {
     color: #f9fafb;
     border: none;
     height: 34px;
-    border-radius: 10px;
     width: 34px;
     font-size: 16px;
     background: #1f2937;
@@ -866,7 +846,6 @@ tr {
     border: 0.5px solid rgb(219, 215, 215);
     outline: none;
     font-size: 13px;
-    border-radius: 10px;
   }
 
   .form-group textarea {
@@ -894,7 +873,6 @@ tr {
     padding: 10px 16px;
     border: none;
     cursor: pointer;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
@@ -905,7 +883,6 @@ tr {
     padding: 10px 16px;
     border: none;
     cursor: pointer;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
@@ -922,3 +899,33 @@ tr {
     color: #ffffff;
   }
 }
+
+  .terms-status-active,
+  .terms-actions-btn,
+  .terms-status-inactive,
+  .academic-years-actions-btn,
+  .academic-years-status-inactive,
+  .academic-years-status-active,
+  .confirm-icon,
+   .confirm-modal,
+   .edit-btn,
+   .cancel-btn,
+  .save-btn,
+   .form-group input,
+  .form-group select,
+  .form-group textarea,
+    .edit-academic-year-modal-header button,
+  .edit-terms-modal-header button,
+        .academic-year-modal-header button,
+  .terms-modal-header button,
+    .terms-modal-content,
+      .academic-year-modal-content,
+        .edit-terms-modal-content,
+         .edit-academic-year-modal-content,
+           .toolbar input,
+  .toolbar select,
+    .add-academic-years-btn,
+  .add-terms-btn,
+   .back-academic-settings-btn  {
+    border-radius: 15px;
+  }
