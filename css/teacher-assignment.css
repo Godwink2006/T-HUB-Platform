@@ -50,9 +50,8 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+  background: #2563eb;
+  color: #ffff;
 }
 
 .back-academics-btn {
@@ -92,6 +91,7 @@ body {
 .assigns-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 .assignment-pagination {
@@ -102,7 +102,7 @@ body {
 
 .assignment-pagination button {
   border: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   padding: 11px 24px;
   background: #2563eb;
   color: #fff;
@@ -147,7 +147,6 @@ tr {
 }
 
 .status {
-  padding: 6px 14px;
   font-size: 13px;
   font-weight: 500;
 }
@@ -155,11 +154,13 @@ tr {
 .assigns-status-active {
   background: #dcfce7;
   color: #166534;
+     padding: 3px 12px;
 }
 
 .assigns-status-inactive {
   background: #fcdcdc;
   color: #651616;
+   padding: 3px 12px;
 }
 
 .assigns-actions-btn {
@@ -440,7 +441,6 @@ tr {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .topbar {
@@ -475,8 +475,8 @@ tr {
 
   .add-assigns-btn {
     grid-column: 2;
-    background: #15803d;
-    color: #ffffff;
+  background: #2563eb;
+  color: #ffff;
     flex: 1 !important;
     height: 40px !important;
     padding: 0 16px;
@@ -488,7 +488,6 @@ tr {
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .toolbar {
@@ -506,7 +505,6 @@ tr {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .assigns-table-card {
@@ -530,13 +528,11 @@ tr {
     background: #dcfce7;
     color: #166534;
     padding: 10px;
-    border-radius: 10px;
   }
 
   .assigns-actions-btn {
     width: 38px;
     height: 38px;
-    border-radius: 10px;
   }
 
   .assign-modal-content {
@@ -546,7 +542,6 @@ tr {
     max-width: 95%;
     height: 100%;
     max-height: 650px;
-    border-radius: 10px;
     overflow: auto;
   }
 
@@ -557,7 +552,6 @@ tr {
     max-width: 95%;
     height: 100%;
     max-height: 480px;
-    border-radius: 10px;
     overflow: auto;
   }
 
@@ -577,7 +571,6 @@ tr {
     max-width: 350px;
     height: 420px;
     max-height: 85vh;
-    border-radius: 10px;
     overflow: hidden;
   }
 
@@ -596,7 +589,6 @@ tr {
     height: 34px;
     width: 34px;
     font-size: 16px;
-    border-radius: 10px !important;
   }
 
   .assign-modal-body,
@@ -631,7 +623,6 @@ tr {
   .form-group textarea {
     padding: 10px;
     font-size: 13px;
-    border-radius: 10px;
   }
 
   .cancel-btn,
@@ -639,13 +630,36 @@ tr {
   .edit-btn {
     flex: 1;
     padding: 10px 16px;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
   }
 
   .confirm-icon {
     padding: 10px;
-    border-radius: 10px;
   }
 }
+
+
+       .back-academics-btn,
+       .form-group input,
+       .cancel-btn,
+       .confirm-icon,
+  .save-btn,
+  .edit-btn,
+  .form-group select,
+  .form-group textarea,
+   .add-assigns-btn,
+   .toolbar input,
+  .toolbar select,
+  .assigns-status-active,
+    .assign-modal-content,
+    .assigns-actions-btn,
+     .edit-assign-modal-content,
+      .confirm-modal,
+       .assign-modal-header button,
+  .edit-assign-modal-header button,
+  .status,
+  .assigns-status-active,
+  .assigns-status-inactive {
+    border-radius: 15px;
+  }
