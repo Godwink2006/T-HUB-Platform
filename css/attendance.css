@@ -151,14 +151,13 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+  background: #2563eb;
+  color: #ffff;
 }
 
 .attendance-pagination-btn {
   border: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   padding: 11px 24px;
   background: #2563eb;
   color: #ffffff;
@@ -214,6 +213,7 @@ body {
 .studentAttendance-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 table {
@@ -517,7 +517,6 @@ tr {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .topbar {
@@ -552,8 +551,8 @@ tr {
 
   .add-attendances-btn {
     grid-column: 2;
-    background: #15803d;
-    color: #ffffff;
+     background: #2563eb;
+  color: #ffff;
     flex: 1 !important;
     height: 40px !important;
     padding: 0 16px;
@@ -565,7 +564,6 @@ tr {
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .toolbar {
@@ -587,7 +585,6 @@ tr {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .studentAttendance-table-card {
@@ -608,7 +605,6 @@ tr {
   }
 
   .status-badge {
-    border-radius: 10px;
     padding: 6px 10px;
     font-size: 12px;
   }
@@ -616,7 +612,6 @@ tr {
   .attendances-actions-btn {
     width: 38px;
     height: 38px;
-    border-radius: 10px;
   }
 
   .attendance-modal-content,
@@ -629,7 +624,6 @@ tr {
     max-width: 95%;
     height: auto;
     max-height: 650px;
-    border-radius: 10px;
     overflow: hidden;
   }
 
@@ -660,7 +654,6 @@ tr {
     height: 34px;
     width: 34px;
     font-size: 16px;
-    border-radius: 10px !important;
   }
 
   .attendance-modal-body,
@@ -702,36 +695,24 @@ tr {
   .details-grid {
     grid-template-columns: 1fr;
     gap: 12px;
-    border-radius: 10px;
   }
 
   .form-group label,
   .details-item label {
     margin-bottom: 4px;
     font-size: 12px;
-    border-radius: 10px;
   }
 
   .form-group input,
   .form-group select,
   .form-group textarea {
     font-size: 13px;
-    border-radius: 10px;
-  }
-
-  .attendance-status-dropdown,
-  .edit-draft-modal-content,
-  .details-item select,
-  .edit-status-dropdown,
-  .edit-draft-modal-content .close-btn {
-    border-radius: 10px;
   }
 
   .cancel-btn,
   .save-btn {
     flex: 1;
     padding: 10px 16px;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
   }
@@ -746,6 +727,36 @@ tr {
   max-height: 90vh;
   box-sizing: border-box;
 }
+
+ .back-academics-btn,
+  .add-attendances-btn,
+  .toolbar input,
+  .toolbar select,
+    .status-badge,
+    .attendances-actions-btn,
+      .attendance-modal-content,
+  .studentAttendance-modal-content,
+  .view-attendance-modal-content,
+  .edit-draft-modal-content,
+  .cancel-btn,
+  .save-btn,
+    .attendance-status-dropdown,
+  .edit-draft-modal-content,
+  .details-item select,
+  .edit-status-dropdown,
+  .edit-draft-modal-content .close-btn ,
+    .form-group input,
+  .form-group select,
+  .form-group textarea,
+  .form-group label,
+  .details-item label,
+  .form-grid,
+  .details-grid ,
+   .attendance-modal-header button,
+  .studentAttendance-modal-header button,
+  .view-attendance-modal-header button {
+    border-radius: 15px;
+  }
 
 .editAttendanceModal,
 #editAttendanceModal {

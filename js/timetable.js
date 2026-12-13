@@ -1093,7 +1093,7 @@ function clearDraftStorage() {
         resetForm("timetableForm");
         await loadTimetables();
       } catch (err) {
-        showToast(err.message || "Failed to save timetable.", "error");
+        showToast(formatTimetableErrorMessage(err, "Failed to save timetable."), "error");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -1198,7 +1198,10 @@ function clearDraftStorage() {
             return;
           }
 
-          showToast(`Error: ${customMessage}`, "error");
+          showToast(
+            formatTimetableErrorMessage(error, "Failed to update timetable."),
+            "error",
+          );
           return;
         }
 
@@ -1222,6 +1225,35 @@ function clearDraftStorage() {
     });
     setupPeriodTimeDisplay("addLessonPeriod", "addLessonTimeDisplay");
     setupPeriodTimeDisplay("editLessonPeriod", "editLessonTimeDisplay");
+  }
+
+  function formatTimetableErrorMessage(error, fallback = "Something went wrong. Please try again.") {
+    const code = String(error?.code || "").toUpperCase();
+    const rawMessage = String(error?.message || "")
+      .replace("Failed to update timetable:", "")
+      .trim();
+    const diagnostic = `${rawMessage} ${error?.details || ""} ${error?.hint || ""}`.toLowerCase();
+
+    if (
+      code === "23505" ||
+      diagnostic.includes("timetables_class_id_academic_year_id_key") ||
+      diagnostic.includes("duplicate key value violates unique constraint")
+    ) {
+      return "A timetable already exists for this class and academic year. Edit the existing timetable instead.";
+    }
+    if (/school.{0,30}inactive|inactive.{0,30}school|school is not active/.test(diagnostic)) {
+      return "This school is inactive. You cannot make changes until the school is reactivated.";
+    }
+    if (
+      code === "42501" ||
+      /row-level security|permission denied|insufficient privilege|not authorized|unauthorized/.test(diagnostic)
+    ) {
+      return "You do not have permission to perform this action on timetables.";
+    }
+    if (/failed to fetch|network|timeout|timed out|canceling statement/.test(diagnostic)) {
+      return "The request timed out or could not connect. Please try again.";
+    }
+    return rawMessage || fallback;
   }
 
   async function copyTimetableToActiveYear(timetableId, button) {
@@ -1260,7 +1292,10 @@ function clearDraftStorage() {
       await loadTimetables();
     } catch (err) {
       console.error("Failed to copy timetable:", err.message);
-      showToast(err.message || "Failed to copy timetable.", "error");
+      showToast(
+        formatTimetableErrorMessage(err, "Failed to copy timetable."),
+        "error",
+      );
     } finally {
       if (button) {
         button.disabled = false;

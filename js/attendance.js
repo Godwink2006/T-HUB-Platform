@@ -923,7 +923,7 @@ async function loadAttendanceTable(options = {}) {
   } else {
     attendanceOffset = 0;
     attendanceHasMore = false;
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">Loading 30 attendance records...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">Loading attendance records...</td></tr>`;
   }
 
   try {
