@@ -50,9 +50,9 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+  background: #2563eb;
+  color: #ffff;
+  border-radius: 15px;
 }
 
 .back-academic-settings-btn {
@@ -93,6 +93,7 @@ body {
 .structures-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 table {
@@ -351,20 +352,21 @@ tr {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+  background: #2563eb;
+  color: #ffff;
   margin-top: 10px;
 }
 
 .structure-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 .editstructure-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 .edit-addItem {
@@ -578,7 +580,6 @@ tr {
     margin-top: 10px;
     padding: 0 14px;
     justify-content: center;
-    border-radius: 8px;
     font-size: 13px;
     white-space: nowrap;
   }
@@ -597,7 +598,6 @@ tr {
     height: 44px;
     padding: 0 12px;
     border-width: 1px;
-    border-radius: 8px;
   }
 
   .structures-table-card,
@@ -622,19 +622,6 @@ tr {
     font-size: 12px;
   }
 
-  .structures-actions-btn,
-  .back-academic-settings-btn,
-  .add-structures-btn,
-  .add-structure-btn,
-  .cancel-btn,
-  .save-btn {
-    border-radius: 8px;
-  }
-
-  .structures-status-active {
-    border-radius: 10px;
-  }
-
   .structure-modal-content,
   .editstructure-modal-content,
   .view-structure-modal-content,
@@ -645,7 +632,6 @@ tr {
     max-width: 560px;
     height: auto;
     max-height: 90dvh;
-    border-radius: 12px;
     overflow: hidden;
   }
 
@@ -678,7 +664,6 @@ tr {
     flex: 0 0 36px;
     width: 36px;
     height: 36px;
-    border-radius: 8px;
     font-size: 18px;
   }
 
@@ -703,13 +688,11 @@ tr {
   .form-group textarea {
     padding: 11px 12px;
     border-width: 1px;
-    border-radius: 8px;
   }
 
   .add-structure-btn {
     min-height: 42px;
     justify-content: center;
-    border-radius: 8px;
   }
 
   .view-structure-modal-footer,
@@ -735,9 +718,42 @@ tr {
     flex: 1 1 120px;
     min-height: 42px;
     padding: 10px 14px;
-    border-radius: 8px;
   }
 }
+
+    .add-structures-btn,
+   .toolbar input,
+  .toolbar select,
+    .structures-actions-btn,
+  .back-academic-settings-btn,
+  .add-structures-btn,
+  .add-structure-btn,
+  .cancel-btn,
+  .save-btn ,
+   .structures-status-active,
+   .structures-status-inactive,
+   .structure-modal-content,
+  .editstructure-modal-content,
+  .view-structure-modal-content,
+  .addItem-modal-content,
+    .structure-modal-header button,
+  .view-structure-modal-header button,
+  .editstructure-modal-header button,
+  .addItem-modal-header button,
+    .form-group input,
+  .form-group select,
+  .form-group textarea,
+   .add-structure-btn,
+     .view-structure-modal-footer .cancel-btn,
+  .view-structure-modal-footer .save-btn,
+  .editstructure-modal-footer .cancel-btn,
+  .editstructure-modal-footer .save-btn,
+  .structure-modal-footer .cancel-btn,
+  .structure-modal-footer .save-btn,
+  .addItem-modal-footer .cancel-btn,
+  .addItem-modal-footer .save-btn{
+    border-radius: 15px;
+  }
 
 @media screen and (max-width: 420px) {
   .structures-main-content {

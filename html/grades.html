@@ -75,7 +75,9 @@
 
         <select id="gradeToolbarYearSelect" aria-label="Filter by academic year"></select>
 
-        <select id="gradeToolbarTermSelect" aria-label="Filter by term" disabled></select>
+        <select id="gradeToolbarTermSelect" aria-label="Filter by term" disabled>
+          <option value="">All Semesters</option>
+        </select>
 
         <select id="gradeToolbarAssessmentSelect" aria-label="Filter by assessment period">
           <option value="">All Assessment Periods</option>
@@ -100,7 +102,13 @@
             <h2 id="gradebookTitle">Class Gradebook</h2>
             <p id="gradebookHint">Choose a class and subject to compare student marks across assessments.</p>
           </div>
+          <div class="gradebook-controls">
+            <select id="gradebookStudentSelect" aria-label="Select student in gradebook" disabled>
+              <option value="">All Students</option>
+            </select>
+          </div>
         </div>
+        <div id="gradebookStudentSummary" class="gradebook-student-summary" hidden></div>
         <div class="gradebook-scroll">
           <table class="grades-table gradebook-table">
             <thead id="gradebookHead"></thead>

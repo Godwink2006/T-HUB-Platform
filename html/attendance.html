@@ -80,7 +80,9 @@
             aria-label="Filter by academic year"
           ></select>
 
-          <select id="attendanceSemesterFilter" aria-label="Filter by semester"></select>
+          <select id="attendanceSemesterFilter" aria-label="Filter by semester">
+            <option value="all">All Semesters</option>
+          </select>
 
           <select id="attendanceStatusFilter" aria-label="Filter by status">
             <option value="all">All Statuses</option>
@@ -89,6 +91,40 @@
           </select>
 
           <input type="date" id="attendanceDateFilter" />
+        </section>
+
+        <section
+          class="studentAttendance-table-card attendance-summary-card"
+          aria-labelledby="attendanceSummaryTitle"
+        >
+          <div class="attendance-summary-heading">
+            <div>
+              <h2 id="attendanceSummaryTitle">Student Attendance Summary</h2>
+              <p id="attendanceSummaryHint">
+                Select a class or subject to view student attendance percentages.
+              </p>
+            </div>
+            <div class="attendance-summary-controls">
+              <select
+                id="attendanceStudentSelect"
+                aria-label="Select student in attendance summary"
+                disabled
+              >
+                <option value="">All Students</option>
+              </select>
+            </div>
+          </div>
+          <div
+            id="attendanceStudentSummary"
+            class="attendance-student-summary"
+            hidden
+          ></div>
+          <div class="attendance-summary-scroll">
+            <table class="attendance-summary-table">
+              <thead id="attendanceSummaryHead"></thead>
+              <tbody id="attendanceSummaryBody"></tbody>
+            </table>
+          </div>
         </section>
 
         <section class="studentAttendance-table-card">

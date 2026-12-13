@@ -894,6 +894,7 @@ function resetAttendanceModal() {
 let allAttendanceList = [];
 let attendanceViewerRole = "";
 let attendanceViewerId = "";
+let attendanceViewerSchoolId = "";
 const ATTENDANCE_PAGE_SIZE = 30;
 let attendanceOffset = 0;
 let attendanceHasMore = false;
@@ -901,6 +902,24 @@ let attendancePageLoading = false;
 let attendanceListRequestId = 0;
 let attendanceFiltersInitialized = false;
 let attendanceReloadRequested = false;
+let attendanceSummaryRequestId = 0;
+let lastRenderedAttendanceSummaryKey = null;
+let lastRequestedAttendanceSummaryKey = null;
+const attendanceSummaryCache = new Map();
+const attendanceSummaryPendingKeys = new Map();
+const attendanceClassStudentsCache = new Map();
+const attendanceSessionRecordCountCache = new Map();
+let selectedAttendanceStudentId = "";
+let currentAttendanceSummary = null;
+
+function invalidateAttendanceSummaryCache() {
+  attendanceSummaryCache.clear();
+  attendanceSummaryPendingKeys.clear();
+  attendanceSessionRecordCountCache.clear();
+  lastRenderedAttendanceSummaryKey = null;
+  lastRequestedAttendanceSummaryKey = null;
+  attendanceSummaryRequestId += 1;
+}
 
 async function loadAttendanceTable(options = {}) {
   const tbody = document.getElementById("attendanceTableBody");
@@ -960,6 +979,10 @@ async function loadAttendanceTable(options = {}) {
     const role = String(profile?.role || "").toLowerCase();
     attendanceViewerRole = role;
     attendanceViewerId = user.id;
+    attendanceViewerSchoolId = profile.school_id;
+    if (!append) {
+      void loadAttendanceSummary(profile.school_id, role, user.id);
+    }
     query = query.eq("school_id", profile.school_id);
     if (role === "teacher") {
       query = query.eq("teacher_id", user.id);
@@ -1132,28 +1155,35 @@ function populateAttendanceTermFilterForYear(yearId) {
   });
 
   if (!dedupedTerms.length) {
-    termSelect.replaceChildren(new Option("No Semesters", ""));
+    termSelect.replaceChildren(new Option("All Semesters", "all"));
+    termSelect.disabled = true;
     return;
   }
 
   termSelect.replaceChildren(
+    new Option("All Semesters", "all"),
     ...dedupedTerms.map((term) => new Option(term.name, String(term.id))),
   );
+  termSelect.disabled = false;
 
-  const matchById = dedupedTerms.find(
-    (t) => String(t.id) === String(previousValue),
-  );
-  const matchByName = previousLabel
-    ? dedupedTerms.find(
-        (t) => String(t.name || "").trim().toLowerCase() === previousLabel,
-      )
-    : null;
-  if (matchById) {
-    termSelect.value = String(matchById.id);
-  } else if (matchByName) {
-    termSelect.value = String(matchByName.id);
+  if (previousValue === "all") {
+    termSelect.value = "all";
   } else {
-    termSelect.selectedIndex = 0;
+    const matchById = dedupedTerms.find(
+      (t) => String(t.id) === String(previousValue),
+    );
+    const matchByName = previousLabel
+      ? dedupedTerms.find(
+          (t) => String(t.name || "").trim().toLowerCase() === previousLabel,
+        )
+      : null;
+    if (matchById) {
+      termSelect.value = String(matchById.id);
+    } else if (matchByName) {
+      termSelect.value = String(matchByName.id);
+    } else {
+      termSelect.selectedIndex = 0;
+    }
   }
 }
 
@@ -1289,6 +1319,7 @@ function setupAttendanceFilterListeners() {
   if (loadMoreButton) {
     loadMoreButton.onclick = () => loadAttendanceTable({ append: true });
   }
+  initAttendanceSummaryListeners();
 }
 
 function matchesAttendanceFilters(item, filters) {
@@ -1406,7 +1437,17 @@ async function ensureAttendanceStudentCounts(records) {
   );
   if (!missingCounts.length) return;
 
-  const attendanceIds = missingCounts.map((item) => item.id);
+  missingCounts.forEach((item) => {
+    const cached = attendanceSessionRecordCountCache.get(String(item.id));
+    if (Number.isFinite(cached)) item._studentCount = cached;
+  });
+
+  const stillMissing = missingCounts.filter(
+    (item) => !Number.isFinite(item._studentCount),
+  );
+  if (!stillMissing.length) return;
+
+  const attendanceIds = stillMissing.map((item) => item.id);
   const { data: recordsData, error } = await supabaseClient
     .from("attendance_records")
     .select("attendance_id")
@@ -1423,8 +1464,10 @@ async function ensureAttendanceStudentCounts(records) {
   }
 
   // Cache zero counts too, so typing in the filters never repeats this query.
-  missingCounts.forEach((item) => {
-    item._studentCount = counts.get(String(item.id)) || 0;
+  stillMissing.forEach((item) => {
+    const count = counts.get(String(item.id)) || 0;
+    item._studentCount = count;
+    attendanceSessionRecordCountCache.set(String(item.id), count);
   });
 }
 
@@ -1500,6 +1543,613 @@ async function refreshAttendanceTableRecord(attendanceId) {
 
   if (!tbody.querySelector("tr[data-attendance-id]")) {
     tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">No attendance records found.</td></tr>`;
+  }
+
+  invalidateAttendanceSummaryCache();
+  if (item) {
+    attendanceSessionRecordCountCache.set(String(attendanceId), studentCount);
+  }
+  void loadAttendanceSummary();
+}
+
+function formatAttendancePercentage(present, total) {
+  const presentNum = Number(present);
+  const totalNum = Number(total);
+  if (!Number.isFinite(presentNum) || !Number.isFinite(totalNum) || totalNum <= 0) {
+    return null;
+  }
+  const pct = (presentNum / totalNum) * 100;
+  const normalized = Math.abs(pct) < 0.05 ? 0 : pct;
+  return `${normalized.toFixed(1).replace(/\.0$/, "")}%`;
+}
+
+function summarizeAttendanceRecords(
+  sessions,
+  records,
+  studentMap = new Map(),
+  identitySnapshots = new Map(),
+) {
+  const sessionList = Array.isArray(sessions) ? sessions : [];
+  const recordList = Array.isArray(records) ? records : [];
+  const sessionById = new Map(sessionList.map((s) => [String(s.id), s]));
+  const students = new Map();
+  let totalPresent = 0;
+  let totalAbsent = 0;
+  let totalMarked = 0;
+
+  recordList.forEach((record) => {
+    if (!record?.student_id) return;
+    const studentId = String(record.student_id);
+    const session = sessionById.get(String(record.attendance_id));
+    if (!students.has(studentId)) {
+      const studentRow =
+        studentMap.get(record.student_id) || studentMap.get(studentId);
+      const snapshot =
+        identitySnapshots.get(record.student_id) ||
+        identitySnapshots.get(studentId);
+      students.set(studentId, {
+        studentId,
+        name:
+          studentRow?.profiles?.full_name ||
+          snapshot?.student_name_snapshot ||
+          `Student (${studentId.slice(0, 8)})`,
+        studentCode:
+          studentRow?.student_id || snapshot?.student_code_snapshot || "",
+        present: 0,
+        absent: 0,
+        total: 0,
+        bySubject: new Map(),
+      });
+    }
+
+    const student = students.get(studentId);
+    const normalizedStatus = String(record.status || "").trim().toLowerCase();
+    const isPresent = normalizedStatus === "present";
+    const isAbsent = normalizedStatus === "absent";
+    student.total += 1;
+    totalMarked += 1;
+    if (isPresent) {
+      student.present += 1;
+      totalPresent += 1;
+    } else if (isAbsent) {
+      student.absent += 1;
+      totalAbsent += 1;
+    }
+
+    const subjectKey = String(session?.subject_id || "__general__");
+    const subjectName = session?.subjects?.name || "General";
+    if (!student.bySubject.has(subjectKey)) {
+      student.bySubject.set(subjectKey, {
+        subjectId: session?.subject_id || null,
+        subjectName,
+        present: 0,
+        absent: 0,
+        total: 0,
+      });
+    }
+    const subjectStat = student.bySubject.get(subjectKey);
+    subjectStat.total += 1;
+    if (isPresent) subjectStat.present += 1;
+    else if (isAbsent) subjectStat.absent += 1;
+  });
+
+  const sortedStudents = [...students.values()]
+    .map((student) => ({
+      studentId: student.studentId,
+      name: student.name,
+      studentCode: student.studentCode,
+      present: student.present,
+      absent: student.absent,
+      total: student.total,
+      subjects: [...student.bySubject.values()].sort((a, b) =>
+        a.subjectName.localeCompare(b.subjectName, undefined, {
+          sensitivity: "base",
+        }),
+      ),
+    }))
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+    );
+
+  const draftCount = sessionList.filter(
+    (s) => String(s.status || "").toLowerCase() === "drafted",
+  ).length;
+
+  return {
+    sessionCount: sessionList.length,
+    draftCount,
+    totalPresent,
+    totalAbsent,
+    totalMarked,
+    students: sortedStudents,
+  };
+}
+
+function renderAttendanceStudentSummaryHtml(student, summary) {
+  if (!student || !summary) return "";
+  const rateText = formatAttendancePercentage(student.present, student.total) || "—";
+  const subjectChips =
+    student.subjects?.length > 1 ||
+    (summary.subjectId === "all" && student.subjects?.length >= 1)
+      ? `<div class="attendance-summary-subjects">
+           ${student.subjects
+             .map((subj) => {
+               const subjPct =
+                 formatAttendancePercentage(subj.present, subj.total) || "—";
+               return `<span class="attendance-summary-subject-chip">${escapeHtml(subj.subjectName)}: ${subj.present}/${subj.total} (<strong>${escapeHtml(subjPct)}</strong>)</span>`;
+             })
+             .join("")}
+         </div>`
+      : "";
+
+  return `
+    <div class="attendance-summary-top">
+      <div class="attendance-summary-identity">
+        <strong>${escapeHtml(student.name)}</strong>
+        <small>${student.studentCode ? `Student ID: ${escapeHtml(student.studentCode)}` : "Selected student"}</small>
+      </div>
+      <div class="attendance-summary-metrics">
+        <div class="attendance-summary-metric">
+          <span>Present</span>
+          <strong>${student.present}</strong>
+        </div>
+        <div class="attendance-summary-metric">
+          <span>Absent</span>
+          <strong>${student.absent}</strong>
+        </div>
+        <div class="attendance-summary-metric">
+          <span>Sessions</span>
+          <strong>${student.total}</strong>
+        </div>
+        <div class="attendance-summary-metric attendance-summary-metric-pct">
+          <span>Attendance %</span>
+          <strong>${escapeHtml(rateText)}</strong>
+        </div>
+        <button type="button" id="clearAttendanceStudentBtn" class="attendance-clear-btn">Clear</button>
+      </div>
+    </div>
+    ${subjectChips}
+  `;
+}
+
+function resetAttendanceStudentControls() {
+  currentAttendanceSummary = null;
+  selectedAttendanceStudentId = "";
+  const select = document.getElementById("attendanceStudentSelect");
+  if (select) {
+    select.replaceChildren(new Option("All Students", ""));
+    select.disabled = true;
+  }
+  const summaryEl = document.getElementById("attendanceStudentSummary");
+  if (summaryEl) {
+    summaryEl.innerHTML = "";
+    summaryEl.hidden = true;
+  }
+}
+
+function updateAttendanceStudentSelection(studentId = "") {
+  const select = document.getElementById("attendanceStudentSelect");
+  const summaryEl = document.getElementById("attendanceStudentSummary");
+  const body = document.getElementById("attendanceSummaryBody");
+
+  const students = currentAttendanceSummary?.students || [];
+  const selectedStudent = studentId
+    ? students.find((s) => String(s.studentId) === String(studentId)) || null
+    : null;
+
+  selectedAttendanceStudentId = selectedStudent ? selectedStudent.studentId : "";
+
+  if (select) {
+    select.value = selectedAttendanceStudentId;
+  }
+
+  if (body) {
+    body.querySelectorAll("tr[data-student-id]").forEach((row) => {
+      const isSelected =
+        Boolean(selectedAttendanceStudentId) &&
+        row.dataset.studentId === selectedAttendanceStudentId;
+      row.classList.toggle("attendance-row-selected", isSelected);
+      row.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+  }
+
+  if (summaryEl) {
+    if (selectedStudent) {
+      summaryEl.innerHTML = renderAttendanceStudentSummaryHtml(
+        selectedStudent,
+        currentAttendanceSummary,
+      );
+      summaryEl.hidden = false;
+    } else {
+      summaryEl.innerHTML = "";
+      summaryEl.hidden = true;
+    }
+  }
+}
+
+function initAttendanceSummaryListeners() {
+  const studentSelect = document.getElementById("attendanceStudentSelect");
+  const body = document.getElementById("attendanceSummaryBody");
+  const summaryEl = document.getElementById("attendanceStudentSummary");
+
+  if (studentSelect && !studentSelect.dataset.listenerBound) {
+    studentSelect.addEventListener("change", (e) => {
+      updateAttendanceStudentSelection(e.target.value);
+    });
+    studentSelect.dataset.listenerBound = "true";
+  }
+
+  if (body && !body.dataset.listenerBound) {
+    body.addEventListener("click", (e) => {
+      const row = e.target.closest("tr[data-student-id]");
+      if (!row) return;
+      const clickedId = row.dataset.studentId;
+      const nextId =
+        selectedAttendanceStudentId === clickedId ? "" : clickedId;
+      updateAttendanceStudentSelection(nextId);
+    });
+    body.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const row = e.target.closest("tr[data-student-id]");
+      if (!row) return;
+      e.preventDefault();
+      const clickedId = row.dataset.studentId;
+      const nextId =
+        selectedAttendanceStudentId === clickedId ? "" : clickedId;
+      updateAttendanceStudentSelection(nextId);
+    });
+    body.dataset.listenerBound = "true";
+  }
+
+  if (summaryEl && !summaryEl.dataset.listenerBound) {
+    summaryEl.addEventListener("click", (e) => {
+      if (e.target.closest("#clearAttendanceStudentBtn")) {
+        updateAttendanceStudentSelection("");
+      }
+    });
+    summaryEl.dataset.listenerBound = "true";
+  }
+}
+
+function renderAttendanceSummaryView(summary, filters = {}) {
+  const head = document.getElementById("attendanceSummaryHead");
+  const body = document.getElementById("attendanceSummaryBody");
+  const hint = document.getElementById("attendanceSummaryHint");
+  const studentSelect = document.getElementById("attendanceStudentSelect");
+  if (!head || !body || !hint) return;
+
+  if (!summary || !summary.sessionCount) {
+    resetAttendanceStudentControls();
+    head.innerHTML = "";
+    body.innerHTML = `<tr><td>No attendance records found for these filters.</td></tr>`;
+    hint.textContent = "No attendance sessions match the selected class, subject, year, or semester.";
+    return;
+  }
+
+  const enrichedSummary = {
+    ...summary,
+    subjectId: filters.subjectId || "all",
+  };
+  currentAttendanceSummary = enrichedSummary;
+  const { students } = enrichedSummary;
+
+  if (studentSelect) {
+    studentSelect.replaceChildren(
+      new Option("All Students", ""),
+      ...students.map((student) => {
+        const label = student.studentCode
+          ? `${student.name} (${student.studentCode})`
+          : student.name;
+        return new Option(label, student.studentId);
+      }),
+    );
+    studentSelect.disabled = students.length === 0;
+  }
+
+  head.innerHTML = `<tr><th>Student</th><th>Present</th><th>Absent</th><th>Sessions</th><th>Attendance %</th></tr>`;
+
+  if (!students.length) {
+    body.innerHTML = `<tr><td colspan="5">No student attendance marks recorded for these sessions yet.</td></tr>`;
+    hint.textContent = `0 students · ${summary.sessionCount} ${summary.sessionCount === 1 ? "session" : "sessions"}.`;
+    updateAttendanceStudentSelection("");
+    return;
+  }
+
+  body.innerHTML = students
+    .map((student) => {
+      const name = escapeHtml(student.name);
+      const code = escapeHtml(student.studentCode);
+      const pctText =
+        formatAttendancePercentage(student.present, student.total) || "—";
+      return `<tr data-student-id="${escapeHtml(student.studentId)}" tabindex="0" aria-selected="false"><td><strong>${name}</strong>${code ? `<small>${code}</small>` : ""}</td><td>${student.present}</td><td>${student.absent}</td><td>${student.total}</td><td><strong class="attendance-summary-pct">${escapeHtml(pctText)}</strong></td></tr>`;
+    })
+    .join("");
+
+  const overallPct = formatAttendancePercentage(
+    summary.totalPresent,
+    summary.totalMarked,
+  );
+  const draftPart = summary.draftCount
+    ? ` · Includes ${summary.draftCount} draft`
+    : "";
+  hint.textContent = `${students.length} ${students.length === 1 ? "student" : "students"} · ${summary.sessionCount} ${summary.sessionCount === 1 ? "session" : "sessions"}${overallPct ? ` · Overall attendance: ${overallPct}` : ""}${draftPart}. Click a student row or select one to view their percentage breakdown.`;
+
+  updateAttendanceStudentSelection(selectedAttendanceStudentId);
+}
+
+async function getAttendanceClassStudents(schoolId, classId) {
+  if (!schoolId || !classId || classId === "all") return new Map();
+  const cacheKey = `${schoolId}:${classId}`;
+  if (attendanceClassStudentsCache.has(cacheKey)) {
+    return attendanceClassStudentsCache.get(cacheKey);
+  }
+
+  const { data, error } = await supabaseClient
+    .from("students")
+    .select("id, student_id, profiles(full_name)")
+    .eq("school_id", schoolId)
+    .eq("class_id", classId);
+
+  if (error) {
+    console.warn("Could not preload class students for attendance summary:", error);
+    return new Map();
+  }
+
+  const map = new Map((data || []).map((student) => [student.id, student]));
+  attendanceClassStudentsCache.set(cacheKey, map);
+  return map;
+}
+
+async function fetchAttendanceRecordsInParallel(sessionIds, isStaleFn) {
+  if (!sessionIds.length) return [];
+  const chunkSize = 25;
+  const concurrency = 6;
+  const chunks = [];
+  for (let i = 0; i < sessionIds.length; i += chunkSize) {
+    chunks.push(sessionIds.slice(i, i + chunkSize));
+  }
+
+  const results = new Array(chunks.length);
+  let nextIndex = 0;
+
+  async function worker() {
+    while (nextIndex < chunks.length) {
+      if (isStaleFn()) return;
+      const chunkIndex = nextIndex++;
+      const idBatch = chunks[chunkIndex];
+      const chunkRecords = [];
+
+      for (let offset = 0; ; offset += 1000) {
+        const { data: recordBatch, error: recErr } = await supabaseClient
+          .from("attendance_records")
+          .select("attendance_id, student_id, status")
+          .in("attendance_id", idBatch)
+          .order("id", { ascending: true })
+          .range(offset, offset + 999);
+        if (recErr) throw recErr;
+        if (isStaleFn()) return;
+
+        chunkRecords.push(...(recordBatch || []));
+        if (!recordBatch || recordBatch.length < 1000) break;
+      }
+
+      results[chunkIndex] = chunkRecords;
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, chunks.length) }, () => worker()),
+  );
+  return isStaleFn() ? [] : results.flat();
+}
+
+async function loadAttendanceSummary(schoolId, role, userId) {
+  const head = document.getElementById("attendanceSummaryHead");
+  const body = document.getElementById("attendanceSummaryBody");
+  const hint = document.getElementById("attendanceSummaryHint");
+  if (!head || !body || !hint) return;
+
+  initAttendanceSummaryListeners();
+
+  const filters = getCurrentAttendanceFilters();
+  const hasClassFilter = Boolean(filters.classId && filters.classId !== "all");
+  const hasSubjectFilter = Boolean(
+    filters.subjectId && filters.subjectId !== "all",
+  );
+  if (!hasClassFilter && !hasSubjectFilter) {
+    lastRenderedAttendanceSummaryKey = null;
+    lastRequestedAttendanceSummaryKey = null;
+    resetAttendanceStudentControls();
+    head.innerHTML = "";
+    body.innerHTML = `<tr><td>Select a class or subject to view student attendance percentages.</td></tr>`;
+    hint.textContent = "Select a class or subject to view student attendance percentages.";
+    return;
+  }
+
+  let resolvedSchoolId = schoolId || attendanceViewerSchoolId;
+  let resolvedRole = role || attendanceViewerRole;
+  let resolvedUserId = userId || attendanceViewerId;
+  if (!resolvedSchoolId && typeof window.getAuthContext === "function") {
+    const authContext = await window.getAuthContext();
+    resolvedSchoolId = authContext?.profile?.school_id || "";
+    resolvedRole = String(authContext?.profile?.role || "").toLowerCase();
+    resolvedUserId = authContext?.user?.id || "";
+  }
+  if (!resolvedSchoolId) return;
+
+  const queryKey = JSON.stringify([
+    resolvedSchoolId,
+    resolvedRole,
+    resolvedUserId,
+    filters.classId,
+    filters.subjectId,
+    filters.academicYearId,
+    filters.semesterId,
+    filters.status,
+    filters.date,
+  ]);
+  if (queryKey === lastRenderedAttendanceSummaryKey) return;
+  if (attendanceSummaryCache.has(queryKey)) {
+    const cached = attendanceSummaryCache.get(queryKey);
+    lastRenderedAttendanceSummaryKey = queryKey;
+    lastRequestedAttendanceSummaryKey = queryKey;
+    renderAttendanceSummaryView(cached, filters);
+    return;
+  }
+  if (
+    queryKey === lastRequestedAttendanceSummaryKey &&
+    attendanceSummaryPendingKeys.has(queryKey)
+  ) {
+    return;
+  }
+
+  const requestId = ++attendanceSummaryRequestId;
+  const isStale = () => requestId !== attendanceSummaryRequestId;
+  lastRequestedAttendanceSummaryKey = queryKey;
+  attendanceSummaryPendingKeys.set(queryKey, requestId);
+
+  hint.textContent = "Loading student attendance percentages…";
+  head.innerHTML = `<tr><th>Student</th><th>Present</th><th>Absent</th><th>Sessions</th><th>Attendance %</th></tr>`;
+  body.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 16px; color: #64748b;">Loading student attendance percentages…</td></tr>`;
+
+  try {
+    const fetchSessions = async () => {
+      const sessions = [];
+      for (let offset = 0; ; offset += 1000) {
+        let query = supabaseClient
+          .from("attendance")
+          .select("id, date, status, subject_id, subjects(name)")
+          .eq("school_id", resolvedSchoolId)
+          .order("date", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + 999);
+
+        if (resolvedRole === "teacher") {
+          query = query.eq("teacher_id", resolvedUserId);
+        } else if (shouldFilterAttendanceToSubmitted(resolvedRole)) {
+          query = query.eq("status", "submitted");
+        }
+
+        if (hasClassFilter) query = query.eq("class_id", filters.classId);
+        if (hasSubjectFilter) query = query.eq("subject_id", filters.subjectId);
+        if (filters.academicYearId && filters.academicYearId !== "all") {
+          query = query.eq("academic_year_id", filters.academicYearId);
+        }
+        if (filters.semesterId && filters.semesterId !== "all") {
+          query = query.eq("term_id", filters.semesterId);
+        }
+        if (filters.status && filters.status !== "all") {
+          query = query.eq("status", filters.status);
+        }
+        if (filters.date) {
+          query = query.eq("date", filters.date);
+        }
+
+        const { data: sessionBatch, error: sessionErr } = await query;
+        if (sessionErr) throw sessionErr;
+        if (isStale()) return [];
+
+        sessions.push(...(sessionBatch || []));
+        if (!sessionBatch || sessionBatch.length < 1000) break;
+      }
+      return sessions;
+    };
+
+    const [matchingSessions, classStudentMap] = await Promise.all([
+      fetchSessions(),
+      hasClassFilter
+        ? getAttendanceClassStudents(resolvedSchoolId, filters.classId)
+        : Promise.resolve(new Map()),
+    ]);
+    if (isStale()) return;
+
+    if (!matchingSessions.length) {
+      const emptySummary = summarizeAttendanceRecords([], []);
+      attendanceSummaryCache.set(queryKey, emptySummary);
+      lastRenderedAttendanceSummaryKey = queryKey;
+      renderAttendanceSummaryView(emptySummary, filters);
+      return;
+    }
+
+    const sessionIds = matchingSessions.map((s) => s.id).filter(Boolean);
+    const allRecords = await fetchAttendanceRecordsInParallel(sessionIds, isStale);
+    if (isStale()) return;
+
+    const sessionCounts = new Map();
+    allRecords.forEach((record) => {
+      const key = String(record.attendance_id);
+      sessionCounts.set(key, (sessionCounts.get(key) || 0) + 1);
+    });
+    sessionIds.forEach((id) => {
+      attendanceSessionRecordCountCache.set(
+        String(id),
+        sessionCounts.get(String(id)) || 0,
+      );
+    });
+
+    const studentMap = new Map(classStudentMap);
+    const uniqueStudentIds = [
+      ...new Set(allRecords.map((r) => r.student_id).filter(Boolean)),
+    ];
+    const missingStudentIds = uniqueStudentIds.filter((id) => !studentMap.has(id));
+
+    if (missingStudentIds.length) {
+      const studentBatches = [];
+      for (let i = 0; i < missingStudentIds.length; i += 100) {
+        studentBatches.push(missingStudentIds.slice(i, i + 100));
+      }
+      await Promise.all(
+        studentBatches.map(async (studentBatch) => {
+          const { data: studentsData, error: studentsErr } = await supabaseClient
+            .from("students")
+            .select("id, student_id, profiles(full_name)")
+            .in("id", studentBatch);
+          if (studentsErr) {
+            console.warn(
+              "Could not load student details for attendance summary:",
+              studentsErr,
+            );
+            return;
+          }
+          if (isStale()) return;
+          (studentsData || []).forEach((s) => studentMap.set(s.id, s));
+        }),
+      );
+      if (isStale()) return;
+    }
+
+    const stillMissingNames = uniqueStudentIds.filter(
+      (id) => !studentMap.get(id)?.profiles?.full_name,
+    );
+    const identitySnapshots =
+      stillMissingNames.length &&
+      typeof window.loadTransferredStudentIdentitySnapshots === "function"
+        ? await window.loadTransferredStudentIdentitySnapshots(stillMissingNames)
+        : new Map();
+    if (isStale()) return;
+
+    const summary = summarizeAttendanceRecords(
+      matchingSessions,
+      allRecords,
+      studentMap,
+      identitySnapshots,
+    );
+    attendanceSummaryCache.set(queryKey, summary);
+    lastRenderedAttendanceSummaryKey = queryKey;
+    renderAttendanceSummaryView(summary, filters);
+  } catch (err) {
+    if (isStale()) return;
+    console.error("Error loading attendance summary:", err);
+    lastRenderedAttendanceSummaryKey = null;
+    lastRequestedAttendanceSummaryKey = null;
+    resetAttendanceStudentControls();
+    head.innerHTML = "";
+    body.innerHTML = `<tr><td>Could not load student attendance percentages.</td></tr>`;
+    hint.textContent = "There was a problem loading student attendance rates.";
+  } finally {
+    if (attendanceSummaryPendingKeys.get(queryKey) === requestId) {
+      attendanceSummaryPendingKeys.delete(queryKey);
+    }
   }
 }
 

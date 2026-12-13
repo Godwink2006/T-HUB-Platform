@@ -527,7 +527,12 @@ async function updateFeeStructure(shouldPrint = false) {
     if (modal) modal.style.display = "none";
     if (typeof unLockBodyScroll === "function") unLockBodyScroll();
 
-    if (typeof loadFeeStructures === "function") {
+    if (typeof populateFilterDropdowns === "function") {
+      await populateFilterDropdowns();
+    }
+    if (typeof fetchFilteredFeeStructures === "function") {
+      await fetchFilteredFeeStructures();
+    } else if (typeof loadFeeStructures === "function") {
       await loadFeeStructures();
     }
 
@@ -904,7 +909,11 @@ async function saveFeeStructure(shouldPrint = false) {
     if (typeof populateFilterDropdowns === "function") {
       await populateFilterDropdowns();
     }
-    if (typeof loadFeeStructures === "function") await loadFeeStructures();
+    if (typeof fetchFilteredFeeStructures === "function") {
+      await fetchFilteredFeeStructures();
+    } else if (typeof loadFeeStructures === "function") {
+      await loadFeeStructures();
+    }
 
     tempFeeItems = [];
     renderTempFeeItems();
@@ -1120,9 +1129,13 @@ async function openCopyStructureModal(structureId) {
   const targetTermSelect = document.getElementById("copyTargetTermSelect");
   if (!modal || !sourceIdInput || !targetTermSelect) return;
 
-  const sourceStruct = (allFeeStructures || []).find(
-    (item) => String(item.id) === String(structureId),
-  );
+  const sourceStruct =
+    (allFeeStructures || []).find(
+      (item) => String(item.id) === String(structureId),
+    ) ||
+    (latestDisplayedFeeStructures || []).find(
+      (item) => String(item.id) === String(structureId),
+    );
   const className = sourceStruct?.classes?.name || "Selected Class";
   const sourceTermName = sourceStruct?.terms?.name || "";
   const sourceYearLabel = sourceStruct?.academic_years?.year_label || "";
@@ -1244,7 +1257,10 @@ async function copyFeeStructureToActiveYear(structureId, targetTermId = null, bu
       );
     }
     closeCopyStructureModal();
-    await loadFeeStructures();
+    if (typeof populateFilterDropdowns === "function") {
+      await populateFilterDropdowns();
+    }
+    await fetchFilteredFeeStructures();
   } catch (err) {
     showFeeStructureError(err, "copy");
   } finally {
@@ -1582,6 +1598,8 @@ document.addEventListener("DOMContentLoaded", () => {
     unLockBodyScroll();
   });
 
+  const copyStructureModal = document.getElementById("copyStructureModal");
+
   window.addEventListener("click", (e) => {
     if (e.target === addItemModal) addItemModal.style.display = "none";
     if (e.target === editItemModal) editItemModal.style.display = "none";
@@ -1597,6 +1615,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target === editStructureModal) {
       editStructureModal.style.display = "none";
       unLockBodyScroll();
+    }
+    if (e.target === copyStructureModal) {
+      closeCopyStructureModal();
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (
+      e.key === "Escape" &&
+      copyStructureModal &&
+      copyStructureModal.style.display === "flex"
+    ) {
+      closeCopyStructureModal();
     }
   });
 
@@ -1672,8 +1703,6 @@ document.addEventListener("DOMContentLoaded", () => {
       updateFeeStructure(true);
     });
 
-  loadFeeStructures();
-
   const btnSubmitEditFeeItem = document.getElementById("btnSubmitEditFeeItem");
 
   btnSubmitEditFeeItem?.addEventListener("click", (e) => {
@@ -1720,16 +1749,92 @@ document.addEventListener("DOMContentLoaded", () => {
   renderTempFeeItems();
 });
 
+function isStructureLookupActive(status) {
+  return String(status || "").trim().toLowerCase() === "active";
+}
+
+function parseStructureFilterIds(value) {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [String(value)];
+  } catch {
+    return [String(value)];
+  }
+}
+
+function encodeStructureFilterIds(ids) {
+  const uniqueIds = [...new Set((ids || []).map(String).filter(Boolean))];
+  if (!uniqueIds.length) return "";
+  return uniqueIds.length === 1 ? uniqueIds[0] : JSON.stringify(uniqueIds);
+}
+
+function buildUniqueStructureFilterOptions(structures, getEntry, mode = "class") {
+  const groups = new Map();
+  (structures || []).forEach((struct) => {
+    const entry = getEntry(struct);
+    const id = entry?.id ? String(entry.id) : "";
+    const label = String(entry?.label || "").trim();
+    if (!id || !label) return;
+    const key = label.toLowerCase();
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        label,
+        ids: new Set(),
+        isActive: false,
+      });
+    }
+    const group = groups.get(key);
+    group.ids.add(id);
+    if (isStructureLookupActive(entry?.status)) {
+      group.isActive = true;
+    }
+  });
+
+  return [...groups.values()]
+    .map((group) => {
+      const idList = [...group.ids];
+      return {
+        key: group.key,
+        label: group.label,
+        ids: idList,
+        value: encodeStructureFilterIds(idList),
+        isActive: group.isActive,
+      };
+    })
+    .sort((a, b) => {
+      if (mode === "year" || mode === "term") {
+        const activeDiff = (b.isActive ? 1 : 0) - (a.isActive ? 1 : 0);
+        if (activeDiff !== 0) return activeDiff;
+      }
+      if (mode === "year") {
+        return b.label.localeCompare(a.label, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        });
+      }
+      return a.label.localeCompare(b.label, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      });
+    });
+}
+
 async function fetchFilteredFeeStructures() {
   const searchQuery = document
     .getElementById("searchStructureInput")
     ?.value.trim()
     .toLowerCase();
-  const semesterId = document.getElementById("filterSemesterSelect")?.value;
-  const classId = document.getElementById("filterClassSelect")?.value;
-  const academicYearId = document.getElementById(
-    "filterAcademicYearSelect",
-  )?.value;
+  const semesterIds = parseStructureFilterIds(
+    document.getElementById("filterSemesterSelect")?.value,
+  );
+  const classIds = parseStructureFilterIds(
+    document.getElementById("filterClassSelect")?.value,
+  );
+  const academicYearIds = parseStructureFilterIds(
+    document.getElementById("filterAcademicYearSelect")?.value,
+  );
   const statusFilter = document
     .getElementById("filterStatusSelect")
     ?.value.toLowerCase();
@@ -1753,9 +1858,21 @@ async function fetchFilteredFeeStructures() {
     terms ( id, name )
   `);
 
-  if (academicYearId) query = query.eq("academic_year_id", academicYearId);
-  if (semesterId) query = query.eq("term_id", semesterId);
-  if (classId) query = query.eq("class_id", classId);
+  if (academicYearIds.length === 1) {
+    query = query.eq("academic_year_id", academicYearIds[0]);
+  } else if (academicYearIds.length > 1) {
+    query = query.in("academic_year_id", academicYearIds);
+  }
+  if (semesterIds.length === 1) {
+    query = query.eq("term_id", semesterIds[0]);
+  } else if (semesterIds.length > 1) {
+    query = query.in("term_id", semesterIds);
+  }
+  if (classIds.length === 1) {
+    query = query.eq("class_id", classIds[0]);
+  } else if (classIds.length > 1) {
+    query = query.in("class_id", classIds);
+  }
 
   if (statusFilter === "active") {
     query = query.eq("status", "Active");
@@ -1926,70 +2043,118 @@ async function populateFilterDropdowns() {
     .select(
       `
       academic_year_id,
-      academic_years ( id, year_label ),
+      academic_years ( id, year_label, status ),
       class_id,
       classes ( id, name ),
       term_id,
-      terms ( id, name )
+      terms ( id, name, status )
     `,
-    )
+    );
 
   if (error) {
     showFeeStructureError(error, "load", "fee structure filters");
     return;
   }
 
-  const uniqueYears = new Map();
-  const uniqueClasses = new Map();
-  const uniqueTerms = new Map();
+  const yearOptions = buildUniqueStructureFilterOptions(
+    structures,
+    (struct) => ({
+      id: struct.academic_years?.id || struct.academic_year_id,
+      label: struct.academic_years?.year_label,
+      status: struct.academic_years?.status,
+    }),
+    "year",
+  );
+  const classOptions = buildUniqueStructureFilterOptions(
+    structures,
+    (struct) => ({
+      id: struct.classes?.id || struct.class_id,
+      label: struct.classes?.name,
+    }),
+    "class",
+  );
+  const termOptions = buildUniqueStructureFilterOptions(
+    structures,
+    (struct) => ({
+      id: struct.terms?.id || struct.term_id,
+      label: struct.terms?.name,
+      status: struct.terms?.status,
+    }),
+    "term",
+  );
 
-  structures?.forEach((struct) => {
-    if (struct.academic_years?.id && struct.academic_years?.year_label) {
-      uniqueYears.set(
-        struct.academic_years.id,
-        struct.academic_years.year_label,
-      );
+  const restoreSelectedOption = (selectEl, options, previousValue, previousLabel, fallbackFirst = false) => {
+    const byValue = previousValue
+      ? options.find((opt) => opt.value === previousValue)
+      : null;
+    if (byValue) {
+      selectEl.value = byValue.value;
+      return;
     }
-    if (struct.classes?.id && struct.classes?.name) {
-      uniqueClasses.set(struct.classes.id, struct.classes.name);
+    const prevIds = parseStructureFilterIds(previousValue);
+    const byOverlap = prevIds.length
+      ? options.find((opt) => opt.ids.some((id) => prevIds.includes(id)))
+      : null;
+    if (byOverlap) {
+      selectEl.value = byOverlap.value;
+      return;
     }
-    if (struct.terms?.id && struct.terms?.name) {
-      uniqueTerms.set(struct.terms.id, struct.terms.name);
+    const byLabel = previousLabel
+      ? options.find((opt) => opt.key === previousLabel)
+      : null;
+    if (byLabel) {
+      selectEl.value = byLabel.value;
+      return;
     }
-  });
+    if (fallbackFirst && options.length) {
+      selectEl.selectedIndex = 0;
+    }
+  };
 
   const yearSelect = document.getElementById("filterAcademicYearSelect");
   if (yearSelect) {
     const selectedAcademicYear = yearSelect.value;
-    yearSelect.innerHTML = `<option value="">All Academic Years</option>`;
-    uniqueYears.forEach((year_label, id) => {
-      yearSelect.add(new Option(year_label, id));
-    });
-
-    yearSelect.value = selectedAcademicYear;
+    const previousLabel =
+      yearSelect.selectedOptions?.[0]?.textContent?.trim().toLowerCase() || "";
+    if (!yearOptions.length) {
+      yearSelect.replaceChildren(new Option("No Academic Years", ""));
+      yearSelect.disabled = true;
+    } else {
+      yearSelect.disabled = false;
+      yearSelect.replaceChildren(
+        ...yearOptions.map((opt) => new Option(opt.label, opt.value)),
+      );
+      restoreSelectedOption(yearSelect, yearOptions, selectedAcademicYear, previousLabel, true);
+    }
   }
 
   const classSelect = document.getElementById("filterClassSelect");
   if (classSelect) {
     const selectedClass = classSelect.value;
-
-    classSelect.innerHTML = `<option value="">All Classes</option>`;
-    uniqueClasses.forEach((name, id) => {
-      classSelect.add(new Option(name, id));
-    });
-
-    classSelect.value = selectedClass;
+    const previousLabel =
+      classSelect.selectedOptions?.[0]?.textContent?.trim().toLowerCase() || "";
+    classSelect.replaceChildren(
+      new Option("All Classes", ""),
+      ...classOptions.map((opt) => new Option(opt.label, opt.value)),
+    );
+    restoreSelectedOption(classSelect, classOptions, selectedClass, previousLabel, false);
   }
 
   const semesterSelect = document.getElementById("filterSemesterSelect");
   if (semesterSelect) {
-    const selectedsemester = semesterSelect.value;
-    semesterSelect.innerHTML = `<option value="">All Semesters</option>`;
-    uniqueTerms.forEach((name, id) => {
-      semesterSelect.add(new Option(name, id));
-    });
-
-    semesterSelect.value = selectedsemester;
+    const selectedSemester = semesterSelect.value;
+    const previousLabel =
+      semesterSelect.selectedOptions?.[0]?.textContent?.trim().toLowerCase() || "";
+    if (!termOptions.length) {
+      semesterSelect.replaceChildren(new Option("No Semesters", ""));
+      semesterSelect.disabled = true;
+    } else {
+      semesterSelect.disabled = false;
+      semesterSelect.replaceChildren(
+        ...termOptions.map((opt) => new Option(opt.label, opt.value)),
+      );
+      restoreSelectedOption(semesterSelect, termOptions, selectedSemester, previousLabel, true);
+    }
   }
   } catch (error) {
     showFeeStructureError(error, "load", "fee structure filters");

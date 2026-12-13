@@ -6,8 +6,12 @@ let currentEditGradeId = null;
 let gradesListRequestId = 0;
 let gradeSearchDebounceTimer = null;
 let gradebookRequestId = 0;
-const gradebookLoadedKeys = new Set();
+let lastRenderedGradebookKey = null;
+let lastRequestedGradebookKey = null;
+const gradebookCache = new Map();
 const gradebookPendingKeys = new Map();
+let selectedGradebookStudentId = "";
+let currentGradebookSummary = null;
 const GRADES_PAGE_SIZE = 30;
 let gradesListOffset = 0;
 let gradesListHasMore = false;
@@ -15,8 +19,10 @@ let gradesPageLoading = false;
 let gradesReloadRequested = false;
 
 function invalidateGradebookCache() {
-  gradebookLoadedKeys.clear();
+  gradebookCache.clear();
   gradebookPendingKeys.clear();
+  lastRenderedGradebookKey = null;
+  lastRequestedGradebookKey = null;
   gradebookRequestId += 1;
 }
 
@@ -1235,6 +1241,312 @@ async function loadGradesList(appendPage = false) {
   }
 }
 
+function getGradebookSessionMax(session) {
+  const categoryMarks = Number(session?.assessment_categories?.marks);
+  const assessmentMarks = Number(session?.assessments?.maximum_marks);
+  const hasCategory = Number.isFinite(categoryMarks) && categoryMarks > 0;
+  const hasAssessment = Number.isFinite(assessmentMarks) && assessmentMarks > 0;
+  if (hasCategory && hasAssessment) return Math.min(categoryMarks, assessmentMarks);
+  if (hasCategory) return categoryMarks;
+  if (hasAssessment) return assessmentMarks;
+  return null;
+}
+
+function formatGradebookPoints(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return "0";
+  const rounded = Math.round(numeric * 100) / 100;
+  return String(Object.is(rounded, -0) ? 0 : rounded);
+}
+
+function formatGradebookPercentage(earned, possible) {
+  const earnedNum = Number(earned);
+  const possibleNum = Number(possible);
+  if (!Number.isFinite(earnedNum) || !Number.isFinite(possibleNum) || possibleNum <= 0) {
+    return null;
+  }
+  const pct = (earnedNum / possibleNum) * 100;
+  const normalized = Math.abs(pct) < 0.05 ? 0 : pct;
+  return `${normalized.toFixed(1).replace(/\.0$/, "")}%`;
+}
+
+function summarizeGradebookSessions(sessions) {
+  const list = Array.isArray(sessions) ? sessions : [];
+  const totalPossible = list.reduce(
+    (sum, session) => sum + (getGradebookSessionMax(session) || 0),
+    0,
+  );
+  const students = new Map();
+
+  list.forEach((session) => {
+    const maximum = getGradebookSessionMax(session);
+    (session.grade_records || []).forEach((record) => {
+      if (!record?.student_id) return;
+      const studentId = String(record.student_id);
+      if (!students.has(studentId)) {
+        students.set(studentId, {
+          studentId,
+          name: record.students?.profiles?.full_name || "Student",
+          studentCode: record.students?.student_id || "",
+          marks: new Map(),
+          points: 0,
+          percentagePoints: 0,
+          possible: 0,
+          gradedCount: 0,
+        });
+      }
+      const student = students.get(studentId);
+      student.marks.set(session.id, record.score);
+
+      const hasScore =
+        record.score !== null &&
+        record.score !== undefined &&
+        record.score !== "" &&
+        Number.isFinite(Number(record.score));
+      if (hasScore) {
+        const score = Number(record.score);
+        student.points += score;
+        student.gradedCount += 1;
+        if (maximum) {
+          student.percentagePoints += score;
+          student.possible += maximum;
+        }
+      }
+    });
+  });
+
+  const sortedStudents = [...students.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  );
+  return {
+    sessions: list,
+    totalPossible,
+    students: sortedStudents,
+  };
+}
+
+function renderGradebookStudentSummaryHtml(student, summary) {
+  if (!student || !summary) return "";
+  const totalPossible = summary.totalPossible || 0;
+  const totalAssessments = summary.sessions?.length || 0;
+  const pointsText = totalPossible
+    ? `${formatGradebookPoints(student.points)} / ${formatGradebookPoints(totalPossible)}`
+    : `${formatGradebookPoints(student.points)} pts`;
+  const overallPct =
+    formatGradebookPercentage(student.percentagePoints, totalPossible) || "—";
+  const gradedPct =
+    student.possible > 0 &&
+    totalPossible > 0 &&
+    Math.abs(student.possible - totalPossible) > 0.001
+      ? formatGradebookPercentage(student.percentagePoints, student.possible)
+      : null;
+
+  return `
+    <div class="gradebook-summary-identity">
+      <strong>${escapeGradeHtml(student.name)}</strong>
+      <small>${student.studentCode ? `Student ID: ${escapeGradeHtml(student.studentCode)}` : "Selected student"}</small>
+    </div>
+    <div class="gradebook-summary-metrics">
+      <div class="gradebook-summary-metric">
+        <span>Total Points</span>
+        <strong>${escapeGradeHtml(pointsText)}</strong>
+      </div>
+      <div class="gradebook-summary-metric gradebook-summary-metric-pct">
+        <span>Percentage</span>
+        <strong>${escapeGradeHtml(overallPct)}</strong>
+      </div>
+      ${
+        gradedPct
+          ? `<div class="gradebook-summary-metric gradebook-summary-metric-pct">
+               <span>Graded Avg (${escapeGradeHtml(formatGradebookPoints(student.percentagePoints))} / ${escapeGradeHtml(formatGradebookPoints(student.possible))})</span>
+               <strong>${escapeGradeHtml(gradedPct)}</strong>
+             </div>`
+          : ""
+      }
+      <div class="gradebook-summary-metric">
+        <span>Assessments</span>
+        <strong>${student.gradedCount} / ${totalAssessments}</strong>
+      </div>
+      <button type="button" id="clearGradebookStudentBtn" class="gradebook-clear-btn">Clear</button>
+    </div>
+  `;
+}
+
+function resetGradebookStudentControls() {
+  currentGradebookSummary = null;
+  selectedGradebookStudentId = "";
+  const select = document.getElementById("gradebookStudentSelect");
+  if (select) {
+    select.replaceChildren(new Option("All Students", ""));
+    select.disabled = true;
+  }
+  const summaryEl = document.getElementById("gradebookStudentSummary");
+  if (summaryEl) {
+    summaryEl.innerHTML = "";
+    summaryEl.hidden = true;
+  }
+}
+
+function updateGradebookStudentSelection(studentId = "") {
+  const select = document.getElementById("gradebookStudentSelect");
+  const summaryEl = document.getElementById("gradebookStudentSummary");
+  const body = document.getElementById("gradebookBody");
+
+  const students = currentGradebookSummary?.students || [];
+  const selectedStudent = studentId
+    ? students.find((s) => String(s.studentId) === String(studentId)) || null
+    : null;
+
+  selectedGradebookStudentId = selectedStudent ? selectedStudent.studentId : "";
+
+  if (select) {
+    select.value = selectedGradebookStudentId;
+  }
+
+  if (body) {
+    body.querySelectorAll("tr[data-student-id]").forEach((row) => {
+      const isSelected =
+        Boolean(selectedGradebookStudentId) &&
+        row.dataset.studentId === selectedGradebookStudentId;
+      row.classList.toggle("gradebook-row-selected", isSelected);
+      row.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+  }
+
+  if (summaryEl) {
+    if (selectedStudent) {
+      summaryEl.innerHTML = renderGradebookStudentSummaryHtml(
+        selectedStudent,
+        currentGradebookSummary,
+      );
+      summaryEl.hidden = false;
+    } else {
+      summaryEl.innerHTML = "";
+      summaryEl.hidden = true;
+    }
+  }
+}
+
+function initGradebookListeners() {
+  const studentSelect = document.getElementById("gradebookStudentSelect");
+  const body = document.getElementById("gradebookBody");
+  const summaryEl = document.getElementById("gradebookStudentSummary");
+
+  if (studentSelect && !studentSelect.dataset.listenerBound) {
+    studentSelect.addEventListener("change", (e) => {
+      updateGradebookStudentSelection(e.target.value);
+    });
+    studentSelect.dataset.listenerBound = "true";
+  }
+
+  if (body && !body.dataset.listenerBound) {
+    body.addEventListener("click", (e) => {
+      const row = e.target.closest("tr[data-student-id]");
+      if (!row) return;
+      const clickedId = row.dataset.studentId;
+      const nextId = selectedGradebookStudentId === clickedId ? "" : clickedId;
+      updateGradebookStudentSelection(nextId);
+    });
+    body.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const row = e.target.closest("tr[data-student-id]");
+      if (!row) return;
+      e.preventDefault();
+      const clickedId = row.dataset.studentId;
+      const nextId = selectedGradebookStudentId === clickedId ? "" : clickedId;
+      updateGradebookStudentSelection(nextId);
+    });
+    body.dataset.listenerBound = "true";
+  }
+
+  if (summaryEl && !summaryEl.dataset.listenerBound) {
+    summaryEl.addEventListener("click", (e) => {
+      if (e.target.closest("#clearGradebookStudentBtn")) {
+        updateGradebookStudentSelection("");
+      }
+    });
+    summaryEl.dataset.listenerBound = "true";
+  }
+}
+
+function renderGradebookView(sessions, termId) {
+  const head = document.getElementById("gradebookHead");
+  const body = document.getElementById("gradebookBody");
+  const hint = document.getElementById("gradebookHint");
+  const studentSelect = document.getElementById("gradebookStudentSelect");
+  if (!head || !body || !hint) return;
+
+  if (!sessions?.length) {
+    resetGradebookStudentControls();
+    head.innerHTML = "";
+    body.innerHTML = `<tr><td>No assessment marks found for these filters.</td></tr>`;
+    hint.textContent = termId
+      ? "No marks found for this class, subject, year, and semester."
+      : "No marks found for this class, subject, and academic year.";
+    return;
+  }
+
+  const summary = summarizeGradebookSessions(sessions);
+  currentGradebookSummary = summary;
+  const { totalPossible, students } = summary;
+
+  if (studentSelect) {
+    studentSelect.replaceChildren(
+      new Option("All Students", ""),
+      ...students.map((student) => {
+        const label = student.studentCode
+          ? `${student.name} (${student.studentCode})`
+          : student.name;
+        return new Option(label, student.studentId);
+      }),
+    );
+    studentSelect.disabled = students.length === 0;
+  }
+
+  const sessionLabel = (session) =>
+    `${session.assessment_categories?.name || "Assessment"}${session.assessments?.name ? ` · ${session.assessments.name}` : ""}`;
+  head.innerHTML = `<tr><th>Student</th>${sessions.map((s) => `<th>${escapeGradeHtml(sessionLabel(s))}${s.status === "drafted" ? " · Draft" : ""}</th>`).join("")}<th>Points</th><th>Percentage</th></tr>`;
+
+  if (!students.length) {
+    body.innerHTML = `<tr><td colspan="${sessions.length + 3}">No student scores recorded for these assessments yet.</td></tr>`;
+    hint.textContent = `0 students · ${sessions.length} assessment ${sessions.length === 1 ? "record" : "records"}.`;
+    updateGradebookStudentSelection("");
+    return;
+  }
+
+  body.innerHTML = students
+    .map((student) => {
+      const name = escapeGradeHtml(student.name);
+      const code = escapeGradeHtml(student.studentCode);
+      const scoreCells = sessions
+        .map((session) => {
+          const score = student.marks.get(session.id);
+          const maximum = getGradebookSessionMax(session);
+          if (score === null || score === undefined || score === "") {
+            return `<td>—</td>`;
+          }
+          return `<td>${escapeGradeHtml(score)}${maximum ? ` / ${escapeGradeHtml(maximum)}` : ""}</td>`;
+        })
+        .join("");
+      const points = totalPossible
+        ? `${formatGradebookPoints(student.points)} / ${formatGradebookPoints(totalPossible)}`
+        : `${formatGradebookPoints(student.points)} pts`;
+      const pctText =
+        formatGradebookPercentage(student.percentagePoints, totalPossible) || "—";
+      return `<tr data-student-id="${escapeGradeHtml(student.studentId)}" tabindex="0" aria-selected="false"><td><strong>${name}</strong>${code ? `<small>${code}</small>` : ""}</td>${scoreCells}<td><strong>${escapeGradeHtml(points)}</strong></td><td><strong class="gradebook-percentage">${escapeGradeHtml(pctText)}</strong></td></tr>`;
+    })
+    .join("");
+
+  const totalEarned = students.reduce((sum, s) => sum + s.percentagePoints, 0);
+  const classAvg =
+    students.length && totalPossible > 0
+      ? formatGradebookPercentage(totalEarned, students.length * totalPossible)
+      : null;
+  hint.textContent = `${students.length} ${students.length === 1 ? "student" : "students"} · ${sessions.length} assessment ${sessions.length === 1 ? "record" : "records"}${classAvg ? ` · Class average: ${classAvg}` : ""}. Click a student row or select one to view their percentage summary. Draft marks are labeled in the column headings.`;
+
+  updateGradebookStudentSelection(selectedGradebookStudentId);
+}
+
 async function loadGradebook() {
   const head = document.getElementById("gradebookHead");
   const body = document.getElementById("gradebookBody");
@@ -1244,6 +1556,9 @@ async function loadGradebook() {
   const classId = document.getElementById("gradeToolbarClassSelect")?.value;
   const subjectId = document.getElementById("gradeToolbarSubjectSelect")?.value;
   if (!classId || !subjectId) {
+    lastRenderedGradebookKey = null;
+    lastRequestedGradebookKey = null;
+    resetGradebookStudentControls();
     head.innerHTML = "";
     body.innerHTML = `<tr><td>Choose a class and subject to view the gradebook.</td></tr>`;
     hint.textContent = "Choose a class and subject to compare student marks across assessments.";
@@ -1255,11 +1570,22 @@ async function loadGradebook() {
   const assessmentId = document.getElementById("gradeToolbarAssessmentSelect")?.value;
   const assessmentIds = parseAssessmentPeriodIds(assessmentId);
   const queryKey = JSON.stringify([classId, subjectId, yearId, termId, assessmentIds]);
-  if (gradebookLoadedKeys.has(queryKey) || gradebookPendingKeys.has(queryKey)) return;
+  if (queryKey === lastRenderedGradebookKey) return;
+  if (gradebookCache.has(queryKey)) {
+    const cached = gradebookCache.get(queryKey);
+    lastRenderedGradebookKey = queryKey;
+    lastRequestedGradebookKey = queryKey;
+    renderGradebookView(cached.sessions, cached.termId);
+    return;
+  }
+  if (queryKey === lastRequestedGradebookKey && gradebookPendingKeys.has(queryKey)) return;
+
   const requestId = ++gradebookRequestId;
+  lastRequestedGradebookKey = queryKey;
   gradebookPendingKeys.set(queryKey, requestId);
 
   hint.textContent = "Loading student marks…";
+  body.innerHTML = `<tr><td colspan="2" style="text-align:center; padding: 16px; color: #64748b;">Loading student marks…</td></tr>`;
   try {
     const client = window.supabaseClient || supabaseClient;
     const authContext = await window.getAuthContext();
@@ -1281,57 +1607,17 @@ async function loadGradebook() {
     const { data: sessions, error } = await query;
     if (error) throw error;
     if (requestId !== gradebookRequestId) return;
-    if (!sessions?.length) {
-      head.innerHTML = "";
-      body.innerHTML = `<tr><td>No assessment marks found for these filters.</td></tr>`;
-      hint.textContent = "No marks found for this class, subject, year, and term.";
-      gradebookLoadedKeys.add(queryKey);
-      return;
-    }
 
-    const sessionMaximum = (session) => {
-      const categoryMarks = Number(session.assessment_categories?.marks);
-      const assessmentMarks = Number(session.assessments?.maximum_marks);
-      if (Number.isFinite(categoryMarks) && categoryMarks > 0) return categoryMarks;
-      if (Number.isFinite(assessmentMarks) && assessmentMarks > 0) return assessmentMarks;
-      return null;
-    };
-    const totalPossible = sessions.reduce((sum, session) => sum + (sessionMaximum(session) || 0), 0);
-    const students = new Map();
-    sessions.forEach((session) => (session.grade_records || []).forEach((record) => {
-      if (!students.has(record.student_id)) {
-        students.set(record.student_id, {
-          name: record.students?.profiles?.full_name || "Student",
-          studentCode: record.students?.student_id || "",
-          marks: new Map(), points: 0, possible: 0,
-        });
-      }
-      const student = students.get(record.student_id);
-      student.marks.set(session.id, record.score);
-      const score = Number(record.score);
-      if (record.score !== null && record.score !== "" && Number.isFinite(score)) {
-        student.points += score;
-      }
-    }));
-
-    const sessionLabel = (session) => `${session.assessment_categories?.name || "Assessment"}${session.assessments?.name ? ` · ${session.assessments.name}` : ""}`;
-    head.innerHTML = `<tr><th>Student</th>${sessions.map((s) => `<th>${escapeGradeHtml(sessionLabel(s))}${s.status === "drafted" ? " · Draft" : ""}</th>`).join("")}<th>Points</th></tr>`;
-    body.innerHTML = [...students.values()].sort((a, b) => a.name.localeCompare(b.name)).map((student) => {
-      const name = escapeGradeHtml(student.name);
-      const code = escapeGradeHtml(student.studentCode);
-      const scoreCells = sessions.map((session) => {
-        const score = student.marks.get(session.id);
-        const maximum = sessionMaximum(session);
-        return `<td>${score === null || score === undefined || score === "" ? "—" : escapeGradeHtml(score)}${maximum ? ` / ${escapeGradeHtml(maximum)}` : ""}</td>`;
-      }).join("");
-      const points = totalPossible ? `${student.points} / ${totalPossible}` : `${student.points} pts`;
-      return `<tr><td><strong>${name}</strong>${code ? `<small>${code}</small>` : ""}</td>${scoreCells}<td><strong>${escapeGradeHtml(points)}</strong></td></tr>`;
-    }).join("");
-    hint.textContent = `${students.size} students · ${sessions.length} assessment records. Draft marks are labeled in the column headings.`;
-    gradebookLoadedKeys.add(queryKey);
+    const sessionList = sessions || [];
+    gradebookCache.set(queryKey, { sessions: sessionList, termId });
+    lastRenderedGradebookKey = queryKey;
+    renderGradebookView(sessionList, termId);
   } catch (error) {
     if (requestId !== gradebookRequestId) return;
     console.error("Error loading gradebook:", error);
+    lastRenderedGradebookKey = null;
+    lastRequestedGradebookKey = null;
+    resetGradebookStudentControls();
     head.innerHTML = "";
     body.innerHTML = `<tr><td>Could not load the gradebook.</td></tr>`;
     hint.textContent = "There was a problem loading marks.";
@@ -1754,11 +2040,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   initToolbarListeners();
+  initGradebookListeners();
+  const contextPromise = loadAcademicContext();
   await populateToolbarDropdowns();
-  await loadGradesList();
-
-  await loadAcademicContext();
-  await populateClassOptions();
+  await Promise.all([
+    loadGradesList(),
+    contextPromise.then(() => populateClassOptions()),
+  ]);
 });
 
 document
@@ -1933,7 +2221,21 @@ async function populateToolbarDropdowns() {
     const isGradeLookupActive = (status) =>
       String(status || "").trim().toLowerCase() === "active";
 
-    const [yearsResult, termsResult, assessmentsResult] = await Promise.all([
+    const authPromise =
+      typeof window.getAuthContext === "function"
+        ? window.getAuthContext()
+        : client.auth.getUser().then(async ({ data }) => {
+            const authUser = data?.user || null;
+            if (!authUser) return { user: null, profile: null };
+            const { data: authProfile } = await client
+              .from("profiles")
+              .select("role")
+              .eq("id", authUser.id)
+              .maybeSingle();
+            return { user: authUser, profile: authProfile || null };
+          });
+
+    const [yearsResult, termsResult, assessmentsResult, authContext] = await Promise.all([
       client
         .from("academic_years")
         .select("id, year_label, status")
@@ -1944,6 +2246,7 @@ async function populateToolbarDropdowns() {
         .eq("is_archived", false)
         .order("start_date", { ascending: true }),
       client.from("assessments").select("id, name, academic_year_id").order("name"),
+      authPromise,
     ]);
     if (yearsResult.error) throw yearsResult.error;
     if (termsResult.error) throw termsResult.error;
@@ -1997,31 +2300,36 @@ async function populateToolbarDropdowns() {
       });
 
       if (!dedupedTerms.length) {
-        termFilter.replaceChildren(new Option("No Semesters", ""));
+        termFilter.replaceChildren(new Option("All Semesters", ""));
         termFilter.disabled = true;
         return;
       }
 
       termFilter.replaceChildren(
+        new Option("All Semesters", ""),
         ...dedupedTerms.map((term) => new Option(term.name, String(term.id))),
       );
       termFilter.disabled = false;
 
-      const matchById = dedupedTerms.find(
-        (term) => String(term.id) === String(selectedTerm),
-      );
-      const matchByName = previousLabel
-        ? dedupedTerms.find(
-            (term) =>
-              String(term.name || "").trim().toLowerCase() === previousLabel,
-          )
-        : null;
-      if (matchById) {
-        termFilter.value = String(matchById.id);
-      } else if (matchByName) {
-        termFilter.value = String(matchByName.id);
+      if (selectedTerm === "") {
+        termFilter.value = "";
       } else {
-        termFilter.selectedIndex = 0;
+        const matchById = dedupedTerms.find(
+          (term) => String(term.id) === String(selectedTerm),
+        );
+        const matchByName = previousLabel
+          ? dedupedTerms.find(
+              (term) =>
+                String(term.name || "").trim().toLowerCase() === previousLabel,
+            )
+          : null;
+        if (matchById) {
+          termFilter.value = String(matchById.id);
+        } else if (matchByName) {
+          termFilter.value = String(matchByName.id);
+        } else {
+          termFilter.selectedIndex = 0;
+        }
       }
     };
     const renderAssessments = () => {
@@ -2084,20 +2392,16 @@ async function populateToolbarDropdowns() {
       assessmentFilter.dataset.listenerBound = "true";
     }
 
-    const {
-      data: { user },
-    } = await client.auth.getUser();
-    let role = "admin";
-    if (user) {
-      const { data: profile } = await client
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (profile?.role) role = String(profile.role).toLowerCase();
-    }
+    const user = authContext?.user || null;
+    const role = authContext?.profile?.role
+      ? String(authContext.profile.role).toLowerCase()
+      : "admin";
 
-    const activeYearId = window.activeAcademicYearId || activeAcademicYearId;
+    const activeYearId =
+      window.activeAcademicYearId ||
+      activeAcademicYearId ||
+      yearsResult.data?.find((yr) => isGradeLookupActive(yr.status))?.id ||
+      null;
 
     if (role === "teacher" && user) {
       let query = client

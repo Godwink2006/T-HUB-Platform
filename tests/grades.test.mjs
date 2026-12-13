@@ -95,3 +95,265 @@ test("grade statuses have distinct badge colors and every grade modal is viewpor
   assert.match(html, /id="viewModalCreator"/);
   assert.match(html, /id="editModalCreator"/);
 });
+
+test("semester filter restores All Semesters option in markup and dropdown rendering", async () => {
+  const html = await readFile(path.join(projectRoot, "html", "grades.html"), "utf8");
+  const source = await readFile(path.join(projectRoot, "js", "grades.js"), "utf8");
+
+  assert.match(
+    html,
+    /<select id="gradeToolbarTermSelect"[^>]*>\s*<option value="">All Semesters<\/option>\s*<\/select>/,
+  );
+  assert.match(source, /new Option\("All Semesters", ""\)/);
+  assert.match(source, /if \(selectedTerm === ""\) \{\s*termFilter\.value = "";/);
+
+  const renderTermsMatch = source.match(/const renderTerms = \(\) => \{[\s\S]*?\n    \};/);
+  assert.ok(renderTermsMatch?.[0], "renderTerms helper exists");
+
+  const createSelect = (initialOptions = []) => {
+    const select = {
+      options: initialOptions,
+      _value: initialOptions[0]?.value ?? "",
+      disabled: true,
+      selectedIndex: 0,
+      get value() {
+        return this._value;
+      },
+      set value(v) {
+        const idx = this.options.findIndex((o) => String(o.value) === String(v));
+        if (idx >= 0) {
+          this.selectedIndex = idx;
+          this._value = String(v);
+        }
+      },
+      get selectedOptions() {
+        return this.options[this.selectedIndex] ? [this.options[this.selectedIndex]] : [];
+      },
+      replaceChildren(...opts) {
+        this.options = opts;
+        this.selectedIndex = 0;
+        this._value = opts[0]?.value ?? "";
+      },
+    };
+    return select;
+  };
+
+  const termFilter = createSelect([{ textContent: "All Semesters", value: "" }]);
+  const yearFilter = createSelect([{ textContent: "2026-2027", value: "y2" }]);
+  const terms = [
+    { id: "t1", name: "1st Semester", academic_year_id: "y1", status: "Inactive" },
+    { id: "t2", name: "2nd Semester", academic_year_id: "y1", status: "Inactive" },
+    { id: "t3", name: "1st Semester", academic_year_id: "y2", status: "Active" },
+    { id: "t4", name: "2nd Semester", academic_year_id: "y2", status: "Inactive" },
+  ];
+
+  const ctx = vm.createContext({
+    termFilter,
+    yearFilter,
+    terms,
+    isGradeLookupActive: (status) => String(status || "").trim().toLowerCase() === "active",
+    Option: function (text, value) {
+      return { textContent: String(text), value: String(value) };
+    },
+  });
+  vm.runInContext(`${renderTermsMatch[0]}\nglobalThis.renderTerms = renderTerms;`, ctx);
+
+  ctx.renderTerms();
+  assert.equal(termFilter.disabled, false);
+  assert.equal(termFilter.options[0].textContent, "All Semesters");
+  assert.equal(termFilter.options[0].value, "");
+  assert.equal(termFilter.value, "");
+  assert.deepEqual(
+    termFilter.options.map((o) => [o.textContent, o.value]),
+    [
+      ["All Semesters", ""],
+      ["1st Semester", "t3"],
+      ["2nd Semester", "t4"],
+    ],
+  );
+
+  termFilter.value = "t3";
+  yearFilter.options = [{ textContent: "2025-2026", value: "y1" }];
+  yearFilter.value = "y1";
+  ctx.renderTerms();
+  assert.equal(termFilter.value, "t1");
+
+  termFilter.value = "";
+  yearFilter.options = [{ textContent: "2026-2027", value: "y2" }];
+  yearFilter.value = "y2";
+  ctx.renderTerms();
+  assert.equal(termFilter.value, "");
+});
+
+test("gradebook calculates student percentages and renders selected student percentage summary safely", async () => {
+  const html = await readFile(path.join(projectRoot, "html", "grades.html"), "utf8");
+  const source = await readFile(path.join(projectRoot, "js", "grades.js"), "utf8");
+
+  assert.match(html, /id="gradebookStudentSelect"/);
+  assert.match(html, /id="gradebookStudentSummary"/);
+
+  const helperNames = [
+    "escapeGradeHtml",
+    "getGradebookSessionMax",
+    "formatGradebookPoints",
+    "formatGradebookPercentage",
+    "summarizeGradebookSessions",
+    "renderGradebookStudentSummaryHtml",
+    "resetGradebookStudentControls",
+    "updateGradebookStudentSelection",
+    "renderGradebookView",
+  ];
+  const extracted = helperNames.map((name) => {
+    const match = source.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
+    assert.ok(match?.[0], `expected helper ${name} to exist`);
+    return match[0];
+  });
+
+  function createOption(text, value) {
+    return { textContent: String(text), value: String(value) };
+  }
+  const createRowEl = (studentId) => {
+    const classes = new Set();
+    const attrs = new Map();
+    return {
+      dataset: { studentId },
+      classList: {
+        toggle: (cls, force) => (force ? classes.add(cls) : classes.delete(cls)),
+        contains: (cls) => classes.has(cls),
+      },
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k),
+    };
+  };
+
+  let renderedRows = [];
+  const elements = {
+    gradebookHead: { innerHTML: "" },
+    gradebookBody: {
+      _innerHTML: "",
+      get innerHTML() {
+        return this._innerHTML;
+      },
+      set innerHTML(val) {
+        this._innerHTML = val;
+        renderedRows = [...val.matchAll(/data-student-id="([^"]+)"/g)].map((m) =>
+          createRowEl(m[1]),
+        );
+      },
+      querySelectorAll: () => renderedRows,
+    },
+    gradebookHint: { textContent: "" },
+    gradebookStudentSelect: {
+      options: [],
+      value: "",
+      disabled: true,
+      replaceChildren(...opts) {
+        this.options = opts;
+      },
+    },
+    gradebookStudentSummary: {
+      innerHTML: "",
+      hidden: true,
+    },
+  };
+
+  const context = vm.createContext({
+    Option: function (text, value) {
+      return createOption(text, value);
+    },
+    document: {
+      getElementById: (id) => elements[id] || null,
+    },
+  });
+
+  vm.runInContext(
+    `
+      let selectedGradebookStudentId = "";
+      let currentGradebookSummary = null;
+      ${extracted.join("\n")}
+      globalThis.api = {
+        getGradebookSessionMax,
+        formatGradebookPoints,
+        formatGradebookPercentage,
+        summarizeGradebookSessions,
+        renderGradebookStudentSummaryHtml,
+        renderGradebookView,
+        updateGradebookStudentSelection,
+      };
+    `,
+    context,
+  );
+
+  const sessions = [
+    {
+      id: "s1",
+      status: "submitted",
+      assessment_categories: { name: "Quiz", marks: 20 },
+      assessments: { name: "1st Period", maximum_marks: 100 },
+      grade_records: [
+        {
+          student_id: "stu-1",
+          score: 18,
+          students: { student_id: "ST-1", profiles: { full_name: "Alice <One>" } },
+        },
+        {
+          student_id: "stu-2",
+          score: 0,
+          students: { student_id: "ST-2", profiles: { full_name: "Bob Two" } },
+        },
+      ],
+    },
+    {
+      id: "s2",
+      status: "drafted",
+      assessment_categories: { name: "Exam", marks: 80 },
+      assessments: { name: "1st Period", maximum_marks: 100 },
+      grade_records: [
+        {
+          student_id: "stu-1",
+          score: 67,
+          students: { student_id: "ST-1", profiles: { full_name: "Alice <One>" } },
+        },
+      ],
+    },
+  ];
+
+  context.api.renderGradebookView(sessions, "");
+
+  assert.match(elements.gradebookHead.innerHTML, /<th>Points<\/th><th>Percentage<\/th>/);
+  assert.match(elements.gradebookBody.innerHTML, /85 \/ 100/);
+  assert.match(elements.gradebookBody.innerHTML, /85%/);
+  assert.match(elements.gradebookBody.innerHTML, /0 \/ 100/);
+  assert.match(elements.gradebookBody.innerHTML, /0%/);
+  assert.match(elements.gradebookBody.innerHTML, /Alice &lt;One&gt;/);
+  assert.doesNotMatch(elements.gradebookBody.innerHTML, /Alice <One>/);
+  assert.equal(elements.gradebookStudentSelect.disabled, false);
+  assert.equal(elements.gradebookStudentSelect.options.length, 3);
+  assert.equal(elements.gradebookStudentSelect.options[0].value, "");
+  assert.match(elements.gradebookHint.textContent, /Class average: 42\.5%/);
+  assert.equal(elements.gradebookStudentSummary.hidden, true);
+
+  context.api.updateGradebookStudentSelection("stu-2");
+  assert.equal(elements.gradebookStudentSummary.hidden, false);
+  assert.equal(elements.gradebookStudentSelect.value, "stu-2");
+  assert.equal(renderedRows[1].classList.contains("gradebook-row-selected"), true);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /Bob Two/);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /0 \/ 100/);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /0%/);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /Graded Avg \(0 \/ 20\)/);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /1 \/ 2/);
+
+  context.api.updateGradebookStudentSelection("stu-1");
+  assert.equal(elements.gradebookStudentSelect.value, "stu-1");
+  assert.equal(renderedRows[0].classList.contains("gradebook-row-selected"), true);
+  assert.equal(renderedRows[1].classList.contains("gradebook-row-selected"), false);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /Alice &lt;One&gt;/);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /85 \/ 100/);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /85%/);
+  assert.doesNotMatch(elements.gradebookStudentSummary.innerHTML, /Graded Avg/);
+  assert.match(elements.gradebookStudentSummary.innerHTML, /2 \/ 2/);
+
+  context.api.updateGradebookStudentSelection("");
+  assert.equal(elements.gradebookStudentSummary.hidden, true);
+  assert.equal(renderedRows[0].classList.contains("gradebook-row-selected"), false);
+});

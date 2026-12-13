@@ -168,9 +168,8 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+  background: #2563eb;
+  color: #ffff;
 }
 
 .back-grades-btn {
@@ -211,6 +210,7 @@ body {
 .grade-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 .grades-table-loading {
@@ -543,7 +543,6 @@ tr {
     height: min(92vh, 760px);
     max-height: 92vh;
     overflow: hidden;
-    border-radius: 12px;
   }
 
   .enterGrade-modal-header,
@@ -628,17 +627,11 @@ tr {
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    background: #15803d;
-    color: #ffffff;
-    border: 0.5px solid #14532d;
+    background: #2563eb;
+  color: #ffff;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
-  }
-
-  .badge {
-    border-radius: 10px;
   }
 
   .back-grades-btn {
@@ -654,7 +647,6 @@ tr {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
     margin-top: 0;
   }
 
@@ -676,7 +668,6 @@ tr {
     min-width: 0;
     width: 100%;
     max-width: 100%;
-    border-radius: 10px;
   }
 
   .toolbar input {
@@ -717,7 +708,6 @@ tr {
     max-width: 380px !important;
     height: auto !important;
     max-height: 85vh !important;
-    border-radius: 10px;
     overflow: hidden;
   }
 
@@ -743,7 +733,6 @@ tr {
     height: 34px;
     width: 34px;
     font-size: 16px;
-    border-radius: 8px !important;
   }
 
   .grade-modal-body,
@@ -784,7 +773,6 @@ tr {
   .form-group textarea {
     border: 0.5px solid rgb(219, 215, 215);
     font-size: 13px;
-    border-radius: 10px;
     padding: 10px 12px;
   }
 
@@ -792,7 +780,6 @@ tr {
   .save-btn {
     flex: 1;
     padding: 10px 16px;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
   }
@@ -800,14 +787,12 @@ tr {
   .grades-actions-btn {
     width: 34px;
     height: 34px;
-    border-radius: 8px;
   }
 
   .enterGrade-modal-content,
   .editGrade-modal-content,
   .grade-modal-content,
   .view-grade-modal-content {
-    border-radius: 12px;
     overflow: hidden;
   }
 
@@ -817,16 +802,6 @@ tr {
   .view-grade-modal-header {
     border-top-left-radius: 12px;
     border-top-right-radius: 12px;
-  }
-
-  .cancel-btn,
-  .save-btn,
-  .add-grades-btn,
-  .back-grades-btn,
-  .toolbar input,
-  .toolbar select,
-  .grades-actions-btn {
-    border-radius: 8px;
   }
 
   .toolbar input,
@@ -848,12 +823,174 @@ tr {
   }
 }
 
+  .badge,
+   .enterGrade-modal-content,
+  .editGrade-modal-content,
+  .add-grades-btn,
+  .cancel-btn,
+  .save-btn,
+  .add-grades-btn,
+  .back-grades-btn,
+  .toolbar input,
+  .toolbar select,
+  .grades-actions-btn,
+    .enterGrade-modal-content,
+  .editGrade-modal-content,
+  .grade-modal-content,
+  .view-grade-modal-content,
+  .grades-actions-btn,
+  .cancel-btn,
+  .save-btn,
+    .form-group input,
+  .form-group select,
+  .form-group textarea,
+    .enterGrade-modal-header button,
+  .editGrade-modal-header button,
+  .grade-modal-header button,
+  .view-grade-modal-header button,
+  .grade-modal-content,
+  .view-grade-modal-content,
+  .toolbar input,
+  .toolbar select,
+   .back-grades-btn  {
+    border-radius: 15px;
+  }
+
 .gradebook-card { margin: 18px 0; overflow: hidden; }
-.gradebook-heading { padding: 18px 20px 8px; }
+.gradebook-heading {
+  padding: 18px 20px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .gradebook-heading h2 { margin: 0; font-size: 18px; }
 .gradebook-heading p { margin: 5px 0 0; color: #64748b; font-size: 13px; }
+.gradebook-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gradebook-controls select {
+  height: 40px;
+  min-width: 210px;
+  max-width: 100%;
+  border: 0.5px solid rgb(219, 215, 215);
+  border-radius: 15px;
+  padding: 0 12px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 13px;
+  outline: none;
+}
+.gradebook-controls select:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+.gradebook-student-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin: 0 20px 14px;
+  padding: 12px 16px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 15px;
+}
+.gradebook-student-summary[hidden] {
+  display: none;
+}
+.gradebook-summary-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gradebook-summary-identity strong {
+  color: #1e3a8a;
+  font-size: 14px;
+}
+.gradebook-summary-identity small {
+  color: #475569;
+  font-size: 12px;
+}
+.gradebook-summary-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.gradebook-summary-metric {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 15px;
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gradebook-summary-metric span {
+  font-size: 11px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.gradebook-summary-metric strong {
+  font-size: 14px;
+  color: #0f172a;
+}
+.gradebook-summary-metric-pct strong {
+  color: #1d4ed8;
+}
+.gradebook-clear-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 15px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.gradebook-clear-btn:hover {
+  background: #f8fafc;
+}
 .gradebook-scroll { overflow-x: auto; }
 .gradebook-table { min-width: 720px; }
 .gradebook-table th, .gradebook-table td { white-space: nowrap; }
 .gradebook-table tbody td:first-child { min-width: 180px; white-space: normal; }
 .gradebook-table tbody td:first-child small { display: block; color: #64748b; }
+.gradebook-table tbody tr[data-student-id] {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.gradebook-table tbody tr[data-student-id]:hover {
+  background: #f8fafc;
+}
+.gradebook-table tbody tr.gradebook-row-selected {
+  background: #eff6ff;
+}
+.gradebook-table tbody tr.gradebook-row-selected td:first-child {
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+.gradebook-percentage {
+  color: #1d4ed8;
+}
+@media screen and (max-width: 768px) {
+  .gradebook-heading {
+    padding: 14px;
+  }
+  .gradebook-controls,
+  .gradebook-controls select {
+    width: 100%;
+    border-radius: 15px;
+  }
+  .gradebook-student-summary {
+    margin: 0 14px 12px;
+    padding: 12px;
+  }
+}

@@ -716,6 +716,24 @@ tr {
     font-size: 13px;
     font-weight: 500;
   }
+
+  .studentAttendance-table-card.attendance-summary-card {
+    overflow-x: hidden;
+  }
+
+  .attendance-summary-heading {
+    padding: 14px;
+  }
+
+  .attendance-summary-controls,
+  .attendance-summary-controls select {
+    width: 100%;
+  }
+
+  .attendance-student-summary {
+    margin: 0 14px 12px;
+    padding: 12px;
+  }
 }
 
 .edit-draft-modal-content {
@@ -754,7 +772,9 @@ tr {
   .details-grid ,
    .attendance-modal-header button,
   .studentAttendance-modal-header button,
-  .view-attendance-modal-header button {
+  .view-attendance-modal-header button,
+  .attendance-summary-controls,
+  .attendance-summary-controls select {
     border-radius: 15px;
   }
 
@@ -830,4 +850,200 @@ tr {
   width: 100%;
   min-width: 650px;
   border-collapse: collapse;
+}
+
+.attendance-summary-card {
+  margin: 18px 0;
+  overflow: hidden;
+}
+
+.attendance-summary-heading {
+  padding: 18px 20px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.attendance-summary-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #1f2937;
+}
+
+.attendance-summary-heading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.attendance-summary-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.attendance-summary-controls select {
+  height: 40px;
+  min-width: 210px;
+  max-width: 100%;
+  border: 0.5px solid rgb(219, 215, 215);
+  border-radius: 15px;
+  padding: 0 12px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 13px;
+  outline: none;
+}
+
+.attendance-summary-controls select:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.attendance-student-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 20px 14px;
+  padding: 14px 16px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 15px;
+}
+
+.attendance-student-summary[hidden] {
+  display: none;
+}
+
+.attendance-summary-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.attendance-summary-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.attendance-summary-identity strong {
+  color: #1e3a8a;
+  font-size: 14px;
+}
+
+.attendance-summary-identity small {
+  color: #475569;
+  font-size: 12px;
+}
+
+.attendance-summary-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.attendance-summary-metric {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 15px;
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.attendance-summary-metric span {
+  font-size: 11px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.attendance-summary-metric strong {
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.attendance-summary-metric-pct strong {
+  color: #1d4ed8;
+}
+
+.attendance-clear-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 15px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.attendance-clear-btn:hover {
+  background: #f8fafc;
+}
+
+.attendance-summary-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #dbeafe;
+}
+
+.attendance-summary-subject-chip {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 15px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #334155;
+}
+
+.attendance-summary-subject-chip strong {
+  color: #1d4ed8;
+}
+
+.attendance-summary-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.attendance-summary-table tbody td:first-child {
+  min-width: 180px;
+  white-space: normal;
+}
+
+.attendance-summary-table tbody td:first-child small {
+  display: block;
+  color: #64748b;
+}
+
+.attendance-summary-table tbody tr[data-student-id] {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.attendance-summary-table tbody tr[data-student-id]:hover {
+  background: #f8fafc;
+}
+
+.attendance-summary-table tbody tr.attendance-row-selected {
+  background: #eff6ff;
+}
+
+.attendance-summary-table tbody tr.attendance-row-selected td:first-child {
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.attendance-summary-pct {
+  color: #1d4ed8;
 }

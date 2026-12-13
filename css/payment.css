@@ -328,12 +328,6 @@ td {
     font-size: 24px;
   }
 
-  .save-btn,
-  .cancel-btn,
-  .recordPayment-modal-header button {
-    border-radius: 10px;
-  }
-
   .view-payment-modal-content,
   .recordPayment-modal-content {
     width: 95%;
@@ -342,7 +336,6 @@ td {
     max-height: 85vh;
     overflow-y: auto;
     overflow-x: hidden;
-    border-radius: 10px;
     background: #ffff;
   }
 
@@ -355,15 +348,7 @@ td {
 
   .table-responsive-wrapper table {
     min-width: 100%;
-  }
-
-  .payments-status-active,
-  .payments-status-inactive,
-  .payments-status-partial,
-  .view,
-  .finance-topbar-link {
-    border-radius: 10px;
-  }
+  } 
 
   .topbar p {
     margin-top: 2px;
@@ -385,7 +370,6 @@ td {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .payments-table-card {
@@ -410,6 +394,21 @@ td {
     padding: 10px;
   }
 }
+
+  .save-btn,
+  .cancel-btn,
+  .recordPayment-modal-header button,
+  .toolbar input,
+  .toolbar select,
+   .payments-status-active,
+  .payments-status-inactive,
+  .payments-status-partial,
+  .view,
+  .finance-topbar-link,
+   .view-payment-modal-content,
+  .recordPayment-modal-content {
+    border-radius: 15px;
+  }
 
 .payments-container {
   display: flex;
@@ -561,16 +560,12 @@ body {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #1e293b;
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
   font-size: 13.5px;
   font-weight: 600;
   text-decoration: none;
-}
-
-.finance-topbar-link:hover {
-  background: #f8fafc;
 }
 
 .finance-topbar-link--primary {
@@ -579,7 +574,8 @@ body {
   color: #ffffff;
 }
 
-.finance-topbar-link--primary:hover {
+.finance-topbar-link--primary:hover,
+.finance-topbar-link:hover {
   background: #1d4ed8;
 }
 
@@ -752,7 +748,7 @@ body {
   height: 38px;
   place-items: center;
   border: 0.5px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 15px;
   background: #f8fafc;
   color: #475569;
 }
@@ -785,7 +781,7 @@ body {
 .details-grid {
   padding: 16px;
   border: 0.5px solid #e8edf4;
-  border-radius: 12px;
+  border-radius: 15px;
   background: #f8fafc;
 }
 
@@ -819,7 +815,7 @@ body {
 .save-btn {
   min-height: 35px;
   padding: 0 10px;
-  border-radius: 10px;
+  border-radius: 15px;
   font-size: 11px;
   font-weight: 600;
 }
@@ -853,16 +849,10 @@ body {
 
   .toolbar {
     padding: 12px;
-    border-radius: 10px;
   }
 
   .toolbar input {
     min-width: 0;
-  }
-
-  .payments-table-card,
-  .payment-table-card {
-    border-radius: 10px;
   }
 
   .recordPayment-modal,
@@ -873,7 +863,6 @@ body {
   .recordPayment-modal-content,
   .view-payment-modal-content {
     max-height: 88vh;
-    border-radius: 10px;
   }
 
   .recordPayment-modal-body,
@@ -976,7 +965,7 @@ tr {
   display: flex;
   flex-wrap: wrap;
   border: 0.5px solid rgb(219, 215, 215);
-  border-radius: 0;
+  border-radius: 15px;
   box-shadow: none;
 }
 
@@ -998,12 +987,12 @@ tr {
 }
 
 .finance-page .payments-table-card {
-  border-radius: 0;
+  border-radius: 15px;
   box-shadow: none;
 }
 
 .finance-page .payments-actions-btn {
-  border-radius: 0;
+  border-radius: 15px;
 }
 
 .payments-empty-state {
@@ -1020,7 +1009,7 @@ tr {
   margin-top: 10px;
   padding: 8px 14px;
   border: 1px solid #2563eb;
-  border-radius: 6px;
+  border-radius: 15px;
   background: #2563eb;
   color: #fff;
   font: inherit;
@@ -1036,7 +1025,6 @@ tr {
   .finance-page .toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-radius: 10px;
   }
 
   .finance-page .toolbar input {
@@ -1047,14 +1035,16 @@ tr {
   .finance-page .toolbar select {
     width: 100%;
     min-width: 0;
-    border-radius: 10px;
     font-size: 13px;
   }
-
-  .finance-page .payments-actions-btn {
-    border-radius: 10px;
-  }
 }
+
+.finance-page .toolbar,
+.finance-page .payments-actions-btn,
+.finance-page .toolbar input,
+  .finance-page .toolbar select{
+  border-radius: 15px;
+  }
 
 .finance-page .sidebar {
   background: #1d4ed8;
@@ -1063,24 +1053,24 @@ tr {
 
 .finance-page .menu li a {
   color: #ffffff;
-  border-radius: 0;
+  border-radius: 15px;
 }
 
 .finance-page .menu li a:hover {
   background: rgba(255, 255, 255, 0.15);
-  border-radius: 0;
+  border-radius: 15px;
 }
 
 .finance-page .menu li.active a {
   color: #1d4ed8;
   box-shadow: none;
-  border-radius: 0;
+  border-radius: 15px;
 }
 
 .finance-page .payments-status-active,
 .finance-page .payments-status-inactive,
 .finance-page .payments-status-partial {
-  border-radius: 0;
+  border-radius: 15px;
 }
 
 .finance-page .finance-student-id {
@@ -1147,7 +1137,7 @@ tr {
 .payment-table-card,
 .finance-page .details-grid {
   border: 0.5px solid rgb(219, 215, 215);
-  border-radius: 0;
+  border-radius: 15px;
   box-shadow: none;
 }
 
@@ -1159,35 +1149,25 @@ tr {
 .finance-page .recordPayment-modal-header button,
 .finance-page #closeViewPaymentModal {
   border: 0;
-  border-radius: 0;
+  border-radius: 15px;
   background: #1f2937;
   color: #ffffff;
 }
 
 .finance-page .cancel-btn {
   border: 0;
-  border-radius: 0;
+  border-radius: 15px;
   background: #1f2937;
   color: #ffffff;
 }
 
-.finance-page .save-btn {
-  border-radius: 0;
-}
-
-@media screen and (max-width: 768px) {
-  .finance-page .finances-container button {
-    border-radius: 10px;
-  }
-
+.finance-page .save-btn,
+.finance-page .finances-container button,
   .finance-page .recordPayment-modal .form-group input,
   .finance-page .recordPayment-modal .form-group select,
   .finance-page .recordPayment-modal .form-group textarea,
-  .finance-page .recordPayment-modal .item-payment-input {
-    border-radius: 10px;
-  }
-
-  .finance-page .payments-status-active,
+  .finance-page .recordPayment-modal .item-payment-input,
+    .finance-page .payments-status-active,
   .finance-page .payments-status-inactive,
   .finance-page .payments-status-partial,
   .finance-page .recordPayment-modal-content,
@@ -1197,15 +1177,14 @@ tr {
   .finance-page .recordPayment-modal-header button,
   .finance-page #closeViewPaymentModal,
   .finance-page .cancel-btn,
-  .finance-receipt-button {
-    border-radius: 10px;
-  }
-
-  .finance-page .menu li a,
+  .finance-receipt-button,
+    .finance-page .menu li a,
   .finance-page .menu li a:hover,
-  .finance-page .menu li.active a {
-    border-radius: 10px;
-  }
+  .finance-page .menu li.active a  {
+  border-radius: 15px;
+}
+
+@media screen and (max-width: 768px) {
 
   .finance-page .payments-table-card {
     overflow-x: auto;

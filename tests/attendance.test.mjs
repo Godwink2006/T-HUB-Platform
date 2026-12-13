@@ -164,3 +164,295 @@ test("attendance transfer snapshots are readable only for a teacher's own school
   assert.match(policy, /attendance_session\.teacher_id = \(select auth\.uid\(\)\)/i);
   assert.match(policy, /attendance_record\.school_id = student_enrollments\.school_id/i);
 });
+
+test("attendance semester filter restores All Semesters option and preserves selection across years", async () => {
+  const html = await readFile(path.join(projectRoot, "html", "attendance.html"), "utf8");
+  const source = await readFile(path.join(projectRoot, "js", "attendance.js"), "utf8");
+
+  assert.match(
+    html,
+    /<select id="attendanceSemesterFilter"[^>]*>\s*<option value="all">All Semesters<\/option>\s*<\/select>/,
+  );
+  assert.match(source, /new Option\("All Semesters", "all"\)/);
+
+  const helperNames = [
+    "isAttendanceLookupActive",
+    "populateAttendanceTermFilterForYear",
+  ];
+  const extracted = helperNames.map((name) => {
+    const match = source.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
+    assert.ok(match?.[0], `expected helper ${name} to exist`);
+    return match[0];
+  });
+
+  const createSelect = (initialOptions = []) => ({
+    options: initialOptions,
+    _value: initialOptions[0]?.value ?? "",
+    disabled: true,
+    selectedIndex: 0,
+    get value() {
+      return this._value;
+    },
+    set value(v) {
+      const idx = this.options.findIndex((o) => String(o.value) === String(v));
+      if (idx >= 0) {
+        this.selectedIndex = idx;
+        this._value = String(v);
+      }
+    },
+    get selectedOptions() {
+      return this.options[this.selectedIndex] ? [this.options[this.selectedIndex]] : [];
+    },
+    replaceChildren(...opts) {
+      this.options = opts;
+      this.selectedIndex = 0;
+      this._value = opts[0]?.value ?? "";
+    },
+  });
+
+  const termSelect = createSelect([{ textContent: "All Semesters", value: "all" }]);
+  const attendanceAllTerms = [
+    { id: "t1", name: "1st Semester", academic_year_id: "y1", status: "Inactive" },
+    { id: "t2", name: "2nd Semester", academic_year_id: "y1", status: "Inactive" },
+    { id: "t3", name: "1st Semester", academic_year_id: "y2", status: "Active" },
+    { id: "t4", name: "2nd Semester", academic_year_id: "y2", status: "Inactive" },
+  ];
+
+  const ctx = vm.createContext({
+    attendanceAllTerms,
+    Option: function (text, value) {
+      return { textContent: String(text), value: String(value) };
+    },
+    document: {
+      getElementById: (id) => (id === "attendanceSemesterFilter" ? termSelect : null),
+    },
+  });
+  vm.runInContext(
+    `${extracted.join("\n")}\nglobalThis.populateTerms = populateAttendanceTermFilterForYear;`,
+    ctx,
+  );
+
+  ctx.populateTerms("y2");
+  assert.equal(termSelect.disabled, false);
+  assert.equal(termSelect.value, "all");
+  assert.deepEqual(
+    termSelect.options.map((o) => [o.textContent, o.value]),
+    [
+      ["All Semesters", "all"],
+      ["1st Semester", "t3"],
+      ["2nd Semester", "t4"],
+    ],
+  );
+
+  termSelect.value = "t3";
+  ctx.populateTerms("y1");
+  assert.equal(termSelect.value, "t1");
+
+  termSelect.value = "all";
+  ctx.populateTerms("y2");
+  assert.equal(termSelect.value, "all");
+});
+
+test("attendance summary calculates student percentages and selected student breakdown safely", async () => {
+  const html = await readFile(path.join(projectRoot, "html", "attendance.html"), "utf8");
+  const source = await readFile(path.join(projectRoot, "js", "attendance.js"), "utf8");
+
+  assert.match(html, /id="attendanceStudentSelect"/);
+  assert.match(html, /id="attendanceStudentSummary"/);
+
+  const helperNames = [
+    "escapeHtml",
+    "formatAttendancePercentage",
+    "summarizeAttendanceRecords",
+    "renderAttendanceStudentSummaryHtml",
+    "resetAttendanceStudentControls",
+    "updateAttendanceStudentSelection",
+    "renderAttendanceSummaryView",
+  ];
+  const extracted = helperNames.map((name) => {
+    const match = source.match(
+      new RegExp(`function ${name}\\([\\s\\S]*?\\) \\{[\\s\\S]*?\\n\\}`),
+    );
+    assert.ok(match?.[0], `expected helper ${name} to exist`);
+    return match[0];
+  });
+
+  const createRowEl = (studentId) => {
+    const classes = new Set();
+    const attrs = new Map();
+    return {
+      dataset: { studentId },
+      classList: {
+        toggle: (cls, force) => (force ? classes.add(cls) : classes.delete(cls)),
+        contains: (cls) => classes.has(cls),
+      },
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k),
+    };
+  };
+
+  let renderedRows = [];
+  const elements = {
+    attendanceSummaryHead: { innerHTML: "" },
+    attendanceSummaryBody: {
+      _innerHTML: "",
+      get innerHTML() {
+        return this._innerHTML;
+      },
+      set innerHTML(val) {
+        this._innerHTML = val;
+        renderedRows = [...val.matchAll(/data-student-id="([^"]+)"/g)].map((m) =>
+          createRowEl(m[1]),
+        );
+      },
+      querySelectorAll: () => renderedRows,
+    },
+    attendanceSummaryHint: { textContent: "" },
+    attendanceStudentSelect: {
+      options: [],
+      value: "",
+      disabled: true,
+      replaceChildren(...opts) {
+        this.options = opts;
+      },
+    },
+    attendanceStudentSummary: {
+      innerHTML: "",
+      hidden: true,
+    },
+  };
+
+  const ctx = vm.createContext({
+    Option: function (text, value) {
+      return { textContent: String(text), value: String(value) };
+    },
+    document: {
+      getElementById: (id) => elements[id] || null,
+    },
+  });
+
+  vm.runInContext(
+    `
+      let selectedAttendanceStudentId = "";
+      let currentAttendanceSummary = null;
+      ${extracted.join("\n")}
+      globalThis.api = {
+        formatAttendancePercentage,
+        summarizeAttendanceRecords,
+        renderAttendanceStudentSummaryHtml,
+        renderAttendanceSummaryView,
+        updateAttendanceStudentSelection,
+      };
+    `,
+    ctx,
+  );
+
+  const sessions = [
+    { id: "a1", date: "2026-10-01", status: "submitted", subject_id: "sub-1", subjects: { name: "Math <1>" } },
+    { id: "a2", date: "2026-10-02", status: "submitted", subject_id: "sub-1", subjects: { name: "Math <1>" } },
+    { id: "a3", date: "2026-10-03", status: "drafted", subject_id: "sub-2", subjects: { name: "English" } },
+  ];
+  const records = [
+    { attendance_id: "a1", student_id: "stu-1", status: "present" },
+    { attendance_id: "a2", student_id: "stu-1", status: "absent" },
+    { attendance_id: "a3", student_id: "stu-1", status: "present" },
+    { attendance_id: "a1", student_id: "stu-2", status: "absent" },
+    { attendance_id: "a2", student_id: "stu-2", status: "absent" },
+  ];
+  const studentMap = new Map([
+    ["stu-1", { id: "stu-1", student_id: "ST-1", profiles: { full_name: "Alice <One>" } }],
+  ]);
+  const identitySnapshots = new Map([
+    ["stu-2", { student_name_snapshot: "Bob Snapshot", student_code_snapshot: "ST-2" }],
+  ]);
+
+  const summary = ctx.api.summarizeAttendanceRecords(
+    sessions,
+    records,
+    studentMap,
+    identitySnapshots,
+  );
+  ctx.api.renderAttendanceSummaryView(summary, { classId: "c1", subjectId: "all" });
+
+  assert.match(
+    elements.attendanceSummaryHead.innerHTML,
+    /<th>Student<\/th><th>Present<\/th><th>Absent<\/th><th>Sessions<\/th><th>Attendance %<\/th>/,
+  );
+  assert.match(elements.attendanceSummaryBody.innerHTML, /Alice &lt;One&gt;/);
+  assert.doesNotMatch(elements.attendanceSummaryBody.innerHTML, /Alice <One>/);
+  assert.match(elements.attendanceSummaryBody.innerHTML, /66\.7%/);
+  assert.match(elements.attendanceSummaryBody.innerHTML, /Bob Snapshot/);
+  assert.match(elements.attendanceSummaryBody.innerHTML, /0%/);
+  assert.equal(elements.attendanceStudentSelect.disabled, false);
+  assert.equal(elements.attendanceStudentSelect.options.length, 3);
+  assert.match(elements.attendanceSummaryHint.textContent, /Overall attendance: 40%/);
+  assert.match(elements.attendanceSummaryHint.textContent, /Includes 1 draft/);
+  assert.equal(elements.attendanceStudentSummary.hidden, true);
+
+  ctx.api.updateAttendanceStudentSelection("stu-1");
+  assert.equal(elements.attendanceStudentSummary.hidden, false);
+  assert.equal(elements.attendanceStudentSelect.value, "stu-1");
+  assert.equal(renderedRows[0].classList.contains("attendance-row-selected"), true);
+  assert.match(elements.attendanceStudentSummary.innerHTML, /Alice &lt;One&gt;/);
+  assert.match(elements.attendanceStudentSummary.innerHTML, /66\.7%/);
+  assert.match(elements.attendanceStudentSummary.innerHTML, /Math &lt;1&gt;: 1\/2 \(<strong>50%<\/strong>\)/);
+  assert.match(elements.attendanceStudentSummary.innerHTML, /English: 1\/1 \(<strong>100%<\/strong>\)/);
+
+  ctx.api.updateAttendanceStudentSelection("");
+  assert.equal(elements.attendanceStudentSummary.hidden, true);
+  assert.equal(renderedRows[0].classList.contains("attendance-row-selected"), false);
+});
+
+test("attendance summary batches record fetches in parallel and reuses cached session counts", async () => {
+  const source = await readFile(path.join(projectRoot, "js", "attendance.js"), "utf8");
+  const fetchFn = source.match(/async function fetchAttendanceRecordsInParallel\([\s\S]*?\n\}/)?.[0];
+  const countsFn = source.match(/async function ensureAttendanceStudentCounts\([\s\S]*?\n\}/)?.[0];
+  assert.ok(fetchFn, "parallel attendance record loader exists");
+  assert.ok(countsFn, "attendance count helper exists");
+
+  const queriedBatches = [];
+  let countQueries = 0;
+  const ctx = vm.createContext({
+    attendanceSessionRecordCountCache: new Map([["sess-cached", 42]]),
+    supabaseClient: {
+      from: () => ({
+        select: () => ({
+          in: (_col, ids) => {
+            queriedBatches.push(ids);
+            const data = ids.map((id) => ({
+              attendance_id: id,
+              student_id: `stu-${id}`,
+              status: "present",
+            }));
+            return {
+              data,
+              error: null,
+              order: () => ({
+                range: async () => ({ data, error: null }),
+              }),
+            };
+          },
+        }),
+      }),
+    },
+  });
+  vm.runInContext(
+    `${fetchFn}\n${countsFn}\nglobalThis.fetchRecords = fetchAttendanceRecordsInParallel;\nglobalThis.ensureCounts = ensureAttendanceStudentCounts;`,
+    ctx,
+  );
+
+  const sessionIds = Array.from({ length: 60 }, (_, idx) => `s-${idx}`);
+  const records = await ctx.fetchRecords(sessionIds, () => false);
+  assert.equal(records.length, 60);
+  assert.equal(queriedBatches.length, 3);
+  assert.deepEqual(
+    queriedBatches.map((b) => b.length),
+    [25, 25, 10],
+  );
+
+  const preQueriedCount = queriedBatches.length;
+  const rows = [{ id: "sess-cached" }];
+  await ctx.ensureCounts(rows);
+  assert.equal(rows[0]._studentCount, 42);
+  assert.equal(queriedBatches.length, preQueriedCount + countQueries);
+});
