@@ -15,8 +15,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
   const userId = session.user.id;
+  let notificationsChannel = null;
+  let notificationsRefreshTimer = null;
+  let latestFetchRequestId = 0;
 
-  async function fetchNotifications() {
+  async function fetchNotifications({ silent = false } = {}) {
+    const requestId = ++latestFetchRequestId;
     try {
       const { data, error } = await window.supabaseClient
         .from("notifications")
@@ -25,12 +29,98 @@ document.addEventListener("DOMContentLoaded", async () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
+      if (requestId !== latestFetchRequestId) return;
       notificationsData = data || [];
       renderNotifications();
     } catch (err) {
+      if (requestId !== latestFetchRequestId) return;
       console.error("Error fetching notifications:", err);
-      notificationList.innerHTML = `<div style="padding: 24px; text-align: center; color: #ef4444;">Failed to load notifications.</div>`;
+      if (!silent) {
+        notificationList.innerHTML = `<div style="padding: 24px; text-align: center; color: #ef4444;">Failed to load notifications.</div>`;
+      }
     }
+  }
+
+  function refreshNotificationsSoon() {
+    clearTimeout(notificationsRefreshTimer);
+    notificationsRefreshTimer = setTimeout(() => {
+      void fetchNotifications({ silent: true });
+    }, 120);
+  }
+
+  function cleanupNotificationsSubscription() {
+    clearTimeout(notificationsRefreshTimer);
+    if (!notificationsChannel) return;
+    const channelToRemove = notificationsChannel;
+    notificationsChannel = null;
+    if (typeof window.supabaseClient?.removeChannel === "function") {
+      void window.supabaseClient.removeChannel(channelToRemove);
+    }
+  }
+
+  function subscribeToNotificationsRealtime() {
+    const client = window.supabaseClient;
+    if (!client || !userId || typeof client.channel !== "function") return;
+    if (notificationsChannel) return;
+
+    const channelName = `notifications-page:${userId}`;
+    if (typeof client.getChannels === "function") {
+      client
+        .getChannels()
+        .filter((channel) => channel?.topic === `realtime:${channelName}`)
+        .forEach((channel) => {
+          void client.removeChannel(channel);
+        });
+    }
+
+    notificationsChannel = client
+      .channel(channelName)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${userId}`,
+        },
+        () => refreshNotificationsSoon(),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${userId}`,
+        },
+        () => refreshNotificationsSoon(),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "notifications",
+        },
+        (payload) => {
+          const deletedId = payload?.old?.id;
+          if (
+            !deletedId ||
+            notificationsData.some((item) => item.id === deletedId)
+          ) {
+            refreshNotificationsSoon();
+          }
+        },
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          refreshNotificationsSoon();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn(
+            `Notifications page realtime subscription status: ${status}`,
+          );
+        }
+      });
   }
 
   function renderNotifications() {
@@ -177,5 +267,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
+  window.addEventListener("pagehide", cleanupNotificationsSubscription);
   fetchNotifications();
+  subscribeToNotificationsRealtime();
 });

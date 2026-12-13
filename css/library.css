@@ -193,7 +193,7 @@ body {
 
 .library-books-pagination button {
   border: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   padding: 11px 24px;
   background: #2563eb;
   color: #fff;
@@ -235,7 +235,7 @@ body {
   margin-top: 10px;
   padding: 8px 14px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 15px;
   background: #2563eb;
   color: #fff;
   font: inherit;
@@ -317,7 +317,7 @@ tr {
   width: min(510px, 100%);
   padding: 22px;
   border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  border-radius: 15px;
   background: #fff;
   box-shadow: 0 24px 60px rgb(15 23 42 / 22%);
 }
@@ -389,7 +389,7 @@ tr {
   min-height: 42px;
   padding: 0 16px;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 15px;
   background: #fff;
   color: #334155;
   font: inherit;
@@ -969,7 +969,6 @@ tr {
     width: calc(100vw - 20px);
     height: auto;
     max-height: calc(100dvh - 24px);
-    border-radius: 10px;
   }
 
   .modal-book,
@@ -1035,7 +1034,6 @@ tr {
 
   .books-table-card {
     width: 100%;
-    border-radius: 10px;
   }
 
   table {
@@ -1050,56 +1048,6 @@ tr {
     min-width: 0;
   }
 
-  .books-main-content button,
-  .books-main-content input,
-  .books-main-content select,
-  .books-main-content textarea,
-  .books-main-content .books-table-card,
-  .books-main-content .book-table-card,
-  .books-main-content .book-modal-content,
-  .books-main-content .view-book-modal-content,
-  .books-main-content .edit-book-modal-content,
-  .books-main-content .addBook-modal-content,
-  .books-main-content .editBook-modal-content,
-  .books-main-content .books-status-active,
-  .books-main-content .books-status-inactive,
-  .books-status-inactive,
-  .books-status-active {
-    border-radius: 10px;
-  }
-
-  .book-modal-content button,
-  .view-book-modal-content button,
-  .edit-book-modal-content button,
-  .addBook-modal-content button,
-  .editBook-modal-content button,
-  .book-modal-content input,
-  .book-modal-content select,
-  .book-modal-content textarea,
-  .edit-book-modal-content input,
-  .edit-book-modal-content select,
-  .edit-book-modal-content textarea,
-  .addBook-modal-content input,
-  .addBook-modal-content select,
-  .addBook-modal-content textarea,
-  .editBook-modal-content input,
-  .editBook-modal-content select,
-  .editBook-modal-content textarea,
-  .cancel-btn,
-  .save-btn,
-  .edit-btn,
-  .upload-btn,
-  .avatar-edit-container,
-  .book-modal-content,
-  .view-book-modal-content,
-  .edit-book-modal-content,
-  .addBook-modal-content,
-  .editBook-modal-content,
-  .status-borrowed,
-  .status-returned {
-    border-radius: 10px;
-  }
-
   .books-main-content th,
   .books-main-content td,
   .view-book-modal-content th,
@@ -1112,7 +1060,6 @@ tr {
     width: 34px;
     height: 34px;
     margin-right: 3px;
-    border-radius: 8px;
   }
 
 }
@@ -1237,7 +1184,6 @@ tr {
     height: auto;
     max-height: min(650px, calc(100dvh - 24px));
     overflow: hidden;
-    border-radius: 10px;
     font-family: "Poppins", sans-serif;
   }
 
@@ -1274,7 +1220,6 @@ tr {
     height: 36px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
     background: #1f2937;
     color: #f9fafb;
     font: inherit;
@@ -1283,3 +1228,63 @@ tr {
     cursor: pointer;
   }
 }
+
+  .book-modal-content,
+  .view-book-modal-content,
+  .edit-book-modal-content,
+  .addBook-modal-content,
+  .editBook-modal-content,
+  .books-table-card,
+   .books-main-content button,
+  .books-main-content input,
+  .books-main-content select,
+  .books-main-content textarea,
+  .books-main-content .books-table-card,
+  .books-main-content .book-table-card,
+  .books-main-content .book-modal-content,
+  .books-main-content .view-book-modal-content,
+  .books-main-content .edit-book-modal-content,
+  .books-main-content .addBook-modal-content,
+  .books-main-content .editBook-modal-content,
+  .books-main-content .books-status-active,
+  .books-main-content .books-status-inactive,
+  .books-status-inactive,
+  .books-status-active,
+   .book-modal-content button,
+  .view-book-modal-content button,
+  .edit-book-modal-content button,
+  .addBook-modal-content button,
+  .editBook-modal-content button,
+  .book-modal-content input,
+  .book-modal-content select,
+  .book-modal-content textarea,
+  .edit-book-modal-content input,
+  .edit-book-modal-content select,
+  .edit-book-modal-content textarea,
+  .addBook-modal-content input,
+  .addBook-modal-content select,
+  .addBook-modal-content textarea,
+  .editBook-modal-content input,
+  .editBook-modal-content select,
+  .editBook-modal-content textarea,
+  .cancel-btn,
+  .save-btn,
+  .edit-btn,
+  .upload-btn,
+  .avatar-edit-container,
+  .book-modal-content,
+  .view-book-modal-content,
+  .edit-book-modal-content,
+  .addBook-modal-content,
+  .editBook-modal-content,
+  .status-borrowed,
+  .status-returned,
+   .books-actions-btn,
+    .book-modal-content,
+  .view-book-modal-content,
+  .edit-book-modal-content,
+  .addBook-modal-content,
+  .editBook-modal-content,
+   .view-book-modal-header button{
+    border-radius: 15px;
+   }

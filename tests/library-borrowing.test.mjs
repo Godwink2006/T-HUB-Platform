@@ -212,3 +212,103 @@ test("user profile photos only accept HTTP(S) URLs or the trusted default avatar
   assert.equal(context.getPhoto("javascript:alert(1)"), "data:image/svg+xml,default");
   assert.equal(context.getPhoto(context.window.DEFAULT_PROFILE_AVATAR), "data:image/svg+xml,default");
 });
+
+test("library borrow and return helpers build and dispatch library notifications safely", async () => {
+  const source = await readFile(path.join(projectRoot, "js", "library.js"), "utf8");
+  const resolveTitleFn = source.match(
+    /^function resolveLibraryBookTitle\(bookId\) \{[\s\S]*?^\}\r?$/m,
+  )?.[0];
+  const resolveSchoolFn = source.match(
+    /^async function resolveLibraryNotificationSchoolId\(preferredSchoolId = null\) \{[\s\S]*?^\}\r?$/m,
+  )?.[0];
+  const buildContentFn = source.match(
+    /^function buildLibraryNotificationContent\([\s\S]*?^\}\r?$/m,
+  )?.[0];
+  const notifyFn = source.match(
+    /^async function notifyLibraryBorrowAction\([\s\S]*?^\}\r?$/m,
+  )?.[0];
+
+  assert.ok(resolveTitleFn, "resolveLibraryBookTitle helper exists");
+  assert.ok(resolveSchoolFn, "resolveLibraryNotificationSchoolId helper exists");
+  assert.ok(buildContentFn, "buildLibraryNotificationContent helper exists");
+  assert.ok(notifyFn, "notifyLibraryBorrowAction helper exists");
+
+  const sentCalls = [];
+  const context = vm.createContext({
+    loadedLibraryBooks: [{ id: "book-1", title: "Clean Architecture" }],
+    document: {
+      getElementById(id) {
+        if (id === "viewBookTitle") return { textContent: "Fallback View Title" };
+        return null;
+      },
+    },
+    window: {
+      currentSchoolId: "school-fallback",
+      async sendNotification(schoolId, userId, title, message, type) {
+        sentCalls.push({ schoolId, userId, title, message, type });
+        if (userId === "failing-user") return { success: false, error: new Error("RLS") };
+        return { success: true };
+      },
+    },
+    console: { warn() {} },
+  });
+
+  vm.runInContext(
+    `${resolveTitleFn}\n${resolveSchoolFn}\n${buildContentFn}\n${notifyFn}\nglobalThis.notifyLibrary = notifyLibraryBorrowAction;`,
+    context,
+  );
+
+  await context.notifyLibrary({
+    schoolId: "school-1",
+    borrowerId: "student-1",
+    bookId: "book-1",
+    action: "borrow",
+    dueDate: "2026-12-24",
+  });
+  await context.notifyLibrary({
+    schoolId: null,
+    borrowerId: "teacher-1",
+    bookId: "book-2",
+    action: "return",
+    returnDate: "2026-12-13",
+  });
+  await assert.doesNotReject(() =>
+    context.notifyLibrary({
+      schoolId: "school-1",
+      borrowerId: "failing-user",
+      bookId: "book-1",
+      action: "return",
+      returnDate: "2026-12-13",
+    }),
+  );
+
+  assert.deepEqual(JSON.parse(JSON.stringify(sentCalls.slice(0, 2))), [
+    {
+      schoolId: "school-1",
+      userId: "student-1",
+      title: "Book Borrowed",
+      message: 'The book "Clean Architecture" has been checked out to you. Due date: 2026-12-24.',
+      type: "library",
+    },
+    {
+      schoolId: "school-fallback",
+      userId: "teacher-1",
+      title: "Book Returned",
+      message: 'The book "Fallback View Title" has been marked as returned on 2026-12-13.',
+      type: "library",
+    },
+  ]);
+
+  assert.match(
+    source,
+    /async function handleSaveBorrow\(\)[\s\S]*?action:\s*"borrow"[\s\S]*?dueDate/,
+  );
+  assert.match(
+    source,
+    /async function openReturnModal\(bookId\)[\s\S]*?\.from\("book_borrowings"\)[\s\S]*?school_id/,
+  );
+  assert.match(
+    source,
+    /returnForm\.addEventListener\("submit"[\s\S]*?action:\s*"return"[\s\S]*?returnDate:\s*todayStr/,
+  );
+});

@@ -264,7 +264,7 @@ async function initPushNotificationSetup() {
       ? `Disable on This Device <i class="fa-solid fa-bell-slash"></i>`
       : `Enable on This Device <i class="fa-solid fa-bell"></i>`;
     status.textContent = isEnabled
-      ? "This device subscription is saved. grades, attendance and other updates will be delivered."
+      ? "This device subscription is saved. Grades, attendance, library, and other updates will be delivered."
       : "Notifications are off on this device. You can enable them to receive updates whenever you are ready.";
   };
 

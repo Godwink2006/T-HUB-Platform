@@ -113,22 +113,26 @@ Deno.serve(async (request) => {
   }
   if (!subscriptions?.length) return json({ sent: 0, expired: 0 });
 
-  const notificationCategory = notification.type === "academic"
-    ? "grade"
-    : notification.type === "attendance"
-      ? "attendance"
-      : ["fee", "fees", "finance", "financial"].includes(
-          String(notification.type || "").toLowerCase(),
-        )
-        ? "fees"
-        : "student";
-  const parentTitle = notificationCategory === "grade"
-    ? "Grade Update"
-    : notificationCategory === "attendance"
-      ? "Attendance Update"
-      : notificationCategory === "fees"
-        ? "Fees Update"
-        : "Student Update";
+  const NOTIFICATION_TYPE_METADATA: Record<
+    string,
+    { category: string; parentTitle: string }
+  > = {
+    academic: { category: "grade", parentTitle: "Grade Update" },
+    attendance: { category: "attendance", parentTitle: "Attendance Update" },
+    fee: { category: "fees", parentTitle: "Fees Update" },
+    fees: { category: "fees", parentTitle: "Fees Update" },
+    finance: { category: "fees", parentTitle: "Fees Update" },
+    financial: { category: "fees", parentTitle: "Fees Update" },
+    library: { category: "library", parentTitle: "Library Update" },
+    book: { category: "library", parentTitle: "Library Update" },
+    books: { category: "library", parentTitle: "Library Update" },
+  };
+  const normalizedType = String(notification.type || "").trim().toLowerCase();
+  const { category: notificationCategory, parentTitle } =
+    NOTIFICATION_TYPE_METADATA[normalizedType] ?? {
+      category: "student",
+      parentTitle: "Student Update",
+    };
   const parentPayload = {
     title: parentTitle,
     body: notificationCategory === "student"
