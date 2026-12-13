@@ -399,9 +399,7 @@ td {
   .cancel-btn,
   .recordPayment-modal-header button,
   .toolbar input,
-  .toolbar select,
-   .payments-status-active,
-  .payments-status-inactive,
+  .toolbar select
   .payments-status-partial,
   .view,
   .finance-topbar-link,
@@ -467,13 +465,9 @@ td {
   transition: 0.3s;
 }
 
-.menu li a:hover {
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.menu li.active a {
-  background: #fff;
-  color: #1d4ed8;
+.finance-page .menu li.active a {
+  background: #ffff;
+  color: #1d4ed8 !important;
 }
 
 .menu li a i {
@@ -513,21 +507,6 @@ body {
 .sidebar {
   background: linear-gradient(180deg, #172554 0%, #1e3a8a 100%);
   box-shadow: 8px 0 28px rgba(15, 23, 42, 0.12);
-}
-
-.menu li a {
-  color: #dbeafe;
-  font-weight: 500;
-}
-
-.menu li a:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.menu li.active a {
-  color: #1d4ed8;
-  background: #ffffff;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
 }
 
 .payments-main-content {
@@ -1056,15 +1035,8 @@ tr {
   border-radius: 15px;
 }
 
-.finance-page .menu li a:hover {
+  .menu li a:hover {
   background: rgba(255, 255, 255, 0.15);
-  border-radius: 15px;
-}
-
-.finance-page .menu li.active a {
-  color: #1d4ed8;
-  box-shadow: none;
-  border-radius: 15px;
 }
 
 .finance-page .payments-status-active,
@@ -1179,8 +1151,7 @@ tr {
   .finance-page .cancel-btn,
   .finance-receipt-button,
     .finance-page .menu li a,
-  .finance-page .menu li a:hover,
-  .finance-page .menu li.active a  {
+  .finance-page .menu li a:hover {
   border-radius: 15px;
 }
 
