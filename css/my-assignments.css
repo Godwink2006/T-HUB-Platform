@@ -174,16 +174,18 @@ h1 {
   border: 0.5px solid rgb(219, 215, 215);
 }
 
-@media screen and (max-width: 768px) {
   .filters-bar .form-control,
   .card-btn,
   .role-tag,
   .class-badge,
   .assignment-card,
   .filters-bar .form-control,
-  .filters-bar {
-    border-radius: 10px;
+  .filters-bar,
+  .back-academic-settings-btn {
+    border-radius: 15px;
   }
+
+@media screen and (max-width: 768px) {
 
   .back-academic-settings-btn {
     grid-column: 1;
@@ -199,6 +201,5 @@ h1 {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
   }
 }

@@ -248,33 +248,25 @@ body.timetable-access-checking .timetable-container {
     flex-direction: column;
     gap: 10px;
     padding: 10px;
-    border-radius: 10px;
-  }
-
-  .meta-item i {
-    border-radius: 10px;
-  }
-
-  .day-card,
-  .back-academic-settings-btn,
-  .topbar-filters .form-control,
-  .my-timetable-filter-button {
-    border-radius: 10px;
   }
 
   .my-timetable-filter-button {
     width: 100%;
   }
-
-  .lesson-card-item {
-    border-radius: 10px;
-  }
-
-  .day-card-header .lesson-count,
-  .timetable-page-notice {
-    border-radius: 10px;
-  }
 }
+
+  .day-card,
+  .back-academic-settings-btn,
+  .topbar-filters .form-control,
+  .my-timetable-filter-button,
+  .my-timetable-filter-button,
+  .lesson-card-item,
+  .day-card-header .lesson-count,
+  .timetable-page-notice,
+  .meta-item i,
+   .meta-banner {
+    border-radius: 15px;
+  }
 
 .topbar-title h1 {
   font-size: 32px;
@@ -312,7 +304,6 @@ body.timetable-access-checking .timetable-container {
   align-items: center;
   background: #2563eb;
   border: 0;
-  border-radius: 8px;
   color: #fff;
   cursor: pointer;
   display: inline-flex;
