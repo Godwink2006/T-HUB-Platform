@@ -430,9 +430,9 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   gap: 6px;
   flex: 0 0 auto;
   padding: 7px 10px;
-  border: 0.5px solid #fecaca;
-  background: #fff;
-  color: #b91c1c;
+  background: #dc2626;
+  color: #ffffff;
+  border: 0.5px solid #b91c1c;
   font: inherit;
   font-weight: 600;
   cursor: pointer;

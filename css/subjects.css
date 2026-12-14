@@ -50,9 +50,8 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+background: #2563eb;
+  color: #ffff;
 }
 
 .back-academic-settings-btn {
@@ -92,6 +91,7 @@ body {
 .subjects-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 table {
@@ -394,7 +394,6 @@ tr {
 
 @media screen and (max-width: 768px) {
   .confirm-icon {
-    border-radius: 10px;
     padding: 10px;
   }
 
@@ -405,23 +404,20 @@ tr {
     height: 390px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
-  }
+  } 
 
   .subjects-status-active {
     background: #dcfce7;
     color: #166534;
     padding: 10px;
-    border-radius: 10px;
   }
 
   .subjects-status-inactive {
     background: #fcdcdc;
     color: #651616;
     padding: 10px;
-    border-radius: 10px;
   }
 
   .subjects-actions-btn {
@@ -430,7 +426,6 @@ tr {
     border: none;
     cursor: pointer;
     margin-right: 6px;
-    border-radius: 10px;
   }
 
   * {
@@ -490,13 +485,10 @@ tr {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .add-subjects-btn {
     grid-column: 2;
-    background: #15803d;
-    color: #ffffff;
     flex: 1 !important;
     height: 40px !important;
     padding: 0 16px;
@@ -505,11 +497,11 @@ tr {
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    border: 0.5px solid #14532d;
+background: #2563eb;
+  color: #ffff;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .toolbar {
@@ -530,7 +522,6 @@ tr {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .subjects-table-card {
@@ -587,7 +578,6 @@ tr {
     height: 590px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: auto;
   }
@@ -620,7 +610,6 @@ tr {
     color: #f9fafb;
     border: none;
     height: 34px;
-    border-radius: 10px !important;
     width: 34px;
     font-size: 16px;
     background: #1f2937;
@@ -650,7 +639,6 @@ tr {
     color: #f9fafb;
     border: none;
     height: 34px;
-    border-radius: 10px;
     width: 34px;
     font-size: 16px;
     background: #1f2937;
@@ -709,7 +697,6 @@ tr {
     border: 0.5px solid rgb(219, 215, 215);
     outline: none;
     font-size: 13px;
-    border-radius: 10px;
   }
 
   .form-group textarea {
@@ -726,7 +713,6 @@ tr {
     padding: 10px 16px;
     border: none;
     cursor: pointer;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
@@ -737,7 +723,6 @@ tr {
     padding: 10px 16px;
     border: none;
     cursor: pointer;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
@@ -754,3 +739,26 @@ tr {
     color: #ffffff;
   }
 }
+
+  .confirm-icon,
+  .confirm-modal,
+  .subjects-status-active,
+  .subjects-status-inactive,
+  .subjects-actions-btn,
+  .back-academic-settings-btn,
+  .add-subjects-btn,
+  .toolbar input,
+  .toolbar select,
+  .edit-subject-modal-content,
+  .subject-modal-content,
+  .edit-subject-modal-header button,
+   .edit-btn,
+  .cancel-btn,
+  .save-btn,
+   .form-group input,
+  .form-group select,
+  .form-group textarea,
+  .subject-modal-header button 
+  {
+    border-radius: 15px !important;
+  }

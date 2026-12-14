@@ -186,7 +186,6 @@ body {
 
   .report-card {
     padding: 18px;
-    border-radius: 10px;
   }
 
   .report-card h4 {
@@ -197,12 +196,6 @@ body {
     padding: 11px 16px;
     font-size: 14px;
   }
-
-  .menu li a,
-.report-card,
-.manage-btn{
-  border-radius: 10px;
-}
 }
 
 /* Shared presentation for report pages. */
@@ -254,11 +247,18 @@ body {
 [class*="-report-table-card"],
 [class*="-record-table-card"],
 table {
-  border-radius: 0 !important;
+  border-radius: 15px !important;
 }
 .topbar > button:hover {
   background: #111827;
   border-color: rgb(219, 215, 215);
+}
+
+  .menu li a,
+.report-card,
+.manage-btn,
+.report-card{
+  border-radius: 15px;
 }
 
 @media print {
@@ -269,44 +269,44 @@ table {
 /* Rounded UI surfaces on phones; square UI on larger screens. */
 @media screen and (min-width: 769px) {
   body *:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 
 @media screen and (max-width: 768px) {
   body *:not(img):not(svg):not(canvas) {
-    border-radius: 8px !important;
+    border-radius: 15px !important;
   }
 
   body table:not(img):not(svg):not(canvas),
   body table *:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 /* Ensure class-based card and badge rules follow the same responsive radius. */
 @media screen and (min-width: 769px) {
   body [class]:not(img):not(svg):not(canvas),
   body *:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 
 @media screen and (max-width: 768px) {
   body [class]:not(img):not(svg):not(canvas),
   body *:not(img):not(svg):not(canvas) {
-    border-radius: 8px !important;
+    border-radius: 15px !important;
   }
 
   body table:not(img):not(svg):not(canvas),
   body table [class]:not(img):not(svg):not(canvas),
   body table *:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 @media screen and (max-width: 768px) {
   body [class*="-report-table-card"]:not(img):not(svg):not(canvas),
   body [class*="-record-table-card"]:not(img):not(svg):not(canvas) {
-    border-radius: 0 !important;
+    border-radius: 15px !important;
   }
 }
 @media screen and (max-width: 768px) {
@@ -314,6 +314,6 @@ table {
   body table [class*="btn"]:not(img):not(svg):not(canvas),
   body table [class*="badge"]:not(img):not(svg):not(canvas),
   body table [class*="status"]:not(img):not(svg):not(canvas) {
-    border-radius: 8px !important;
+    border-radius: 15px !important;
   }
 }

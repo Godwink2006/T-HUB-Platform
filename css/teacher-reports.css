@@ -148,13 +148,12 @@ tbody tr:hover {
 }
 
 .btn-print {
-  background: #f1f5f9;
-  color: #334155;
-  border: 0.5px solid #cbd5e1;
+   background: #2563eb;
+  color: #ffff;
 }
 
 .btn-print:hover {
-  background: #e2e8f0;
+  background: #1e40af;
 }
 
 .btn-pdf {

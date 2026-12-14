@@ -53,8 +53,8 @@ body {
 
 .add-academic-years-btn,
 .add-terms-btn {
-  background: #15803d;
-  color: #ffffff;
+background: #2563eb;
+  color: #ffff;
   width: auto;
   height: 48px;
   padding: 0 20px;
@@ -62,7 +62,6 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  border: 0.5px solid #14532d;
 }
 
 .toolbar {
@@ -87,11 +86,13 @@ body {
 .academic-years-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 .terms-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 table {
@@ -602,8 +603,6 @@ tr {
   .add-academic-years-btn,
   .add-terms-btn {
     grid-column: 2;
-    background: #15803d;
-    color: #ffffff;
     flex: 1 !important;
     height: 40px !important;
     padding: 0 16px;
@@ -612,7 +611,8 @@ tr {
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    border: 0.5px solid #14532d;
+    background: #2563eb;
+  color: #ffff;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;

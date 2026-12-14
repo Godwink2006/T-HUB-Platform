@@ -122,6 +122,13 @@ body::after {
   margin-bottom: 30px;
 }
 
+  .login-btn,
+  .form-group input,
+  .login-card,
+  .home-screen-guide {
+    border-radius: 15px;
+  }
+
 .left-panel h1 {
   font-size: 40px;
   margin-bottom: 20px;
@@ -339,13 +346,6 @@ i {
     overflow-x: hidden !important;
     width: 100%;
     position: relative;
-  }
-
-  .login-btn,
-  .form-group input,
-  .login-card,
-  .home-screen-guide {
-    border-radius: 10px;
   }
 
   .login-container {

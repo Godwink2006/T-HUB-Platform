@@ -1,4 +1,3 @@
-@media (max-width: 768px) {
   .form-section,
   .form-section h3,
   .school-logo-preview,
@@ -23,9 +22,8 @@
   .graduated-school-access .school-information-notice,
   .upload-btn,
   .avatar-edit-container {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-}
 
 * {
   margin: 0;
@@ -286,15 +284,15 @@ select:disabled {
   padding: 0.5rem 1rem;
   font-size: 0.85rem;
   font-weight: 500;
-  background: #15803d;
-  color: #ffffff;
+ background: #2563eb;
+  color: #ffff;
   border: 0.5px solid #cbd5e1;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .upload-btn:hover {
-  background-color: #5b8646;
+  background-color: #f8fafc;
   border-color: #94a3b8;
 }
 

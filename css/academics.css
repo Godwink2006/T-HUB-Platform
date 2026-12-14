@@ -251,13 +251,13 @@ body {
     -webkit-appearance: none;
     -moz-appearance: none;
     appearance: none;
-    border-radius: 0;
   }
 }
 
   .academic-card .manage-btn,
   .academic-card .manage-academic-btn,
   .academic-card,
-   .academic-cards {
+   .academic-cards,
+   select {
     border-radius: 15px;
   }

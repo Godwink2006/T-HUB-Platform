@@ -459,6 +459,7 @@ td {
     border-radius: 0;
     min-height: 100vh;
   }
+}
 
   .back-link,
   .filters,
@@ -472,9 +473,8 @@ td {
   .row-button,
   .status-pill,
   .report-dialog {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-}
 
 @media (max-width: 480px) {
   .filters {
@@ -488,6 +488,9 @@ td {
     grid-template-columns: 1fr 1fr;
   }
 
+
+}
+
   .back-link,
   .filters,
   .filters select,
@@ -500,9 +503,9 @@ td {
   .row-button,
   .status-pill,
   .report-dialog {
-    border-radius: 10px;
+    border-radius: 15px;
   }
-}
+
 @media print {
   @page {
     size: A4 landscape;

@@ -16,7 +16,7 @@ body {
 }
 
 .department-main-content {
-  border-radius: 10px;
+  border-radius: 15px;
   padding: 10px;
 }
 
@@ -51,9 +51,8 @@ body {
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+   background: #2563eb;
+    color: #ffffff;
 }
 
 .back-departments-btn {
@@ -92,6 +91,7 @@ body {
 .departments-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 table {
@@ -392,22 +392,21 @@ tr {
   color: #6b7280;
 }
 
-@media screen and (max-width: 768px) {
-  .confirm-icon {
-    border-radius: 10px;
-    padding: 10px;
-  }
-
   .departments-status-active {
-    border-radius: 10px;
+    border-radius: 15px;
   }
 
   .departments-status-inactive {
-    border-radius: 10px;
+    border-radius: 15px;
   }
 
   .departments-actions-btn {
-    border-radius: 10px;
+    border-radius: 15px;
+  }
+
+@media screen and (max-width: 768px) {
+  .confirm-icon {
+    padding: 10px;
   }
 
   .confirm-modal {
@@ -417,7 +416,6 @@ tr {
     height: 390px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -479,12 +477,11 @@ tr {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .add-departments-btn {
     grid-column: 2;
-    background: #15803d;
+    background: #2563eb;
     color: #ffffff;
     flex: 1 !important;
     height: 40px !important;
@@ -494,11 +491,9 @@ tr {
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    border: 0.5px solid #14532d;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .toolbar {
@@ -519,7 +514,6 @@ tr {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .departments-table-card {
@@ -575,7 +569,6 @@ tr {
     height: 450px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: auto;
   }
@@ -588,7 +581,6 @@ tr {
     height: 450px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -621,7 +613,6 @@ tr {
     color: #f9fafb;
     border: none;
     height: 34px;
-    border-radius: 10px !important;
     width: 34px;
     font-size: 16px;
     background: #1f2937;
@@ -657,7 +648,6 @@ tr {
     color: #f9fafb;
     border: none;
     height: 34px;
-    border-radius: 10px;
     width: 34px;
     font-size: 16px;
     background: #1f2937;
@@ -700,7 +690,6 @@ tr {
     border: 0.5px solid rgb(219, 215, 215);
     outline: none;
     font-size: 13px;
-    border-radius: 10px;
   }
 
   .form-group textarea {
@@ -717,7 +706,6 @@ tr {
     padding: 10px 16px;
     border: none;
     cursor: pointer;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
@@ -728,7 +716,6 @@ tr {
     padding: 10px 16px;
     border: none;
     cursor: pointer;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
@@ -744,4 +731,23 @@ tr {
     background: #2563eb;
     color: #ffffff;
   }
+}
+
+.confirm-icon,
+.confirm-modal,
+.edit-btn,
+.back-departments-btn,
+ .cancel-btn,
+  .save-btn,
+  .form-group input,
+  .form-group select,
+  .form-group textarea,
+   .edit-department-modal-header button,
+   .department-modal-header button,
+   .department-modal-content,
+   .edit-department-modal-content,
+   .toolbar input,
+  .toolbar select,
+  .add-departments-btn   {
+  border-radius: 15px;
 }

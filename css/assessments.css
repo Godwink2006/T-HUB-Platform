@@ -68,9 +68,8 @@ body {
   justify-content: center;
   gap: 10px;
   cursor: pointer;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+ background: #2563eb;
+    color: #ffffff;
   font-size: 14px;
 }
 
@@ -96,6 +95,7 @@ body {
 .assessment-table-card {
   background: #ffffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 .assessment-table-header {
@@ -429,7 +429,6 @@ body {
   }
 
   .confirm-icon {
-    border-radius: 10px;
     padding: 10px;
   }
 
@@ -440,7 +439,6 @@ body {
     height: 390px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -449,14 +447,12 @@ body {
     background: #dcfce7;
     color: #166534;
     padding: 10px;
-    border-radius: 10px;
   }
 
   .assessment-status-inactive {
     background: #fcdcdc;
     color: #651616;
     padding: 10px;
-    border-radius: 10px;
   }
 
   .assessment-actions-btn {
@@ -465,7 +461,6 @@ body {
     border: none;
     cursor: pointer;
     margin-right: 6px;
-    border-radius: 10px;
   }
 
   .topbar {
@@ -514,12 +509,11 @@ body {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .add-assessment-btn {
     grid-column: 2;
-    background: #15803d;
+   background: #2563eb;
     color: #ffffff;
     flex: 1 !important;
     height: 40px !important;
@@ -529,11 +523,9 @@ body {
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    border: 0.5px solid #14532d;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .toolbar {
@@ -554,7 +546,6 @@ body {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .assessment-table-card {
@@ -611,7 +602,6 @@ body {
     height: 590px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: auto;
   }
@@ -644,7 +634,6 @@ body {
     color: #f9fafb;
     border: none;
     height: 34px;
-    border-radius: 10px !important;
     width: 34px;
     font-size: 16px;
     background: #1f2937;
@@ -674,7 +663,6 @@ body {
     color: #f9fafb;
     border: none;
     height: 34px;
-    border-radius: 10px;
     width: 34px;
     font-size: 16px;
     background: #1f2937;
@@ -685,7 +673,7 @@ body {
     padding: 20px;
     overflow-y: auto;
     flex: 1;
-  }
+  } 
 
   .edit-assessment-modal-footer {
     display: flex;
@@ -733,7 +721,6 @@ body {
     border: 0.5px solid rgb(219, 215, 215);
     outline: none;
     font-size: 13px;
-    border-radius: 10px;
   }
 
   .form-group textarea {
@@ -750,7 +737,6 @@ body {
     padding: 10px 16px;
     border: none;
     cursor: pointer;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
@@ -761,7 +747,6 @@ body {
     padding: 10px 16px;
     border: none;
     cursor: pointer;
-    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
@@ -789,7 +774,29 @@ body {
   .assessment-edit-btn {
     background: #fef3c7;
     color: #d97706;
-    border-radius: 10px;
   }
 
 }
+
+    .confirm-icon,
+.confirm-modal,
+ .assessment-status-active,
+  .assessment-status-inactive,
+  .assessment-actions-btn,
+  .back-academic-settings-btn,
+   .add-assessment-btn,
+   .toolbar input,
+  .toolbar select,
+  .edit-assessment-modal-content,
+  .assessment-modal-content,
+  .assessment-modal-header button,
+  .edit-assessment-modal-header button,
+  .assessment-edit-btn,
+  .edit-btn,
+  .cancel-btn,
+  .save-btn,
+   .form-group input,
+  .form-group select,
+  .form-group textarea {
+    border-radius: 15px;
+  }

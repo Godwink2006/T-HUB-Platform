@@ -236,15 +236,14 @@ body {
   padding: 0.5rem 1rem;
   font-size: 0.85rem;
   font-weight: 500;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #cbd5e1;
+   background: #2563eb;
+  color: #ffff;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .upload-btn:hover {
-  background-color: #5b8646;
+  background-color: #1e40af;
   border-color: #94a3b8;
 }
 
@@ -294,7 +293,6 @@ body {
   object-fit: cover;
 }
 
-@media (max-width: 768px) {
   .form-section,
   .form-section h3,
   .form-group input,
@@ -308,6 +306,5 @@ body {
   .avatar-edit-container,
   .profile-information-notice,
   .remove-photo-btn {
-    border-radius: 10px !important;
+    border-radius: 15px !important;
   }
-}

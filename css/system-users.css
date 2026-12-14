@@ -51,9 +51,8 @@ body {
 }
 
 .add-systemUsers-btn {
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #14532d;
+  background: #2563eb;
+  color: #ffff;
   width: auto;
   height: 48px;
   padding: 0 20px;
@@ -99,6 +98,7 @@ body {
 .systemUsers-table-card {
   background: #ffff;
   overflow: hidden;
+  border-radius: 15px;
 }
 
 table {
@@ -288,7 +288,6 @@ tr {
     height: 390px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -368,13 +367,10 @@ tr {
     color: #f9fafb;
     font-size: 13px;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .add-systemUsers-btn {
     grid-column: 2;
-    background: #15803d;
-    color: #ffffff;
     flex: 1 !important;
     height: 40px !important;
     padding: 0 16px;
@@ -383,11 +379,11 @@ tr {
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    border: 0.5px solid #14532d;
+    background: #2563eb;
+  color: #ffff;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 10px;
   }
 
   .toolbar {
@@ -408,7 +404,6 @@ tr {
     font-size: 12px;
     flex: 1;
     min-width: 0;
-    border-radius: 10px;
   }
 
   .systemUsers-table-card {
@@ -461,7 +456,6 @@ tr {
     padding: 3px 8px;
     font-size: 11px;
     font-weight: 500;
-    border-radius: 4px;
     display: inline-block;
   }
 
@@ -481,7 +475,6 @@ tr {
     border: none;
     cursor: pointer;
     margin-right: 4px;
-    border-radius: 10px;
   }
 
   .edit-SystemUser {
@@ -511,7 +504,6 @@ tr {
     height: 650px;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -524,7 +516,6 @@ tr {
     height: 590px !important;
     max-height: 85vh;
     background: #ffffff;
-    border-radius: 10px;
     animation: modalShow 0.25s ease;
     overflow: hidden;
   }
@@ -538,7 +529,7 @@ tr {
       opacity: 1;
       transform: scale(1);
     }
-  }
+  }  
 
   .systemUser-modal-header {
     display: flex;
@@ -561,7 +552,6 @@ tr {
     font-size: 16px;
     background: #1f2937;
     border: 0.5px solid rgb(219, 215, 215);
-    border-radius: 10px;
   }
 
   .systemUser-modal-body {
@@ -591,7 +581,6 @@ tr {
     font-size: 16px;
     background: #1f2937;
     border: 0.5px solid rgb(219, 215, 215);
-    border-radius: 10px;
   }
 
   .edit-systemUser-modal-body {
@@ -636,7 +625,6 @@ tr {
     border: 0.5px solid rgb(219, 215, 215);
     outline: none;
     font-size: 13px;
-    border-radius: 10px;
   }
 
   .form-group textarea {
@@ -666,7 +654,6 @@ tr {
     font-size: 13px;
     font-weight: 500;
     justify-content: space-between;
-    border-radius: 10px;
   }
 
   .cancel-btn {
@@ -681,16 +668,33 @@ tr {
   }
 
   .confirm-icon {
-    border-radius: 10px;
     padding: 10px;
   }
-
-  .upload-btn,
-  .edit-btn,
-  .avatar-edit-container {
-    border-radius: 10px;
-  }
 }
+
+   .confirm-modal,
+   .back-systemUsers-btn,
+   .add-systemUsers-btn,
+   .toolbar input,
+  .toolbar select,
+  .systemUsers-status-inactive,
+  .systemUsers-status-active,
+  .systemUsers-actions-btn,
+  .systemUser-modal-content,
+   .edit-systemUser-modal-content,
+   .systemUser-modal-header button,
+   .edit-systemUser-modal-header button,
+     .upload-btn,
+  .edit-btn,
+  .avatar-edit-container,
+  .confirm-icon,
+  .cancel-btn,
+  .save-btn,
+  .form-group input,
+  .form-group select,
+  .form-group textarea{
+    border-radius: 15px;
+  }
 
 .edit-modal-systemUser {
   position: fixed;
@@ -885,15 +889,14 @@ tr {
   padding: 0.5rem 1rem;
   font-size: 0.85rem;
   font-weight: 500;
-  background: #15803d;
-  color: #ffffff;
-  border: 0.5px solid #cbd5e1;
+  background: #2563eb;
+  color: #ffff;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .upload-btn:hover {
-  background-color: #5b8646;
+  background-color: #1e40af;
   border-color: #94a3b8;
 }
 
