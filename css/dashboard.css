@@ -439,7 +439,7 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
 }
 
 .announcement-delete-btn:hover:not(:disabled) {
-  background: #fef2f2;
+  background: #b91c1c;
 }
 
 .announcement-delete-btn:disabled {
