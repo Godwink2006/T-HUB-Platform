@@ -386,6 +386,11 @@ if (catalogSearchInput) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  window.bindPageRefreshButton?.("refreshBooksBtn", async () => {
+    if (!booksCacheKey || booksGraduatedAccess) return;
+    window.PageDataCache?.remove(booksCacheKey);
+    await loadBookCatalog();
+  });
   document
     .getElementById("nextBooksPage")
     ?.addEventListener("click", () => loadBookCatalog({ append: true }));

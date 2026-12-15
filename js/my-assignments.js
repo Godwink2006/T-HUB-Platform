@@ -28,6 +28,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     else showAssignmentsLoading();
 
     bindFilterEvents();
+    window.bindPageRefreshButton?.("refreshAssignmentsBtn", async () => {
+      window.PageDataCache?.remove(assignmentsCacheKey);
+      await refreshMyAssignments();
+    });
     subscribeToAssignmentChanges(client, user.id);
     await refreshMyAssignments({ silent: Array.isArray(cachedAssignments) });
   } catch (err) {

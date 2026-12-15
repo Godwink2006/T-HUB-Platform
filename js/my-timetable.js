@@ -11,6 +11,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 let myTimetableCacheKey = null;
 let myTimetableRefreshTimer = null;
+let myTimetableUserId = null;
+let myTimetableSchoolId = null;
 async function initMyTimetable() {
   try {
     let user = null;
@@ -57,12 +59,18 @@ async function initMyTimetable() {
     }
 
     setupTimetableFilters();
+    myTimetableUserId = user.id;
+    myTimetableSchoolId = schoolId;
     myTimetableCacheKey = `my-timetable:${user.id}:${schoolId || "none"}`;
     const cachedLessons = window.PageDataCache?.get(myTimetableCacheKey);
     if (Array.isArray(cachedLessons)) {
       allCurrentLessons = cachedLessons;
       applyTimetableFilters();
     }
+    window.bindPageRefreshButton?.("refreshTimetableBtn", async () => {
+      window.PageDataCache?.remove(myTimetableCacheKey);
+      await loadTeacherPersonalSchedule(myTimetableUserId, myTimetableSchoolId);
+    });
     subscribeToMyTimetableChanges(user.id, schoolId);
     await loadTeacherPersonalSchedule(user.id, schoolId, {
       silent: Array.isArray(cachedLessons),

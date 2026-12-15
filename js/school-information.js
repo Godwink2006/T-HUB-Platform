@@ -662,6 +662,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     subscribeToSchoolInformationChanges(access.user.id, schoolInformationSchoolId);
   }
 
+  window.bindPageRefreshButton?.("refreshSchoolInformationBtn", async () => {
+    window.PageDataCache?.remove(schoolInformationCacheKey);
+    await loadSchoolProfile();
+  });
+
   await loadSchoolProfile();
 
   if (loader) loader.style.display = "none";

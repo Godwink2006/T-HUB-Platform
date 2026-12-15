@@ -973,6 +973,36 @@ window.PageDataCache = window.PageDataCache || (() => {
   return { get, set, remove, clear };
 })();
 
+window.bindPageRefreshButton = function (buttonId, refreshPage) {
+  const button = document.getElementById(buttonId);
+  if (!button || typeof refreshPage !== "function" || button.dataset.refreshBound) return;
+  button.dataset.refreshBound = "true";
+
+  const icon = button.querySelector("i");
+  const label = button.getAttribute("aria-label") || "Refresh page";
+  button.addEventListener("click", async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-label", "Refreshing page");
+    icon?.classList.add("fa-spin");
+    try {
+      await window.invalidateSupabaseReadCache?.();
+      await refreshPage();
+    } catch (error) {
+      console.error("Could not refresh page data:", error);
+      if (typeof window.showToast === "function") {
+        window.showToast("Could not refresh this page. Please try again.", "error");
+      }
+    } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+      button.setAttribute("aria-label", label);
+      icon?.classList.remove("fa-spin");
+    }
+  });
+};
+
 if (window.supabaseClient?.auth?.onAuthStateChange) {
   window.supabaseClient.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_OUT") window.PageDataCache.clear();

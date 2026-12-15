@@ -439,6 +439,10 @@ function validateProfileInputs(fullName, email, phone) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  window.bindPageRefreshButton?.("refreshProfileBtn", async () => {
+    window.PageDataCache?.remove(myProfileCacheKey);
+    await loadMyProfile();
+  });
   loadMyProfile();
 
   const profileForm = document.getElementById("myProfileForm");
