@@ -713,8 +713,24 @@ body {
   background: #fff;
 }
 
+#offlineFeeReminderMessageGroup[hidden] {
+  display: none;
+}
+
+.fee-reminder-parent-field textarea {
+  min-height: 110px;
+  border-radius: 15px;
+  line-height: 1.5;
+}
+
 .fee-reminder-modal-content .recordPayment-modal-footer {
   margin-top: 22px;
+}
+
+#sendFeeReminderBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .finance-receipt-button {

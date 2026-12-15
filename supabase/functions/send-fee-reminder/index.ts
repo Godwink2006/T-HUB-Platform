@@ -132,8 +132,18 @@ Deno.serve(async (request) => {
         .eq("status", "active");
       if (linksError) throw linksError;
 
+      const { data: offlineParents, error: offlineParentsError } = await adminClient
+        .from("parent_contacts")
+        .select("id, full_name, phone, relationship")
+        .eq("student_id", student.id)
+        .eq("school_id", staff.school_id)
+        .order("full_name", { ascending: true });
+      if (offlineParentsError) throw offlineParentsError;
+
       const parentIds = [...new Set((links || []).map((link) => link.parent_user_id))];
-      if (!parentIds.length) return respond({ success: true, parents: [] });
+      if (!parentIds.length) {
+        return respond({ success: true, parents: [], offline_parents: offlineParents || [] });
+      }
 
       const { data: profiles, error: profilesError } = await adminClient
         .from("profiles")
@@ -160,7 +170,11 @@ Deno.serve(async (request) => {
           });
         }
       });
-      return respond({ success: true, parents: [...parentsById.values()] });
+      return respond({
+        success: true,
+        parents: [...parentsById.values()],
+        offline_parents: offlineParents || [],
+      });
     }
 
     if (body.action !== "send") {

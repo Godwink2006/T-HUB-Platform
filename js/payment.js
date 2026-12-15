@@ -20,6 +20,7 @@ let financeUserId = null;
 let financeSchoolId = null;
 let financeRealtimeChannel = null;
 let financeRealtimeTimer = null;
+let feeReminderOfflineParentsById = new Map();
 
 function financeErrorMessage(error, action = "load") {
   const code = String(error?.code || "").toUpperCase();
@@ -620,6 +621,10 @@ async function openFeeReminderModal(row) {
 
   modal.dataset.feeId = row.fee.id;
   modal.dataset.studentId = row.fee.student_id;
+  modal.dataset.studentName = row.studentName;
+  modal.dataset.studentCode = row.studentCode || "";
+  modal.dataset.balance = String(row.fee.balance);
+  modal.dataset.currencyCode = row.fee.currency_code || "";
   studentLabel.textContent = row.studentCode
     ? `${row.studentName} · ${row.studentCode}`
     : row.studentName;
@@ -627,9 +632,11 @@ async function openFeeReminderModal(row) {
     row.fee.balance,
     row.fee.currency_code,
   );
-  select.replaceChildren(new Option("Loading linked parents…", ""));
+  select.replaceChildren(new Option("Loading parent contacts…", ""));
   select.disabled = true;
   sendButton.disabled = true;
+  const offlineMessageGroup = document.getElementById("offlineFeeReminderMessageGroup");
+  if (offlineMessageGroup) offlineMessageGroup.hidden = true;
   setFinanceModalVisibility(modal, true);
 
   try {
@@ -645,26 +652,92 @@ async function openFeeReminderModal(row) {
       ));
     }
     const parents = Array.isArray(data.parents) ? data.parents : [];
-    if (!parents.length) {
-      select.replaceChildren(new Option("No active parent accounts are linked", ""));
+    const offlineParents = Array.isArray(data.offline_parents)
+      ? data.offline_parents
+      : [];
+    feeReminderOfflineParentsById = new Map(
+      offlineParents.map((contact) => [String(contact.id), contact]),
+    );
+    if (!parents.length && !offlineParents.length) {
+      select.replaceChildren(new Option("No parent contacts are linked", ""));
       return;
     }
 
     select.replaceChildren(new Option("Select a parent", ""));
-    parents.forEach((parent) => {
-      const label = [
-        parent.full_name || "Parent",
-        parent.relationship,
-        parent.email,
-      ].filter(Boolean).join(" · ");
-      select.add(new Option(label, parent.id));
-    });
+    if (parents.length) {
+      const portalGroup = document.createElement("optgroup");
+      portalGroup.label = "Parent portal accounts";
+      parents.forEach((parent) => {
+        const label = [
+          parent.full_name || "Parent",
+          parent.relationship,
+          parent.email,
+        ].filter(Boolean).join(" · ");
+        portalGroup.appendChild(new Option(label, `portal:${parent.id}`));
+      });
+      select.appendChild(portalGroup);
+    }
+    if (offlineParents.length) {
+      const offlineGroup = document.createElement("optgroup");
+      offlineGroup.label = "Offline parent contacts · print";
+      offlineParents.forEach((contact) => {
+        const label = [
+          contact.full_name || "Parent",
+          contact.relationship,
+          contact.phone,
+        ].filter(Boolean).join(" · ");
+        offlineGroup.appendChild(new Option(label, `offline:${contact.id}`));
+      });
+      select.appendChild(offlineGroup);
+    }
     select.disabled = false;
-    sendButton.disabled = false;
+    updateFeeReminderAction();
   } catch (error) {
     console.error("Could not load fee reminder recipients:", error);
-    select.replaceChildren(new Option("Could not load linked parents", ""));
+    select.replaceChildren(new Option("Could not load parent contacts", ""));
     showToast(error.message || "Linked parents could not be loaded.", "error");
+  }
+}
+
+function updateFeeReminderAction() {
+  const select = document.getElementById("feeReminderParentSelect");
+  const sendButton = document.getElementById("sendFeeReminderBtn");
+  const actionLabel = document.getElementById("feeReminderActionLabel");
+  const modalTitle = document.getElementById("feeReminderTitle");
+  const messageGroup = document.getElementById("offlineFeeReminderMessageGroup");
+  const messageInput = document.getElementById("offlineFeeReminderMessage");
+  const privacyNote = document.getElementById("feeReminderPrivacyNote");
+  const value = select?.value || "";
+  const isOffline = value.startsWith("offline:");
+  const isPortalParent = value.startsWith("portal:");
+
+  if (messageGroup) messageGroup.hidden = !isOffline;
+  if (modalTitle) modalTitle.textContent = isOffline
+    ? "Print fee reminder"
+    : "Send private fee reminder";
+  if (actionLabel) actionLabel.textContent = isOffline ? "Print reminder" : "Send reminder";
+  if (privacyNote) {
+    privacyNote.textContent = isOffline
+      ? "This reminder will be prepared as a printable letter for the selected offline parent."
+      : "This reminder will be visible only to the selected parent.";
+  }
+  if (sendButton) sendButton.disabled = !isOffline && !isPortalParent;
+  const icon = sendButton?.querySelector("i");
+  if (icon) icon.className = isOffline ? "fa-solid fa-print" : "fa-solid fa-paper-plane";
+
+  if (isOffline && messageInput) {
+    const modal = document.getElementById("feeReminderModal");
+    const contact = feeReminderOfflineParentsById.get(value.slice("offline:".length));
+    const studentName = modal?.dataset.studentName || "the student";
+    const balance = window.formatSchoolMoney(
+      modal?.dataset.balance || 0,
+      modal?.dataset.currencyCode || "",
+    );
+    messageInput.value = `Our records show an outstanding balance of ${balance} for ${studentName}. Please contact the school finance office to discuss payment. If you have already paid, please disregard this reminder.`;
+    messageInput.setAttribute(
+      "aria-label",
+      `Printed reminder message for ${contact?.full_name || "offline parent"}`,
+    );
   }
 }
 
@@ -672,15 +745,42 @@ async function sendPrivateFeeReminder() {
   const modal = document.getElementById("feeReminderModal");
   const select = document.getElementById("feeReminderParentSelect");
   const sendButton = document.getElementById("sendFeeReminderBtn");
-  const parentUserId = select?.value;
-  if (!modal || !sendButton || !parentUserId) {
-    showToast("Select a linked parent first.", "info");
+  const selectedRecipient = select?.value || "";
+  if (!modal || !sendButton || !selectedRecipient) {
+    showToast("Select a parent first.", "info");
+    return;
+  }
+
+  if (selectedRecipient.startsWith("offline:")) {
+    const contact = feeReminderOfflineParentsById.get(
+      selectedRecipient.slice("offline:".length),
+    );
+    if (!contact) {
+      showToast("That offline parent contact is no longer available. Refresh and try again.", "error");
+      return;
+    }
+    printOfflineFeeReminder({
+      contact,
+      studentName: modal.dataset.studentName || "Student",
+      studentCode: modal.dataset.studentCode || "",
+      balance: modal.dataset.balance || "0",
+      currencyCode: modal.dataset.currencyCode || "",
+      message: document.getElementById("offlineFeeReminderMessage")?.value.trim() || "",
+    });
+    return;
+  }
+  const parentUserId = selectedRecipient.startsWith("portal:")
+    ? selectedRecipient.slice("portal:".length)
+    : "";
+  if (!parentUserId) {
+    showToast("Select a valid parent first.", "error");
     return;
   }
 
   sendButton.disabled = true;
-  const originalLabel = sendButton.textContent;
-  sendButton.textContent = "Sending…";
+  const actionLabel = document.getElementById("feeReminderActionLabel");
+  const originalLabel = actionLabel?.textContent || "Send reminder";
+  if (actionLabel) actionLabel.textContent = "Sending…";
   try {
     const { data, error } = await supabaseClient.functions.invoke(
       "send-fee-reminder",
@@ -707,8 +807,94 @@ async function sendPrivateFeeReminder() {
     showToast(error.message || "The fee reminder could not be sent.", "error");
   } finally {
     sendButton.disabled = false;
-    sendButton.textContent = originalLabel;
+    if (actionLabel) actionLabel.textContent = originalLabel;
   }
+}
+
+function printOfflineFeeReminder({
+  contact,
+  studentName,
+  studentCode,
+  balance,
+  currencyCode,
+  message,
+}) {
+  const printWindow = window.open("", "_blank", "width=880,height=960");
+  if (!printWindow) {
+    showToast("Allow pop-ups to print the fee reminder.", "error");
+    return;
+  }
+  printWindow.opener = null;
+
+  const schoolName =
+    document.querySelector(".sidebar-school-name")?.textContent?.trim() ||
+    "School Finance Office";
+  const logoUrl = document.getElementById("appHeaderLogo")?.src || "";
+  const createdAt = new Date().toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+  const amount = window.formatSchoolMoney(balance, currencyCode);
+  const safeMessage = message ||
+    `Our records show an outstanding balance of ${amount} for ${studentName}. Please contact the school finance office to discuss payment. If you have already paid, please disregard this reminder.`;
+
+  printWindow.document.open();
+  printWindow.document.write(`<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Fee reminder for ${escapeHTML(studentName)}</title>
+        <style>
+          * { box-sizing: border-box; }
+          body { margin: 0; padding: 36px; background: #eef2f8; color: #162033; font: 14px/1.55 Arial, sans-serif; }
+          .toolbar { display: flex; justify-content: flex-end; gap: 10px; max-width: 780px; margin: 0 auto 16px; }
+          .toolbar button { border: 0; padding: 10px 16px; background: #2458d3; color: #fff; font-weight: 700; cursor: pointer; }
+          .toolbar .close { background: #1f2937; }
+          .letter { max-width: 780px; min-height: 850px; margin: auto; padding: 44px 48px; background: #fff; border: 1px solid #dce4ef; box-shadow: 0 18px 48px #14213d18; }
+          .brand { display: flex; align-items: center; gap: 14px; padding-bottom: 24px; border-bottom: 1px solid #e7edf5; }
+          .brand img { width: 58px; height: 58px; object-fit: contain; }
+          .brand-name { margin: 0; font-size: 19px; font-weight: 800; }
+          .brand-caption { margin: 3px 0 0; color: #718096; font-size: 12px; }
+          .letter-heading { padding: 30px 0 22px; }
+          .letter-heading h1 { margin: 0; font-size: 24px; letter-spacing: .05em; }
+          .letter-heading p { margin: 6px 0 0; color: #718096; }
+          .date { margin: 0 0 24px; color: #64748b; text-align: right; }
+          .recipient { margin-bottom: 24px; }
+          .recipient strong, .recipient span { display: block; }
+          .recipient span { color: #64748b; }
+          .amount { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 22px 0 26px; padding: 19px 22px; background: #122747; color: #fff; }
+          .amount span { color: #c8d7f2; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+          .amount strong { font-size: 23px; }
+          .message { min-height: 150px; white-space: pre-wrap; }
+          .signoff { margin-top: 34px; }
+          .signature { width: 260px; margin-top: 56px; padding-top: 8px; border-top: 1px solid #9aa7b8; color: #64748b; }
+          .footer { margin-top: 45px; padding-top: 16px; border-top: 1px solid #e7edf5; color: #8793a5; font-size: 10px; text-align: center; }
+          @media print { @page { size: A4; margin: 12mm; } body { padding: 0; background: #fff; } .toolbar { display: none; } .letter { max-width: none; min-height: 0; padding: 18px 22px; border: 0; box-shadow: none; } .amount { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+          @media screen and (max-width: 600px) { body { padding: 12px; } .letter { min-height: 0; padding: 24px 20px; } }
+        </style>
+      </head>
+      <body>
+        <div class="toolbar"><button class="close" onclick="window.close()">Close</button><button onclick="window.print()">Print reminder</button></div>
+        <main class="letter">
+          <header class="brand">
+            ${logoUrl ? `<img src="${escapeHTML(logoUrl)}" alt="School logo" onerror="this.style.display='none'" />` : ""}
+            <div><p class="brand-name">${escapeHTML(schoolName)}</p><p class="brand-caption">School Finance Office</p></div>
+          </header>
+          <p class="date">${escapeHTML(createdAt)}</p>
+          <section class="letter-heading"><h1>FEE REMINDER</h1><p>Private notice about an outstanding student fee balance.</p></section>
+          <section class="recipient"><strong>${escapeHTML(contact.full_name || "Parent / Guardian")}</strong><span>${escapeHTML(contact.relationship || "Parent / Guardian")}</span><span>${escapeHTML(contact.phone || "")}</span></section>
+          <section class="recipient"><span>Student</span><strong>${escapeHTML(studentName)}${studentCode ? ` · ${escapeHTML(studentCode)}` : ""}</strong></section>
+          <section class="amount"><span>Outstanding balance</span><strong>${escapeHTML(amount)}</strong></section>
+          <section class="message">${escapeHTML(safeMessage)}</section>
+          <section class="signoff">Sincerely,<p><strong>${escapeHTML(schoolName)} Finance Office</strong></p><div class="signature">Authorized signature</div></section>
+          <footer class="footer">If payment has already been made, please contact the school finance office and disregard this reminder.</footer>
+        </main>
+        <script>window.addEventListener("load", () => window.setTimeout(() => { window.focus(); window.print(); }, 250));</script>
+      </body>
+    </html>`);
+  printWindow.document.close();
 }
 
 async function refreshFinanceFeeRow(feeId) {
@@ -1000,6 +1186,9 @@ async function initializeFinanceFilters() {
 
 function initializeFeeReminderDialog() {
   const modal = document.getElementById("feeReminderModal");
+  document
+    .getElementById("feeReminderParentSelect")
+    ?.addEventListener("change", updateFeeReminderAction);
   const close = () => {
     setFinanceModalVisibility(modal, false);
   };
