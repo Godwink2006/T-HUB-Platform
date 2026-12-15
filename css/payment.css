@@ -664,6 +664,59 @@ body {
   background: #dbeafe;
 }
 
+.payments-actions-btn.fee-reminder-action {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.payments-actions-btn.fee-reminder-action:hover {
+  background: #fef3c7;
+}
+
+.finance-page .fee-reminder-modal-content {
+  width: min(520px, 95%);
+  height: auto;
+  max-height: 88vh;
+}
+
+.fee-reminder-privacy-note {
+  margin: 4px 0 18px;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.fee-reminder-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  margin-bottom: 18px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: #f8fafc;
+}
+
+.fee-reminder-summary span {
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
+.fee-reminder-summary strong {
+  color: #172033;
+  text-align: right;
+}
+
+.fee-reminder-parent-field select {
+  min-height: 44px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.fee-reminder-modal-content .recordPayment-modal-footer {
+  margin-top: 22px;
+}
+
 .finance-receipt-button {
   display: inline-flex;
   min-height: 34px;
@@ -671,17 +724,12 @@ body {
   justify-content: center;
   gap: 7px;
   padding: 0 11px;
-  border: 0.5px solid #cbd8ef;
-  background: #f5f8ff;
-  color: #234eaa;
+ border: 0.5px solid #1d4ed8;
+  background: #2563eb;
+  color: #ffffff;
   font-size: 12px;
   font-weight: 650;
   cursor: pointer;
-}
-
-.finance-receipt-button:hover {
-  border-color: #9bb6eb;
-  background: #eaf1ff;
 }
 
 .finance-receipt-button:focus-visible {

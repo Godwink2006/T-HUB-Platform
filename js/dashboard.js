@@ -653,6 +653,7 @@ async function loadDashboardAnnouncements(options = {}) {
         .from("announcements")
         .select("*")
         .eq("school_id", profile.school_id)
+        .is("target_parent_user_id", null)
         .or(`expiry_date.is.null,expiry_date.gte.${today}`)
         .order("created_at", { ascending: false });
 

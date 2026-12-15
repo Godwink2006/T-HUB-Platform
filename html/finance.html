@@ -350,6 +350,45 @@
           </div>
         </div>
       </div>
+
+      <div
+        id="feeReminderModal"
+        class="recordPayment-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="feeReminderTitle"
+        style="display: none"
+      >
+        <div class="recordPayment-modal-content fee-reminder-modal-content">
+          <div class="recordPayment-modal-header">
+            <h2 id="feeReminderTitle">Send private fee reminder</h2>
+            <button type="button" id="closeFeeReminderModal" aria-label="Close">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="recordPayment-modal-body">
+            <p class="fee-reminder-privacy-note">
+              This reminder will be visible only to the selected parent.
+            </p>
+            <div class="fee-reminder-summary">
+              <span>Student</span>
+              <strong id="feeReminderStudent"></strong>
+              <span>Outstanding balance</span>
+              <strong id="feeReminderBalance"></strong>
+            </div>
+            <div class="form-group fee-reminder-parent-field">
+              <label for="feeReminderParentSelect">Send to parent</label>
+              <select id="feeReminderParentSelect" required></select>
+            </div>
+            <div class="recordPayment-modal-footer">
+              <button type="button" class="cancel-btn" id="cancelFeeReminderBtn">Cancel</button>
+              <button type="button" class="save-btn" id="sendFeeReminderBtn" disabled>
+                Send reminder
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div id="toastContainer" class="toast-container"></div>

@@ -104,6 +104,7 @@ function setFinanceModalVisibility(modal, isVisible) {
   const hasOpenFinanceModal = [
     "addRecordPaymentModal",
     "viewPaymentModal",
+    "feeReminderModal",
   ].some((modalId) => {
     const financeModal = document.getElementById(modalId);
     return financeModal?.style.display === "flex";
@@ -574,11 +575,140 @@ function renderFinanceFeeRows() {
           '<i class="fa-solid fa-eye" aria-hidden="true"></i>';
         viewButton.addEventListener("click", () => viewFeeDetails(fee.id));
         actionCell.appendChild(viewButton);
+        if (Number(fee.balance) > 0 && fee.student_id) {
+          const reminderButton = document.createElement("button");
+          reminderButton.type = "button";
+          reminderButton.className = "payments-actions-btn fee-reminder-action";
+          reminderButton.setAttribute(
+            "aria-label",
+            `Send private fee reminder for ${studentName}`,
+          );
+          reminderButton.title = "Send private fee reminder";
+          reminderButton.innerHTML =
+            '<i class="fa-solid fa-bell" aria-hidden="true"></i>';
+          reminderButton.addEventListener("click", () => {
+            void openFeeReminderModal({
+              fee,
+              studentName,
+              studentCode,
+            });
+          });
+          actionCell.appendChild(reminderButton);
+        }
         row.appendChild(actionCell);
         return row;
       },
     ),
   );
+}
+
+function showFinanceFunctionError(error, data, fallback) {
+  if (data?.message) return data.message;
+  let message = error?.message || fallback;
+  return Promise.resolve(error?.context?.json?.())
+    .then((body) => body?.message || message)
+    .catch(() => message);
+}
+
+async function openFeeReminderModal(row) {
+  const modal = document.getElementById("feeReminderModal");
+  const select = document.getElementById("feeReminderParentSelect");
+  const studentLabel = document.getElementById("feeReminderStudent");
+  const balanceLabel = document.getElementById("feeReminderBalance");
+  const sendButton = document.getElementById("sendFeeReminderBtn");
+  if (!modal || !select || !sendButton) return;
+
+  modal.dataset.feeId = row.fee.id;
+  modal.dataset.studentId = row.fee.student_id;
+  studentLabel.textContent = row.studentCode
+    ? `${row.studentName} · ${row.studentCode}`
+    : row.studentName;
+  balanceLabel.textContent = window.formatSchoolMoney(
+    row.fee.balance,
+    row.fee.currency_code,
+  );
+  select.replaceChildren(new Option("Loading linked parents…", ""));
+  select.disabled = true;
+  sendButton.disabled = true;
+  setFinanceModalVisibility(modal, true);
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke(
+      "send-fee-reminder",
+      { body: { action: "list_recipients", student_id: row.fee.student_id } },
+    );
+    if (error || !data?.success) {
+      throw new Error(await showFinanceFunctionError(
+        error,
+        data,
+        "Linked parents could not be loaded.",
+      ));
+    }
+    const parents = Array.isArray(data.parents) ? data.parents : [];
+    if (!parents.length) {
+      select.replaceChildren(new Option("No active parent accounts are linked", ""));
+      return;
+    }
+
+    select.replaceChildren(new Option("Select a parent", ""));
+    parents.forEach((parent) => {
+      const label = [
+        parent.full_name || "Parent",
+        parent.relationship,
+        parent.email,
+      ].filter(Boolean).join(" · ");
+      select.add(new Option(label, parent.id));
+    });
+    select.disabled = false;
+    sendButton.disabled = false;
+  } catch (error) {
+    console.error("Could not load fee reminder recipients:", error);
+    select.replaceChildren(new Option("Could not load linked parents", ""));
+    showToast(error.message || "Linked parents could not be loaded.", "error");
+  }
+}
+
+async function sendPrivateFeeReminder() {
+  const modal = document.getElementById("feeReminderModal");
+  const select = document.getElementById("feeReminderParentSelect");
+  const sendButton = document.getElementById("sendFeeReminderBtn");
+  const parentUserId = select?.value;
+  if (!modal || !sendButton || !parentUserId) {
+    showToast("Select a linked parent first.", "info");
+    return;
+  }
+
+  sendButton.disabled = true;
+  const originalLabel = sendButton.textContent;
+  sendButton.textContent = "Sending…";
+  try {
+    const { data, error } = await supabaseClient.functions.invoke(
+      "send-fee-reminder",
+      {
+        body: {
+          action: "send",
+          fee_id: modal.dataset.feeId,
+          parent_user_id: parentUserId,
+        },
+      },
+    );
+    if (error || !data?.success) {
+      throw new Error(await showFinanceFunctionError(
+        error,
+        data,
+        "The fee reminder could not be sent.",
+      ));
+    }
+    const parentName = select.selectedOptions?.[0]?.textContent?.split(" · ")[0] || "parent";
+    setFinanceModalVisibility(modal, false);
+    showToast(`Private fee reminder sent to ${parentName}.`, "success");
+  } catch (error) {
+    console.error("Could not send private fee reminder:", error);
+    showToast(error.message || "The fee reminder could not be sent.", "error");
+  } finally {
+    sendButton.disabled = false;
+    sendButton.textContent = originalLabel;
+  }
 }
 
 async function refreshFinanceFeeRow(feeId) {
@@ -815,6 +945,7 @@ async function loadFinanceFilterLookups() {
 }
 
 async function initializeFinanceFilters() {
+  initializeFeeReminderDialog();
   document
     .getElementById("financeStudentSearch")
     ?.addEventListener("input", renderFinanceFeeRows);
@@ -865,6 +996,25 @@ async function initializeFinanceFilters() {
     console.error("Could not initialize finance cache and realtime:", error);
     await loadStudentFees();
   }
+}
+
+function initializeFeeReminderDialog() {
+  const modal = document.getElementById("feeReminderModal");
+  const close = () => {
+    setFinanceModalVisibility(modal, false);
+  };
+  document.getElementById("closeFeeReminderModal")?.addEventListener("click", close);
+  document.getElementById("cancelFeeReminderBtn")?.addEventListener("click", close);
+  document.getElementById("sendFeeReminderBtn")?.addEventListener(
+    "click",
+    () => void sendPrivateFeeReminder(),
+  );
+  window.addEventListener("click", (event) => {
+    if (event.target === modal) close();
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && modal?.style.display === "flex") close();
+  });
 }
 
 document.addEventListener("DOMContentLoaded", initializeFinanceFilters);

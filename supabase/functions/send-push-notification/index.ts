@@ -27,6 +27,8 @@ type PushWebhook = {
     type?: string;
     status?: string;
     target_audience?: string;
+    target_parent_user_id?: string;
+    target_student_id?: string;
     expiry_date?: string | null;
     created_by?: string;
   };
@@ -165,6 +167,10 @@ async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
     return json({ skipped: true, reason: "Announcement is already expired" });
   }
 
+  if (announcement.target_parent_user_id) {
+    return await sendPrivateFeeReminderPush(announcement);
+  }
+
   const audiences = new Set(
     String(announcement.target_audience || "")
       .split(",")
@@ -286,6 +292,81 @@ async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
         : "/html/dashboard.html",
     };
   });
+}
+
+async function sendPrivateFeeReminderPush(announcement: NonNullable<PushWebhook["record"]>) {
+  const parentUserId = announcement.target_parent_user_id;
+  const studentId = announcement.target_student_id;
+  if (!parentUserId || !studentId || !announcement.school_id) {
+    return json({ skipped: true, reason: "Private reminder target is incomplete" });
+  }
+
+  const [linkResult, parentResult, studentResult] = await Promise.all([
+    adminClient
+      .from("parent_student_links")
+      .select("parent_user_id")
+      .eq("parent_user_id", parentUserId)
+      .eq("student_id", studentId)
+      .eq("school_id", announcement.school_id)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle(),
+    adminClient
+      .from("profiles")
+      .select("id")
+      .eq("id", parentUserId)
+      .ilike("role", "parent")
+      .ilike("status", "active")
+      .maybeSingle(),
+    adminClient
+      .from("students")
+      .select("profiles(full_name)")
+      .eq("id", studentId)
+      .eq("school_id", announcement.school_id)
+      .maybeSingle(),
+  ]);
+  if (linkResult.error || parentResult.error || studentResult.error) {
+    console.error("Could not verify private fee reminder recipient:",
+      linkResult.error?.message || parentResult.error?.message || studentResult.error?.message);
+    return json({ error: "Could not verify private reminder recipient" }, 500);
+  }
+  if (!linkResult.data || !parentResult.data || !studentResult.data) {
+    return json({ skipped: true, reason: "Private reminder recipient is no longer eligible" });
+  }
+
+  const { data: subscriptions, error } = await adminClient
+    .from("push_subscriptions")
+    .select("id, user_id, endpoint, p256dh, auth_key")
+    .eq("user_id", parentUserId);
+  if (error) {
+    console.error("Could not load private reminder push subscription:", error.message);
+    return json({ error: "Could not load private reminder push subscription" }, 500);
+  }
+
+  let schoolName = "";
+  const { data: school, error: schoolError } = await adminClient
+    .from("schools")
+    .select("school_name")
+    .eq("id", announcement.school_id)
+    .maybeSingle();
+  if (schoolError) {
+    console.warn("Could not load school name for private fee reminder:", schoolError.message);
+  } else if (typeof school?.school_name === "string") {
+    schoolName = school.school_name.trim();
+  }
+
+  const profile = Array.isArray(studentResult.data.profiles)
+    ? studentResult.data.profiles[0]
+    : studentResult.data.profiles;
+  const studentName = typeof profile?.full_name === "string" && profile.full_name.trim()
+    ? profile.full_name.trim()
+    : "your student";
+  const title = schoolName ? `${schoolName} — Fee Reminder` : "Fee Reminder";
+  return await deliverPushes(subscriptions || [], () => ({
+    title,
+    body: `A fee reminder for ${studentName} is available in your parent portal. Open T-HUB to review it.`,
+    url: "/html/parent-dashboard.html",
+  }));
 }
 
 async function deliverPushes(
