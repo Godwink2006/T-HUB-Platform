@@ -1661,115 +1661,6 @@ if (borrowForm) {
   });
 }
 
-function resolveLibraryBookTitle(bookId) {
-  const loadedBook = loadedLibraryBooks.find((item) => item.id === bookId);
-  const loadedTitle =
-    typeof loadedBook?.title === "string" ? loadedBook.title.trim() : "";
-  if (loadedTitle) return loadedTitle;
-
-  const viewTitle = document
-    .getElementById("viewBookTitle")
-    ?.textContent?.trim();
-  if (viewTitle && viewTitle !== "-") return viewTitle;
-
-  return "Library Book";
-}
-
-async function resolveLibraryNotificationSchoolId(preferredSchoolId = null) {
-  if (preferredSchoolId) return preferredSchoolId;
-  if (typeof window !== "undefined" && window.currentSchoolId) {
-    return window.currentSchoolId;
-  }
-  try {
-    const { data: authData, error: authError } =
-      await window.supabaseClient.auth.getUser();
-    if (authError || !authData?.user) return null;
-
-    const { data: profile, error: profileError } = await window.supabaseClient
-      .from("profiles")
-      .select("school_id")
-      .eq("id", authData.user.id)
-      .single();
-    if (profileError) return null;
-    return profile?.school_id || null;
-  } catch {
-    return null;
-  }
-}
-
-function buildLibraryNotificationContent(
-  action,
-  bookTitle,
-  { dueDate = null, returnDate = null } = {},
-) {
-  if (action === "borrow") {
-    return {
-      title: "Book Borrowed",
-      message: dueDate
-        ? `The book "${bookTitle}" has been checked out to you. Due date: ${dueDate}.`
-        : `The book "${bookTitle}" has been checked out to you.`,
-    };
-  }
-  return {
-    title: "Book Returned",
-    message: returnDate
-      ? `The book "${bookTitle}" has been marked as returned on ${returnDate}.`
-      : `The book "${bookTitle}" has been marked as returned.`,
-  };
-}
-
-async function notifyLibraryBorrowAction({
-  schoolId = null,
-  borrowerId,
-  bookId,
-  action,
-  dueDate = null,
-  returnDate = null,
-}) {
-  if (
-    !borrowerId ||
-    typeof window === "undefined" ||
-    typeof window.sendNotification !== "function"
-  ) {
-    return;
-  }
-
-  try {
-    const targetSchoolId = await resolveLibraryNotificationSchoolId(schoolId);
-    if (!targetSchoolId) {
-      console.warn(
-        `Skipping library ${action} notification: missing school_id.`,
-      );
-      return;
-    }
-
-    const bookTitle = resolveLibraryBookTitle(bookId);
-    const { title, message } = buildLibraryNotificationContent(
-      action,
-      bookTitle,
-      { dueDate, returnDate },
-    );
-
-    const result = await window.sendNotification(
-      targetSchoolId,
-      borrowerId,
-      title,
-      message,
-      "library",
-    );
-    if (!result?.success) {
-      console.warn(
-        `The library ${action} was saved, but its notification could not be created.`,
-      );
-    }
-  } catch (notifError) {
-    console.warn(
-      `The library ${action} was saved, but its notification failed:`,
-      notifError,
-    );
-  }
-}
-
 async function handleSaveBorrow() {
   const saveBtn = document.getElementById("saveBorrowBtn");
   const bookId = document.getElementById("borrowBookId").value;
@@ -1826,14 +1717,6 @@ async function handleSaveBorrow() {
       .insert(insertPayload);
 
     if (insertError) throw insertError;
-
-    await notifyLibraryBorrowAction({
-      schoolId: userProfile?.school_id || null,
-      borrowerId,
-      bookId,
-      action: "borrow",
-      dueDate,
-    });
 
     if (typeof showToast === "function") {
       showToast("Book successfully checked out!", "success");
@@ -2035,8 +1918,6 @@ if (returnForm) {
 
     try {
       const todayStr = new Date().toLocaleDateString("en-CA");
-      const matchedBorrowing =
-        currentActiveBorrowings.find((record) => record.id === recordId) || null;
 
       const { error: updateError } = await window.supabaseClient
         .from("book_borrowings")
@@ -2047,14 +1928,6 @@ if (returnForm) {
         .eq("id", recordId);
 
       if (updateError) throw updateError;
-
-      await notifyLibraryBorrowAction({
-        schoolId: matchedBorrowing?.school_id || null,
-        borrowerId: matchedBorrowing?.borrower_id || null,
-        bookId: currentReturnBookId,
-        action: "return",
-        returnDate: todayStr,
-      });
 
       if (typeof showToast === "function") {
         showToast("Book successfully returned!", "success");
