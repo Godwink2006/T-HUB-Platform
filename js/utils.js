@@ -931,3 +931,50 @@ window.sendNotification = async function (
   routerScript.src = "/js/spa-router.js";
   document.head.appendChild(routerScript);
 })();
+window.PageDataCache = window.PageDataCache || (() => {
+  const prefix = "thub:page-data:v1:";
+  const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
+
+  function get(key) {
+    try {
+      const raw = localStorage.getItem(prefix + key);
+      if (!raw) return null;
+      const entry = JSON.parse(raw);
+      if (!entry || Date.now() - entry.savedAt > maxAgeMs) {
+        localStorage.removeItem(prefix + key);
+        return null;
+      }
+      return entry.data;
+    } catch {
+      return null;
+    }
+  }
+
+  function set(key, data) {
+    try {
+      localStorage.setItem(prefix + key, JSON.stringify({ savedAt: Date.now(), data }));
+    } catch {
+      // Cached page data is optional; the live database request remains available.
+    }
+  }
+
+  function remove(key) {
+    try { localStorage.removeItem(prefix + key); } catch { /* Storage may be disabled. */ }
+  }
+
+  function clear() {
+    try {
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith(prefix))
+        .forEach((key) => localStorage.removeItem(key));
+    } catch { /* Storage may be disabled. */ }
+  }
+
+  return { get, set, remove, clear };
+})();
+
+if (window.supabaseClient?.auth?.onAuthStateChange) {
+  window.supabaseClient.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") window.PageDataCache.clear();
+  });
+}

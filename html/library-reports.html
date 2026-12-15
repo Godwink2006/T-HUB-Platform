@@ -61,7 +61,6 @@
             <option value="available">Available in Stock</option>
             <option value="borrowed">Currently Borrowed</option>
             <option value="overdue">Overdue Items</option>
-            <option value="lost">Lost / Damaged</option>
           </select>
         </section>
 
@@ -74,7 +73,6 @@
                 <th>Borrowed Books</th>
                 <th>Returned Books</th>
                 <th>Overdue Books</th>
-                <th>Lost Books</th>
                 <th>Available Books</th>
                 <th>Actions</th>
               </tr>
@@ -123,6 +121,7 @@
         </section>
       </main>
     </div>
+    <div id="libraryPrintSheet" class="library-print-sheet" aria-hidden="true"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
     <script src="/js/supabase.js"></script>

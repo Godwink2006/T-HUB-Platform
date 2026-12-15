@@ -6,13 +6,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     ?.addEventListener("click", () => {
       window.print();
     });
+
 });
+
+let myTimetableCacheKey = null;
+let myTimetableRefreshTimer = null;
 async function initMyTimetable() {
   try {
     let user = null;
     let profile = null;
     if (typeof window.getAuthContext === "function") {
-      const authCtx = await window.getAuthContext();
+      const authCtx = await window.getAuthContext(true);
       user = authCtx?.user || null;
       profile = authCtx?.profile || null;
     }
@@ -53,14 +57,68 @@ async function initMyTimetable() {
     }
 
     setupTimetableFilters();
-    await loadTeacherPersonalSchedule(user.id, schoolId);
-    if (allCurrentLessons.length) {
+    myTimetableCacheKey = `my-timetable:${user.id}:${schoolId || "none"}`;
+    const cachedLessons = window.PageDataCache?.get(myTimetableCacheKey);
+    if (Array.isArray(cachedLessons)) {
+      allCurrentLessons = cachedLessons;
       applyTimetableFilters();
     }
+    subscribeToMyTimetableChanges(user.id, schoolId);
+    await loadTeacherPersonalSchedule(user.id, schoolId, {
+      silent: Array.isArray(cachedLessons),
+    });
+    return;
   } catch (err) {
     console.error("Timetable Load Error:", err);
-    renderEmptyState("Failed to load timetable schedule.");
+    if (!allCurrentLessons.length) renderEmptyState("Failed to load timetable schedule.");
+    return null;
   }
+}
+
+function subscribeToMyTimetableChanges(userId, schoolId) {
+  const client = window.supabaseClient || supabaseClient;
+  if (!client || typeof client.channel !== "function") return;
+  const channelName = `my-timetable:${userId}`;
+  const channel = client.channel(channelName)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "timetable_lessons",
+      filter: `teacher_id=eq.${userId}`,
+    }, () => {
+      clearTimeout(myTimetableRefreshTimer);
+      myTimetableRefreshTimer = setTimeout(() => {
+        void loadTeacherPersonalSchedule(userId, schoolId, { silent: true });
+      }, 120);
+    })
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "timetables",
+      ...(schoolId ? { filter: `school_id=eq.${schoolId}` } : {}),
+    }, () => {
+      clearTimeout(myTimetableRefreshTimer);
+      myTimetableRefreshTimer = setTimeout(() => {
+        void loadTeacherPersonalSchedule(userId, schoolId, { silent: true });
+      }, 120);
+    })
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${userId}`,
+    }, async () => {
+      const authContext = await window.getAuthContext?.(true);
+      if (String(authContext?.profile?.role || "").toLowerCase() !== "teacher") {
+        window.PageDataCache?.remove(myTimetableCacheKey);
+        allCurrentLessons = [];
+        renderEmptyState("Timetable access is only available for teachers.");
+        void client.removeChannel(channel);
+      } else if (authContext?.profile?.school_id !== schoolId) {
+        window.PageDataCache?.remove(myTimetableCacheKey);
+        window.location.reload();
+      }
+    })
+    .subscribe();
+  const cleanup = () => {
+    clearTimeout(myTimetableRefreshTimer);
+    void client.removeChannel(channel);
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
 }
 
 function showGraduatedTimetableNotice() {
@@ -226,7 +284,7 @@ async function loadStudentClassSchedule(classId, schoolId) {
   allCurrentLessons = formattedLessons;
 }
 
-async function loadTeacherPersonalSchedule(teacherId, schoolId) {
+async function loadTeacherPersonalSchedule(teacherId, schoolId, { silent = false } = {}) {
   document.getElementById("classMetaBanner")?.classList.add("hidden");
   document.getElementById("timetableSubtitle").textContent =
     "Your personal weekly teaching schedule";
@@ -251,8 +309,15 @@ async function loadTeacherPersonalSchedule(teacherId, schoolId) {
 
   const { data: lessons, error } = await query;
 
-  if (error || !lessons || lessons.length === 0) {
+  if (error) {
+    console.error("Timetable Fetch Error:", error);
+    if (!silent && !allCurrentLessons.length) renderEmptyState("Error loading timetable data.");
+    return;
+  }
+
+  if (!lessons || lessons.length === 0) {
     allCurrentLessons = [];
+    window.PageDataCache?.set(myTimetableCacheKey, []);
     renderEmptyState("You have no assigned teaching periods.");
     return;
   }
@@ -274,6 +339,8 @@ async function loadTeacherPersonalSchedule(teacherId, schoolId) {
   });
 
   allCurrentLessons = formattedLessons;
+  window.PageDataCache?.set(myTimetableCacheKey, formattedLessons);
+  applyTimetableFilters();
 }
 
 function renderScheduleCards(lessons, roleContext) {

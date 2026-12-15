@@ -212,6 +212,7 @@ form?.addEventListener("submit", async (e) => {
       fileNameText.textContent = "No file chosen";
     }
 
+    await window.invalidateSupabaseReadCache?.();
     await loadSystemUsers();
   } catch (err) {
     console.error("System user creation failed:", err);
@@ -326,6 +327,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 async function loadSystemUsers() {
+  const requestId = ++systemUsersLoadRequestId;
   renderTableLoading();
 
   const tableBody = document.querySelector("#usersTable tbody");
@@ -365,6 +367,7 @@ async function loadSystemUsers() {
 
     const { data: users, error } = await query;
     if (error) throw error;
+    if (requestId !== systemUsersLoadRequestId) return;
 
     if (!users || users.length === 0) {
       tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center;">No users found.</td></tr>`;
@@ -403,11 +406,15 @@ async function loadSystemUsers() {
       )
       .join("");
   } catch (error) {
+    if (requestId !== systemUsersLoadRequestId) return;
     console.error("System users load failed:", error);
     const message = systemUserErrorMessage(error, "load");
     tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 1.5rem;">${escapeHTML(message)}<br><button type="button" onclick="loadSystemUsers()" style="margin-top: 0.75rem;">Try again</button></td></tr>`;
   }
 }
+
+let systemUsersLoadRequestId = 0;
+let systemUsersRefreshTimer = null;
 
 function formatDateTime(isoString) {
   if (!isoString) return "N/A";
@@ -445,6 +452,27 @@ document.addEventListener("DOMContentLoaded", () => {
   if (statusFilter) statusFilter.addEventListener("change", loadSystemUsers);
 
   loadSystemUsers();
+
+  const client = window.supabaseClient || supabaseClient;
+  if (typeof client.channel === "function") {
+    const channel = client.channel("system-users-list")
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "profiles",
+      }, () => {
+        clearTimeout(systemUsersRefreshTimer);
+        systemUsersRefreshTimer = setTimeout(async () => {
+          await window.invalidateSupabaseReadCache?.();
+          await loadSystemUsers();
+        }, 150);
+      })
+      .subscribe();
+    const cleanup = () => {
+      clearTimeout(systemUsersRefreshTimer);
+      void client.removeChannel(channel);
+    };
+    window.addEventListener("pagehide", cleanup, { once: true });
+    window.addEventListener("thub:page-dispose", cleanup, { once: true });
+  }
 });
 
 const DEFAULT_AVATAR =
@@ -657,6 +685,7 @@ async function handleUpdateUser(event) {
     const modal = document.getElementById("editSystemUserModal");
     if (modal) modal.style.display = "none";
     if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+    await window.invalidateSupabaseReadCache?.();
     await loadSystemUsers();
 
     targetUserToEdit = null;

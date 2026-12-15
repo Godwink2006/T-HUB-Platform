@@ -261,6 +261,7 @@ tr {
   background: #fee2e2;
   color: #dc2626;
   padding: 10px;
+  border-radius: 15px;
 }
 
 .students-actions-btn {

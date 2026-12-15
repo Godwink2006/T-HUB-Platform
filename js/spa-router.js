@@ -418,6 +418,9 @@
         return;
       }
       const targetStyles = await loadRouteStyles(targetDoc);
+      window.dispatchEvent(new CustomEvent("thub:page-dispose", {
+        detail: { url: activeView.url },
+      }));
       pauseScope(activeScope);
       swapPageBody(targetDoc);
       pageSwapped = true;

@@ -1,59 +1,113 @@
 let myAssignments = [];
+let assignmentsCacheKey = null;
+let assignmentsUserId = null;
+let assignmentsRefreshTimer = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   const gridContainer = document.getElementById("assignmentsGrid");
 
-  gridContainer.innerHTML = `
-    <div style="text-align: center; justify-content: center; padding: 2rem; color: #64748b;">
-      <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
-      <p>Loading assignments...</p>
-    </div>
-  `;
-
   try {
     const client = window.supabaseClient || supabaseClient;
-    const {
-      data: { user },
-      error: authError,
-    } = await client.auth.getUser();
+    const authContext = await window.getAuthContext?.(true);
+    const user = authContext?.user;
 
-    if (authError || !user) {
+    if (!user) {
       gridContainer.innerHTML = `<p class="error-state">Authentication required.</p>`;
       return;
     }
-
-    const { data: assignments, error } = await client
-      .from("teacher_assignments")
-      .select(
-        `
-        id,
-        is_class_teacher,
-        description,
-        status,
-        subjects (id, name),
-        classes (id, name),
-        academic_years (id, year_label)
-      `,
-      )
-      .eq("teacher_id", user.id)
-      .eq("status", "active");
-
-    if (error) {
-      console.error("Assignment fetch error:", error);
-      gridContainer.innerHTML = `<p class="error-state">Error loading assignments.</p>`;
+    if (String(authContext.profile?.role || "").toLowerCase() !== "teacher") {
+      window.PageDataCache?.remove(`my-assignments:${user.id}`);
+      gridContainer.innerHTML = `<p class="error-state">This page is only available to teachers.</p>`;
       return;
     }
 
-    myAssignments = assignments || [];
+    assignmentsCacheKey = `my-assignments:${user.id}`;
+    assignmentsUserId = user.id;
+    const cachedAssignments = window.PageDataCache?.get(assignmentsCacheKey);
+    if (Array.isArray(cachedAssignments)) renderAssignments(cachedAssignments);
+    else showAssignmentsLoading();
 
-    populateFilterDropdowns(myAssignments);
-    renderScheduleCards(myAssignments);
     bindFilterEvents();
+    subscribeToAssignmentChanges(client, user.id);
+    await refreshMyAssignments({ silent: Array.isArray(cachedAssignments) });
   } catch (err) {
     console.error("Unexpected error:", err);
     gridContainer.innerHTML = `<p class="error-state">Failed to load schedule.</p>`;
   }
 });
+
+function showAssignmentsLoading() {
+  const gridContainer = document.getElementById("assignmentsGrid");
+  if (gridContainer) gridContainer.innerHTML = `
+    <div style="text-align: center; justify-content: center; padding: 2rem; color: #64748b;">
+      <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
+      <p>Loading assignments...</p>
+    </div>`;
+}
+
+function renderAssignments(assignments) {
+  myAssignments = assignments || [];
+  populateFilterDropdowns(myAssignments);
+  renderScheduleCards(myAssignments);
+}
+
+async function refreshMyAssignments({ silent = false } = {}) {
+  if (!assignmentsCacheKey) return;
+  const userId = assignmentsUserId;
+  try {
+    const { data, error } = await (window.supabaseClient || supabaseClient)
+      .from("teacher_assignments")
+      .select(`id, is_class_teacher, description, status,
+        subjects (id, name), classes (id, name), academic_years (id, year_label)`)
+      .eq("teacher_id", userId)
+      .eq("status", "active");
+    if (error) throw error;
+    window.PageDataCache?.set(assignmentsCacheKey, data || []);
+    renderAssignments(data || []);
+  } catch (error) {
+    console.error("Assignment fetch error:", error);
+    if (!silent) {
+      const gridContainer = document.getElementById("assignmentsGrid");
+      if (gridContainer) gridContainer.innerHTML = `<p class="error-state">Error loading assignments.</p>`;
+    }
+  }
+}
+
+function subscribeToAssignmentChanges(client, userId) {
+  if (typeof client.channel !== "function") return;
+  let channel = null;
+  const scheduleRefresh = () => {
+    clearTimeout(assignmentsRefreshTimer);
+    assignmentsRefreshTimer = setTimeout(() => refreshMyAssignments({ silent: true }), 120);
+  };
+  channel = client.channel(`my-assignments:${userId}`)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "teacher_assignments",
+      filter: `teacher_id=eq.${userId}`,
+    }, scheduleRefresh)
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${userId}`,
+    }, async () => {
+      const authContext = await window.getAuthContext?.(true);
+      if (String(authContext?.profile?.role || "").toLowerCase() !== "teacher") {
+        window.PageDataCache?.remove(assignmentsCacheKey);
+        myAssignments = [];
+        const gridContainer = document.getElementById("assignmentsGrid");
+        if (gridContainer) gridContainer.innerHTML = `<p class="error-state">This page is only available to teachers.</p>`;
+        void client.removeChannel(channel);
+      } else {
+        scheduleRefresh();
+      }
+    })
+    .subscribe();
+  const cleanup = () => {
+    clearTimeout(assignmentsRefreshTimer);
+    if (channel) void client.removeChannel(channel);
+    channel = null;
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
+}
 
 function renderScheduleCards(assignments) {
   const gridContainer = document.getElementById("assignmentsGrid");

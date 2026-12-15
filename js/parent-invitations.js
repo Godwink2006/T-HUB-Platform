@@ -291,6 +291,7 @@ async function unlinkParentStudent(link, button) {
     }
 
     showParentInviteMessage(data.message || "Parent unlinked.", false, true);
+    await window.invalidateSupabaseReadCache?.();
     await loadParentLinks();
   } catch (error) {
     console.error("Unlink failed:", error);
@@ -356,6 +357,7 @@ async function sendParentInvitation(event) {
     }
 
     showParentInviteMessage(data.message, false, true);
+    await window.invalidateSupabaseReadCache?.();
     form.reset();
     const select = document.getElementById("parentStudentSelect");
     select.selectedIndex = 0;

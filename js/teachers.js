@@ -389,7 +389,8 @@ document.addEventListener("DOMContentLoaded", () => {
         showToast("Teacher created successfully!", "success");
         teacherForm.reset();
         hideAddModal();
-        loadTeachers();
+        await window.invalidateSupabaseReadCache?.();
+        await loadTeachers();
       } catch (err) {
         showTeacherError(err, "create");
       } finally {
@@ -854,7 +855,8 @@ if (editTeacherForm) {
 
       showToast("Teacher updated successfully!", "success");
       hideEditModal();
-      loadTeachers();
+      await window.invalidateSupabaseReadCache?.();
+      await loadTeachers();
     } catch (err) {
       showTeacherError(err, err.teacherAction || "update");
     } finally {

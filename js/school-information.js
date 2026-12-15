@@ -1,5 +1,8 @@
 let originalSchoolData = {};
 let schoolInformationUser = null;
+let schoolInformationSchoolId = null;
+let schoolInformationCacheKey = null;
+let schoolInformationChannel = null;
 
 async function compressImageToBlob(file, maxWidth = 800, quality = 0.7) {
   return new Promise((resolve, reject) => {
@@ -208,14 +211,7 @@ async function loadSchoolProfile() {
     const user = schoolInformationUser;
     if (!user) return;
 
-    const { data: userProfile, error: profileError } = await supabaseClient
-      .from("profiles")
-      .select("school_id")
-      .eq("id", user.id)
-      .single();
-    if (profileError) throw profileError;
-
-    if (!userProfile?.school_id) {
+    if (!schoolInformationSchoolId) {
       showSchoolInformationMessage("Your account is not linked to a school.", "error");
       return;
     }
@@ -223,41 +219,114 @@ async function loadSchoolProfile() {
     const { data, error } = await supabaseClient
       .from("schools")
       .select("*")
-      .eq("id", userProfile.school_id)
+      .eq("id", schoolInformationSchoolId)
       .maybeSingle();
 
     if (error) throw error;
 
     if (data) {
-      existingRecordId = data.id;
-
-      const logoImg = document.getElementById("schoolLogoPreview");
-      if (logoImg && data.logo_url) {
-        logoImg.src = data.logo_url;
-      }
-
-      setValue("schoolName", data.school_name);
-      setValue("schoolMotto", data.school_motto);
-      setValue("schoolEmail", data.email);
-      setValue("alternativePhone", data.alternative_phone);
-      setValue("schoolWebsite", data.website);
-      setValue("schoolAddress", data.address);
-      setValue("schoolCity", data.city);
-      setValue("schoolCountry", data.country);
-
-      setValue("principalName", data.principal_name);
-      setValue("principalEmail", data.principal_email);
-      setValue("principalPhone", data.principal_phone);
-
-      setValue("schoolType", data.school_type);
-      setValue("educationLevel", data.education_level);
+      applySchoolProfile(data);
+      window.PageDataCache?.set(schoolInformationCacheKey, data);
     }
-
-    originalSchoolData = { ...data };
   } catch (err) {
     console.error("Error loading school profile:", err);
     showSchoolInformationMessage(schoolInformationErrorMessage(err), "error");
   }
+}
+
+function applySchoolProfile(data) {
+  if (!data) return;
+  existingRecordId = data.id;
+  const logoImg = document.getElementById("schoolLogoPreview");
+  if (logoImg && data.logo_url) logoImg.src = data.logo_url;
+  setValue("schoolName", data.school_name);
+  setValue("schoolMotto", data.school_motto);
+  setValue("schoolEmail", data.email);
+  setValue("alternativePhone", data.alternative_phone);
+  setValue("schoolWebsite", data.website);
+  setValue("schoolAddress", data.address);
+  setValue("schoolCity", data.city);
+  setValue("schoolCountry", data.country);
+  setValue("principalName", data.principal_name);
+  setValue("principalEmail", data.principal_email);
+  setValue("principalPhone", data.principal_phone);
+  setValue("schoolType", data.school_type);
+  setValue("educationLevel", data.education_level);
+  originalSchoolData = { ...data };
+}
+
+function subscribeToSchoolInformationChanges(userId, schoolId) {
+  const client = window.supabaseClient || supabaseClient;
+  if (!client || typeof client.channel !== "function" || schoolInformationChannel) return;
+  schoolInformationChannel = client
+    .channel(`school-information:${userId}:${schoolId}`)
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "schools", filter: `id=eq.${schoolId}`,
+    }, () => { void loadSchoolProfile(); })
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${userId}`,
+    }, async () => {
+      try {
+        const access = await checkAdminAuth();
+        schoolInformationUser = access.user;
+        if (access.isGraduatedStudent) {
+          window.PageDataCache?.remove(schoolInformationCacheKey);
+          const form = document.getElementById("schoolInformationForm") || document.querySelector("form");
+          if (form) form.style.display = "none";
+          document.getElementById("schoolInformationPage")?.classList.add("graduated-school-access");
+          showSchoolInformationMessage("School Information is unavailable because your enrollment is marked as graduated or transferred. Contact your school administrator if you think this is a mistake.");
+          return;
+        }
+        const nextSchoolId = access.profile?.school_id;
+        if (!nextSchoolId) {
+          window.PageDataCache?.remove(schoolInformationCacheKey);
+          const form = document.getElementById("schoolInformationForm") || document.querySelector("form");
+          if (form) form.style.display = "none";
+          showSchoolInformationMessage("Your account is not linked to a school.", "error");
+          return;
+        }
+        if (nextSchoolId && nextSchoolId !== schoolInformationSchoolId) {
+          void client.removeChannel(schoolInformationChannel);
+          schoolInformationChannel = null;
+          schoolInformationSchoolId = nextSchoolId;
+          schoolInformationCacheKey = `school-information:${access.user.id}:${nextSchoolId}`;
+          const cached = window.PageDataCache?.get(schoolInformationCacheKey);
+          if (cached) applySchoolProfile(cached);
+          subscribeToSchoolInformationChanges(access.user.id, nextSchoolId);
+          void loadSchoolProfile();
+        } else if (!access.isAdmin) {
+          disableFormInputs(document.getElementById("schoolInformationForm") || document.querySelector("form"));
+        }
+      } catch (error) {
+        disableFormInputs(document.getElementById("schoolInformationForm") || document.querySelector("form"));
+        showSchoolInformationMessage(schoolInformationErrorMessage(error), "error");
+      }
+    })
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "student_enrollments", filter: `student_id=eq.${userId}`,
+    }, async () => {
+      try {
+        const access = await checkAdminAuth();
+        if (access.isGraduatedStudent) {
+          window.PageDataCache?.remove(schoolInformationCacheKey);
+          const form = document.getElementById("schoolInformationForm") || document.querySelector("form");
+          if (form) form.style.display = "none";
+          document.getElementById("schoolInformationPage")?.classList.add("graduated-school-access");
+          showSchoolInformationMessage("School Information is unavailable because your enrollment is marked as graduated or transferred. Contact your school administrator if you think this is a mistake.");
+        }
+      } catch (error) {
+        disableFormInputs(document.getElementById("schoolInformationForm") || document.querySelector("form"));
+        showSchoolInformationMessage(schoolInformationErrorMessage(error), "error");
+      }
+    })
+    .subscribe();
+  const cleanup = () => {
+    if (!schoolInformationChannel) return;
+    void client.removeChannel(schoolInformationChannel);
+    schoolInformationChannel = null;
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
 }
 
 async function handleFormSubmit() {
@@ -459,6 +528,7 @@ async function handleFormSubmit() {
       existingRecordId = savedRecord.id;
 
       originalSchoolData = { ...savedRecord };
+      window.PageDataCache?.set(schoolInformationCacheKey, savedRecord);
       uploadedLogoPath = null;
     }
 
@@ -578,6 +648,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       "School Information is unavailable because your enrollment is marked as graduated or transferred. Contact your school administrator if you think this is a mistake.",
     );
     return;
+  }
+
+  schoolInformationSchoolId = access.profile?.school_id || null;
+  if (schoolInformationSchoolId && access.user) {
+    schoolInformationCacheKey = `school-information:${access.user.id}:${schoolInformationSchoolId}`;
+    const cachedSchool = window.PageDataCache?.get(schoolInformationCacheKey);
+    if (cachedSchool) {
+      applySchoolProfile(cachedSchool);
+      if (loader) loader.style.display = "none";
+      if (form) form.classList.add("auth-ready");
+    }
+    subscribeToSchoolInformationChanges(access.user.id, schoolInformationSchoolId);
   }
 
   await loadSchoolProfile();

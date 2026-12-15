@@ -775,7 +775,8 @@ document.addEventListener("DOMContentLoaded", () => {
           showToast("Student created successfully!", "success");
         }
         if (typeof hideStudentModal === "function") hideStudentModal();
-        if (typeof loadStudentsTable === "function") loadStudentsTable();
+        await window.invalidateSupabaseReadCache?.();
+        if (typeof loadStudentsTable === "function") await loadStudentsTable();
       } catch (err) {
         showStudentError(err, "create");
       } finally {
@@ -890,6 +891,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const warning = Array.isArray(data.warnings) ? data.warnings.join(" ") : "";
         showToast(warning || "Student and linked records deleted.", warning ? "error" : "success");
       }
+      await window.invalidateSupabaseReadCache?.();
       await loadStudentsTable();
     } catch (error) {
       showStudentError(error, "delete");
@@ -904,6 +906,7 @@ const STUDENTS_PAGE_SIZE = 30;
 let studentsOffset = 0;
 let studentsHasMore = false;
 let studentsLoading = false;
+let studentsReloadRequested = false;
 
 async function loadStudentsTable(options = {}) {
   const tableBody = document.getElementById("studentsTableBody");
@@ -911,7 +914,11 @@ async function loadStudentsTable(options = {}) {
   const append = options.append === true;
   const nextButton = document.getElementById("nextStudentsPage");
 
-  if (studentsLoading || (append && !studentsHasMore)) return;
+  if (studentsLoading) {
+    if (!append) studentsReloadRequested = true;
+    return;
+  }
+  if (append && !studentsHasMore) return;
   studentsLoading = true;
 
   if (!append) {
@@ -1026,6 +1033,10 @@ async function loadStudentsTable(options = {}) {
       nextButton.disabled = false;
       nextButton.textContent = "Next";
     }
+    if (studentsReloadRequested) {
+      studentsReloadRequested = false;
+      queueMicrotask(() => { void loadStudentsTable(); });
+    }
   }
 }
 
@@ -1033,6 +1044,37 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("nextStudentsPage")
     ?.addEventListener("click", () => loadStudentsTable({ append: true }));
+});
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const authContext = await window.getAuthContext?.();
+  const schoolId = authContext?.profile?.school_id;
+  if (!authContext?.user?.id || !schoolId) return;
+
+  const client = window.supabaseClient || supabaseClient;
+  if (typeof client.channel !== "function") return;
+  let refreshTimer = null;
+  const refresh = () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(async () => {
+      await window.invalidateSupabaseReadCache?.();
+      await loadStudentsTable();
+    }, 150);
+  };
+  const channel = client.channel(`students-list:${schoolId}`)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "students", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "profiles", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .subscribe();
+  const cleanup = () => {
+    clearTimeout(refreshTimer);
+    void client.removeChannel(channel);
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
 });
 
 const formatDate = (dateString) => {
@@ -1386,11 +1428,12 @@ document.addEventListener("DOMContentLoaded", () => {
           throw new Error(data.message || "Failed to update student.");
         }
 
+        await window.invalidateSupabaseReadCache?.();
         if (typeof showToast === "function") {
           showToast("Student updated successfully!", "success");
         }
         closeEditStudentModal();
-        if (typeof loadStudentsTable === "function") loadStudentsTable();
+        if (typeof loadStudentsTable === "function") await loadStudentsTable();
       } catch (err) {
         showStudentError(err, "update");
       } finally {
@@ -1624,6 +1667,8 @@ async function invokeCreateStudentApi(payload, accessToken) {
   if (data && !data.success) {
     throw new Error(data.message || "Failed to create student.");
   }
+
+  await window.invalidateSupabaseReadCache?.();
 
   return data;
 }

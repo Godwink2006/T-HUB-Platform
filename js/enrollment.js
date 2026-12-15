@@ -1076,6 +1076,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
+      await window.invalidateSupabaseReadCache?.();
       showToast(
         "Successfully promoted student(s) to Grade 10 and generated portal accounts!",
         "success",
@@ -1151,6 +1152,7 @@ document.addEventListener("DOMContentLoaded", () => {
         throw new Error(data?.message || "Yearly promotion failed.");
       }
 
+      await window.invalidateSupabaseReadCache?.();
       showToast(
         "Student promoted to Grade 10 for the new academic year.",
         "success",

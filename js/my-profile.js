@@ -9,6 +9,8 @@ const DEFAULT_AVATAR =
 let currentProfileData = null;
 let myProfileDetailsReadOnly = false;
 let removeProfilePhotoRequested = false;
+let myProfileCacheKey = null;
+let myProfileChannel = null;
 
 function getMyProfileErrorMessage(error, context = "profile", action = "update") {
   const code = String(error?.code || "").toLowerCase();
@@ -83,7 +85,7 @@ function showMyProfileError(error, context = "profile", action = "update") {
   return message;
 }
 
-async function loadMyProfile() {
+async function loadMyProfile({ silent = false } = {}) {
   try {
     const { data, error: authError } = await supabaseClient.auth.getUser();
     if (authError) throw authError;
@@ -94,6 +96,15 @@ async function loadMyProfile() {
       return;
     }
 
+    myProfileCacheKey = `my-profile:${user.id}`;
+    const cachedProfile = window.PageDataCache?.get(myProfileCacheKey);
+    if (cachedProfile && typeof cachedProfile === "object") {
+      currentProfileData = { ...cachedProfile, email: user.email || cachedProfile.email || "" };
+      populateProfileForm(currentProfileData);
+      checkProfileChanges();
+    }
+    subscribeToMyProfileChanges(user.id);
+
     const { data: profile, error } = await supabaseClient
       .from("profiles")
       .select("photo_url, full_name, email, phone_number")
@@ -101,7 +112,7 @@ async function loadMyProfile() {
       .single();
 
     if (error) {
-      showMyProfileError(error, "profile", "load");
+      if (!silent || !cachedProfile) showMyProfileError(error, "profile", "load");
       return;
     }
 
@@ -117,12 +128,68 @@ async function loadMyProfile() {
       photoUrl: avatarUrl,
     };
 
+    window.PageDataCache?.set(myProfileCacheKey, currentProfileData);
     populateProfileForm(currentProfileData);
 
     checkProfileChanges();
   } catch (error) {
-    showMyProfileError(error, "profile", "load");
+    if (!silent || !currentProfileData) showMyProfileError(error, "profile", "load");
   }
+}
+
+function subscribeToMyProfileChanges(userId) {
+  const client = window.supabaseClient || supabaseClient;
+  if (!client || typeof client.channel !== "function" || myProfileChannel) return;
+  myProfileChannel = client
+    .channel(`my-profile:${userId}`)
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${userId}`,
+    }, () => { void loadMyProfile({ silent: true }); })
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "student_enrollments", filter: `student_id=eq.${userId}`,
+    }, async () => {
+      const authContext = await window.getAuthContext?.(true);
+      let enrollmentQuery = client
+        .from("student_enrollments")
+        .select("enrollment_status")
+        .eq("student_id", userId);
+      if (authContext?.profile?.school_id) {
+        enrollmentQuery = enrollmentQuery.eq("school_id", authContext.profile.school_id);
+      }
+      const { data, error } = await enrollmentQuery;
+      if (error) return;
+      const restricted = (data || []).some((record) =>
+        ["graduated", "transferred", "transfered"].includes(
+          String(record.enrollment_status || "").trim().toLowerCase(),
+        ),
+      );
+      if (restricted) applyMyProfileReadOnlyState();
+    })
+    .subscribe();
+  const cleanup = () => {
+    if (!myProfileChannel) return;
+    void client.removeChannel(myProfileChannel);
+    myProfileChannel = null;
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
+}
+
+function applyMyProfileReadOnlyState() {
+  myProfileDetailsReadOnly = true;
+  document.getElementById("profileInformationSection")?.classList.add("graduated-profile-readonly");
+  const notice = document.getElementById("profileInformationNotice");
+  if (notice) {
+    notice.textContent = "Your enrollment is marked as graduated or transferred. Profile details are read-only; you can still change your password below.";
+    notice.hidden = false;
+  }
+  ["fullName", "emailAddress", "phoneNumber", "myProfilePhoto"].forEach((id) => {
+    const field = document.getElementById(id);
+    if (field) field.disabled = true;
+  });
+  document.getElementById("saveProfileInfo")?.style.setProperty("display", "none", "important");
+  document.getElementById("resetProfileInfo")?.style.setProperty("display", "none", "important");
+  document.getElementById("profilePhotoActions")?.style.setProperty("display", "none", "important");
 }
 
 function populateProfileForm(data) {
@@ -439,7 +506,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (updateError) throw updateError;
 
         removeProfilePhotoRequested = false;
-        if (currentProfileData) currentProfileData.photoUrl = DEFAULT_AVATAR;
+        if (currentProfileData) {
+          currentProfileData.photoUrl = DEFAULT_AVATAR;
+          window.PageDataCache?.set(myProfileCacheKey, currentProfileData);
+        }
         if (avatarImg) avatarImg.src = DEFAULT_AVATAR;
         showToast("Profile photo deleted.", "success");
       } catch (err) {

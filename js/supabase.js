@@ -192,6 +192,13 @@ async function clearPersistentSupabaseResponses() {
     }
 }
 
+window.invalidateSupabaseReadCache = async function () {
+    supabaseCacheGeneration += 1;
+    supabaseReadCache.clear();
+    supabaseReadInflight.clear();
+    await clearPersistentSupabaseResponses();
+};
+
 function refreshPersistentSupabaseResponse(request, memoryKey, persistentKey, generation) {
     if (supabaseReadInflight.has(memoryKey)) return;
 
