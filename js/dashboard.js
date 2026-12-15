@@ -4,6 +4,8 @@ const customDate = document.querySelector(".custom-date");
 
 let dashboardAnnouncementSchoolId = null;
 let dashboardCanDeleteAnnouncements = false;
+let dashboardAnnouncementsChannel = null;
+let dashboardAnnouncementsRefreshTimer = null;
 let resolveAnnouncementDeleteConfirmation = null;
 let announcementDeleteFocusReturn = null;
 let dashboardAvailabilityCheck = null;
@@ -557,7 +559,8 @@ function settleDashboardWidgetsForAccessIssue() {
   }
 }
 
-async function loadDashboardAnnouncements() {
+async function loadDashboardAnnouncements(options = {}) {
+  const silent = options.silent === true;
   const previewContainer = document.querySelector(".announcement-preview");
   const openAnnouncementBtn = document.getElementById("openAnnouncementModal");
   const openClassBtn = document.getElementById("class-dashboard-card");
@@ -572,7 +575,7 @@ async function loadDashboardAnnouncements() {
   const welcomeText = document.getElementById("welcomeUserText");
   if (!previewContainer) return;
 
-  previewContainer.innerHTML = `
+  if (!silent) previewContainer.innerHTML = `
 
      <div class="dashboard-announcements-loading">
         <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
@@ -618,6 +621,7 @@ async function loadDashboardAnnouncements() {
 
     dashboardAnnouncementSchoolId = profile.school_id;
     dashboardCanDeleteAnnouncements = profile.role === "admin";
+    subscribeToDashboardAnnouncementChanges(profile.school_id);
 
     if (welcomeText) {
       welcomeText.textContent = `Welcome back, ${profile.full_name || "User"}`;
@@ -717,6 +721,7 @@ async function loadDashboardAnnouncements() {
       .join("");
   } catch (err) {
     console.error("Error loading announcements:", err);
+    if (silent) return;
     const message = err.dashboardMessage || getDashboardErrorMessage(
       err,
       "load announcements",
@@ -735,6 +740,41 @@ async function loadDashboardAnnouncements() {
       );
     }
   }
+}
+
+function subscribeToDashboardAnnouncementChanges(schoolId) {
+  const client = window.supabaseClient;
+  if (!client || !schoolId || typeof client.channel !== "function") return;
+  if (dashboardAnnouncementsChannel) return;
+
+  dashboardAnnouncementsChannel = client
+    .channel(`dashboard-announcements:${schoolId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "announcements",
+        filter: `school_id=eq.${schoolId}`,
+      },
+      () => {
+        clearTimeout(dashboardAnnouncementsRefreshTimer);
+        dashboardAnnouncementsRefreshTimer = setTimeout(async () => {
+          await window.invalidateSupabaseReadCache?.();
+          await loadDashboardAnnouncements({ silent: true });
+        }, 150);
+      },
+    )
+    .subscribe();
+
+  const cleanup = () => {
+    clearTimeout(dashboardAnnouncementsRefreshTimer);
+    if (!dashboardAnnouncementsChannel) return;
+    void client.removeChannel(dashboardAnnouncementsChannel);
+    dashboardAnnouncementsChannel = null;
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
 }
 
 function closeAnnouncementDeleteConfirmation(confirmed) {

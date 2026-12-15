@@ -538,6 +538,11 @@ const LIBRARY_BOOKS_PAGE_SIZE = 30;
 let libraryBooksOffset = 0;
 let libraryBooksHasMore = false;
 let libraryBooksLoading = false;
+let libraryBooksReloadRequested = false;
+let libraryBooksCacheKey = null;
+let librarySchoolId = null;
+let libraryBooksRealtimeChannel = null;
+let libraryBooksRealtimeTimer = null;
 let loadedLibraryBooks = [];
 let canDeleteLibraryBooks = false;
 let pendingLibraryBookDelete = null;
@@ -571,28 +576,33 @@ async function loadBooksTable(options = {}) {
   const tableBody = document.getElementById("booksTableBody");
   if (!tableBody) return;
   const append = options.append === true;
+  const silent = options.silent === true;
   const nextButton = document.getElementById("nextLibraryBooksPage");
 
-  if (libraryBooksLoading || (append && !libraryBooksHasMore)) return;
+  if (libraryBooksLoading) {
+    if (!append) libraryBooksReloadRequested = true;
+    return;
+  }
+  if (append && !libraryBooksHasMore) return;
   libraryBooksLoading = true;
 
   if (!append) {
     libraryBooksOffset = 0;
     libraryBooksHasMore = false;
-    loadedLibraryBooks = [];
+    if (!silent) loadedLibraryBooks = [];
     if (nextButton) {
       nextButton.hidden = true;
       nextButton.disabled = false;
       nextButton.textContent = "Next";
     }
-    renderTableLoading();
+    if (!silent) renderTableLoading();
   } else if (nextButton) {
     nextButton.disabled = true;
     nextButton.textContent = "Loading...";
   }
 
   try {
-    const { data: page, error } = await window.supabaseClient
+    let booksQuery = window.supabaseClient
       .from("books")
       .select(
         `
@@ -603,8 +613,12 @@ async function loadBooksTable(options = {}) {
       `,
       )
       .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(libraryBooksOffset, libraryBooksOffset + LIBRARY_BOOKS_PAGE_SIZE);
+      .order("id", { ascending: false });
+    if (librarySchoolId) booksQuery = booksQuery.eq("school_id", librarySchoolId);
+    const { data: page, error } = await booksQuery.range(
+      libraryBooksOffset,
+      libraryBooksOffset + LIBRARY_BOOKS_PAGE_SIZE,
+    );
 
     if (error) throw error;
 
@@ -613,6 +627,14 @@ async function loadBooksTable(options = {}) {
     libraryBooksHasMore = books.length > LIBRARY_BOOKS_PAGE_SIZE;
 
     if (!append && visibleBooks.length === 0) {
+      loadedLibraryBooks = [];
+      libraryBooksOffset = 0;
+      libraryBooksHasMore = false;
+      window.PageDataCache?.set(libraryBooksCacheKey, {
+        books: [],
+        borrowings: [],
+        hasMore: false,
+      });
       tableBody.innerHTML = `
         <tr>
           <td colspan="9" style="text-align: center; padding: 20px; color: #666;">
@@ -632,53 +654,29 @@ async function loadBooksTable(options = {}) {
     if (borrowError) throw borrowError;
 
     libraryBooksOffset += visibleBooks.length;
-    loadedLibraryBooks = append
-      ? loadedLibraryBooks.concat(visibleBooks)
-      : visibleBooks;
-
-    const departmentFilter = document.getElementById("libraryDepartmentFilter");
-    const selectedDepartment = departmentFilter?.value || "";
-    if (departmentFilter) {
-      const departmentNames = [
-        ...new Set(
-          loadedLibraryBooks
-            .map((book) => book.departments?.name)
-            .filter((name) => typeof name === "string" && name.trim()),
-        ),
-      ].sort((a, b) => a.localeCompare(b));
-
-      departmentFilter.replaceChildren(new Option("All Departments", ""));
-      departmentNames.forEach((name) => {
-        departmentFilter.appendChild(new Option(name, name));
+    renderLibraryBookPage(visibleBooks, allBorrowings || [], append);
+    if (!append) {
+      window.PageDataCache?.set(libraryBooksCacheKey, {
+        books: visibleBooks,
+        borrowings: allBorrowings || [],
+        hasMore: libraryBooksHasMore,
       });
-      if (departmentNames.includes(selectedDepartment)) {
-        departmentFilter.value = selectedDepartment;
-      }
     }
-
-    // The initial load replaced the body with a loading row. Remove that row
-    // before inserting the first real page; append loads must keep prior rows.
-    if (!append) tableBody.replaceChildren();
-
-    visibleBooks.forEach((book) => {
-      const activeBorrowedCount = (allBorrowings || []).filter(
-        (borrowing) => borrowing.book_id === book.id,
-      ).length;
-      tableBody.appendChild(createLibraryBookRow(book, activeBorrowedCount));
-    });
-
-    applyLibraryBookFilters();
-    attachBookActionListeners();
   } catch (err) {
     console.error("Error loading books table:", err);
+    if (silent) libraryBooksOffset = loadedLibraryBooks.length;
     if (!append) {
-      renderLibraryErrorRow(
-        tableBody,
-        libraryErrorMessage(err, "load"),
-        () => loadBooksTable(),
-      );
+      if (!silent) {
+        renderLibraryErrorRow(
+          tableBody,
+          libraryErrorMessage(err, "load"),
+          () => loadBooksTable(),
+        );
+      } else if (typeof showToast === "function") {
+        showToast(libraryErrorMessage(err, "load"), "error");
+      }
     }
-    if (typeof showToast === "function") {
+    if (!silent && typeof showToast === "function") {
       showToast(libraryErrorMessage(err, "load"), "error");
     }
   } finally {
@@ -688,7 +686,95 @@ async function loadBooksTable(options = {}) {
       nextButton.disabled = false;
       nextButton.textContent = "Next";
     }
+    if (libraryBooksReloadRequested) {
+      libraryBooksReloadRequested = false;
+      queueMicrotask(() => {
+        void loadBooksTable({ silent: true });
+      });
+    }
   }
+}
+
+function renderLibraryBookPage(books, borrowings, append = false) {
+  const tableBody = document.getElementById("booksTableBody");
+  if (!tableBody) return;
+  loadedLibraryBooks = append
+    ? loadedLibraryBooks.concat(books)
+    : books.slice();
+  libraryBooksOffset = loadedLibraryBooks.length;
+
+  const departmentFilter = document.getElementById("libraryDepartmentFilter");
+  const selectedDepartment = departmentFilter?.value || "";
+  if (departmentFilter) {
+    const departmentNames = [
+      ...new Set(
+        loadedLibraryBooks
+          .map((book) => book.departments?.name)
+          .filter((name) => typeof name === "string" && name.trim()),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+    departmentFilter.replaceChildren(new Option("All Departments", ""));
+    departmentNames.forEach((name) => departmentFilter.appendChild(new Option(name, name)));
+    if (departmentNames.includes(selectedDepartment)) departmentFilter.value = selectedDepartment;
+  }
+
+  if (!append) tableBody.replaceChildren();
+  if (!append && books.length === 0) {
+    tableBody.innerHTML = `
+      <tr>
+        <td colspan="9" style="text-align: center; padding: 20px; color: #666;">
+          No books found in the library inventory.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+  books.forEach((book) => {
+    const activeBorrowedCount = borrowings.filter(
+      (borrowing) => borrowing.book_id === book.id,
+    ).length;
+    tableBody.appendChild(createLibraryBookRow(book, activeBorrowedCount));
+  });
+  applyLibraryBookFilters();
+  attachBookActionListeners();
+}
+
+function restoreCachedLibraryBooks(snapshot) {
+  if (!Array.isArray(snapshot?.books)) return false;
+  libraryBooksHasMore = snapshot.hasMore === true;
+  renderLibraryBookPage(snapshot.books, snapshot.borrowings || []);
+  const nextButton = document.getElementById("nextLibraryBooksPage");
+  if (nextButton) nextButton.hidden = !libraryBooksHasMore;
+  return true;
+}
+
+function subscribeToLibraryBookChanges(schoolId) {
+  const client = window.supabaseClient;
+  if (!client || !schoolId || typeof client.channel !== "function" || libraryBooksRealtimeChannel) return;
+  const refresh = () => {
+    clearTimeout(libraryBooksRealtimeTimer);
+    libraryBooksRealtimeTimer = setTimeout(async () => {
+      window.PageDataCache?.remove(libraryBooksCacheKey);
+      await window.invalidateSupabaseReadCache?.();
+      await loadBooksTable({ silent: true });
+    }, 150);
+  };
+  libraryBooksRealtimeChannel = client.channel(`library-books:${schoolId}`)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "books", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "book_borrowings", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .subscribe();
+  const cleanup = () => {
+    clearTimeout(libraryBooksRealtimeTimer);
+    if (!libraryBooksRealtimeChannel) return;
+    void client.removeChannel(libraryBooksRealtimeChannel);
+    libraryBooksRealtimeChannel = null;
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
 }
 
 function createLibraryBookRow(book, activeBorrowedCount = 0) {
@@ -1967,8 +2053,33 @@ document
   });
 
 document.addEventListener("DOMContentLoaded", () => {
+  window.bindPageRefreshButton?.("refreshLibraryBtn", async () => {
+    window.PageDataCache?.remove(libraryBooksCacheKey);
+    await loadBooksTable({ silent: true });
+  });
   document
     .getElementById("nextLibraryBooksPage")
     ?.addEventListener("click", () => loadBooksTable({ append: true }));
-  loadLibraryDeletePermission().finally(() => loadBooksTable());
+  void initializeLibraryPage();
 });
+
+async function initializeLibraryPage() {
+  let hasCachedBooks = false;
+  try {
+    const authContext = await window.getAuthContext?.();
+    const userId = authContext?.user?.id;
+    librarySchoolId = authContext?.profile?.school_id || null;
+    if (userId && librarySchoolId) {
+      libraryBooksCacheKey = `library-books:${userId}:${librarySchoolId}`;
+      hasCachedBooks = restoreCachedLibraryBooks(
+        window.PageDataCache?.get(libraryBooksCacheKey),
+      );
+      subscribeToLibraryBookChanges(librarySchoolId);
+    }
+  } catch (error) {
+    console.error("Could not initialize the library cache:", error);
+  }
+
+  await loadLibraryDeletePermission();
+  await loadBooksTable({ silent: hasCachedBooks });
+}

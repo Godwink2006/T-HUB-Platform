@@ -2708,27 +2708,40 @@ const ENROLLMENTS_PAGE_SIZE = 30;
 let enrollmentOffset = 0;
 let enrollmentHasMore = false;
 let enrollmentIsLoading = false;
+let enrollmentReloadRequested = false;
 let loadedEnrollments = [];
+let enrollmentCacheKey = null;
+let enrollmentUserId = null;
+let enrollmentSchoolId = null;
+let enrollmentRealtimeChannel = null;
+let enrollmentRealtimeTimer = null;
 
 async function loadStudentEnrollments(options = {}) {
   const tbody = document.getElementById("studentTableBody");
   if (!tbody) return;
   const append = options.append === true;
+  const silent = options.silent === true;
   const nextButton = document.getElementById("nextEnrollmentsPage");
 
-  if (enrollmentIsLoading || (append && !enrollmentHasMore)) return;
+  if (enrollmentIsLoading) {
+    if (!append) enrollmentReloadRequested = options;
+    return;
+  }
+  if (append && !enrollmentHasMore) return;
   enrollmentIsLoading = true;
 
   if (!append) {
     enrollmentOffset = 0;
-    enrollmentHasMore = false;
-    loadedEnrollments = [];
+    if (!silent) {
+      enrollmentHasMore = false;
+      loadedEnrollments = [];
+    }
     if (nextButton) {
       nextButton.hidden = true;
       nextButton.disabled = false;
       nextButton.textContent = "Next";
     }
-    tbody.innerHTML =
+    if (!silent) tbody.innerHTML =
       '<tr><td colspan="6" style="text-align: center;">Loading enrollment records...</td></tr>';
   } else if (nextButton) {
     nextButton.disabled = true;
@@ -2744,6 +2757,12 @@ async function loadStudentEnrollments(options = {}) {
       document.getElementById("filterClass")?.value || "";
     const selectedStatus =
       document.getElementById("filterStatus")?.value || "";
+    enrollmentCacheKey = getEnrollmentCacheKey({
+      selectedYearId,
+      selectedTermId,
+      selectedClassId,
+      selectedStatus,
+    });
 
     let enrollQuery = supabaseClient
       .from("student_enrollments")
@@ -2761,6 +2780,8 @@ async function loadStudentEnrollments(options = {}) {
         academic_years (year_label),
         terms (name)
       `);
+
+    if (enrollmentSchoolId) enrollQuery = enrollQuery.eq("school_id", enrollmentSchoolId);
 
     if (selectedYearId) {
       enrollQuery = enrollQuery.eq("academic_year_id", selectedYearId);
@@ -2787,6 +2808,14 @@ async function loadStudentEnrollments(options = {}) {
     enrollmentOffset += visibleEnrollments.length;
 
     if (!append && visibleEnrollments.length === 0) {
+      loadedEnrollments = [];
+      enrollmentOffset = 0;
+      enrollmentHasMore = false;
+      window.PageDataCache?.set(enrollmentCacheKey, {
+        enrollments: [],
+        studentCodes: {},
+        hasMore: false,
+      });
       tbody.innerHTML =
         '<tr><td colspan="6" style="text-align: center;">No enrollments match the selected filters.</td></tr>';
       const resultCount = document.getElementById("enrollmentResultCount");
@@ -2814,33 +2843,65 @@ async function loadStudentEnrollments(options = {}) {
       }
     }
 
-    loadedEnrollments = append
-      ? loadedEnrollments.concat(visibleEnrollments)
-      : visibleEnrollments;
+    renderEnrollmentPage(visibleEnrollments, studentCodesById, append);
+    if (!append) {
+      window.PageDataCache?.set(enrollmentCacheKey, {
+        enrollments: visibleEnrollments,
+        studentCodes: Object.fromEntries(studentCodesById),
+        hasMore: enrollmentHasMore,
+      });
+    }
+  } catch (err) {
+    console.error("Error loading enrollment table:", err);
+    if (silent) enrollmentOffset = loadedEnrollments.length;
+    if (!append && !silent) {
+      renderEnrollmentLoadError(
+        tbody,
+        enrollmentErrorMessage(err, "load"),
+        () => loadStudentEnrollments(),
+      );
+    } else if (typeof showToast === "function") {
+      showToast(enrollmentErrorMessage(err, "load"), "error");
+    }
+  } finally {
+    enrollmentIsLoading = false;
+    if (nextButton) {
+      nextButton.hidden = !enrollmentHasMore;
+      nextButton.disabled = false;
+      nextButton.textContent = "Next";
+    }
+    if (enrollmentReloadRequested) {
+      const reloadOptions = enrollmentReloadRequested;
+      enrollmentReloadRequested = false;
+      queueMicrotask(() => { void loadStudentEnrollments(reloadOptions); });
+    }
+  }
+}
 
-    const rowsHTML = visibleEnrollments
-      .map((enr) => {
-        const studentName =
-          enr.student_name_snapshot ||
-          enr.profiles?.full_name ||
-          "Unknown Student";
-        const studentPhoto = escapeHtml(
-          enr.profiles?.photo_url || window.DEFAULT_PROFILE_AVATAR || "",
-        );
-        const studentCode =
-          enr.student_code_snapshot ||
-          studentCodesById.get(enr.student_id) ||
-          "";
-        const enrollmentStatus = enr.enrollment_status || "Normal";
-        const className = enr.classes?.name || "N/A";
-        const academicYearName = enr.academic_years?.year_label || "N/A";
-        const termName = enr.terms?.name || "N/A";
-        const searchText = `${studentName} ${className} ${academicYearName} ${termName} ${enrollmentStatus}`;
-        const statusClass = enrollmentStatus
-          .toLowerCase()
-          .replace(/[^a-z0-9_-]/g, "-");
+function renderEnrollmentPage(enrollments, studentCodesById = new Map(), append = false) {
+  const tbody = document.getElementById("studentTableBody");
+  if (!tbody) return;
+  loadedEnrollments = append
+    ? loadedEnrollments.concat(enrollments)
+    : enrollments.slice();
 
-        return `
+  const rowsHTML = enrollments
+    .map((enr) => {
+      const studentName = enr.student_name_snapshot || enr.profiles?.full_name || "Unknown Student";
+      const studentPhoto = escapeHtml(
+        enr.profiles?.photo_url || window.DEFAULT_PROFILE_AVATAR || "",
+      );
+      const studentCode = enr.student_code_snapshot || studentCodesById.get(enr.student_id) || "";
+      const enrollmentStatus = enr.enrollment_status || "Normal";
+      const className = enr.classes?.name || "N/A";
+      const academicYearName = enr.academic_years?.year_label || "N/A";
+      const termName = enr.terms?.name || "N/A";
+      const searchText = `${studentName} ${className} ${academicYearName} ${termName} ${enrollmentStatus}`;
+      const statusClass = enrollmentStatus
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, "-");
+
+      return `
         <tr
           data-enrollment-row
           data-search="${escapeHtml(searchText.toLowerCase())}"
@@ -2871,34 +2932,12 @@ async function loadStudentEnrollments(options = {}) {
           <td><span class="status-badge ${statusClass}">${escapeHtml(enrollmentStatus)}</span></td>
         </tr>
       `;
-      })
-      .join("");
+    })
+    .join("");
 
-    if (append) {
-      tbody.insertAdjacentHTML("beforeend", rowsHTML);
-    } else {
-      tbody.innerHTML = rowsHTML;
-    }
-    window.applyEnrollmentFilters();
-  } catch (err) {
-    console.error("Error loading enrollment table:", err);
-    if (!append) {
-      renderEnrollmentLoadError(
-        tbody,
-        enrollmentErrorMessage(err, "load"),
-        () => loadStudentEnrollments(),
-      );
-    } else if (typeof showToast === "function") {
-      showToast(enrollmentErrorMessage(err, "load"), "error");
-    }
-  } finally {
-    enrollmentIsLoading = false;
-    if (nextButton) {
-      nextButton.hidden = !enrollmentHasMore;
-      nextButton.disabled = false;
-      nextButton.textContent = "Next";
-    }
-  }
+  if (append) tbody.insertAdjacentHTML("beforeend", rowsHTML);
+  else tbody.innerHTML = rowsHTML;
+  window.applyEnrollmentFilters();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -3093,11 +3132,93 @@ async function loadEnrollmentFilterLookups() {
   }
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
+function getEnrollmentCacheKey(filters = {}) {
+  if (!enrollmentUserId || !enrollmentSchoolId) return null;
+  return [
+    "enrollments",
+    enrollmentUserId,
+    enrollmentSchoolId,
+    filters.selectedYearId || "all-years",
+    filters.selectedTermId || "all-terms",
+    filters.selectedClassId || "all-classes",
+    filters.selectedStatus || "all-statuses",
+  ].join(":");
+}
+
+function subscribeToEnrollmentChanges(schoolId) {
+  const client = window.supabaseClient || supabaseClient;
+  if (!client || !schoolId || typeof client.channel !== "function" || enrollmentRealtimeChannel) return;
+  const refresh = () => {
+    clearTimeout(enrollmentRealtimeTimer);
+    enrollmentRealtimeTimer = setTimeout(async () => {
+      window.PageDataCache?.remove(enrollmentCacheKey);
+      await window.invalidateSupabaseReadCache?.();
+      await loadStudentEnrollments({ silent: true, skipCache: true });
+    }, 150);
+  };
+  enrollmentRealtimeChannel = client.channel(`enrollment-list:${schoolId}`)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "student_enrollments", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "students", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "profiles", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .subscribe();
+  const cleanup = () => {
+    clearTimeout(enrollmentRealtimeTimer);
+    if (!enrollmentRealtimeChannel) return;
+    void client.removeChannel(enrollmentRealtimeChannel);
+    enrollmentRealtimeChannel = null;
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
+}
+
+async function initializeEnrollmentPage() {
   try {
     await loadEnrollmentFilterLookups();
   } catch (err) {
     console.error("Error loading enrollment filters:", err);
   }
-  await loadStudentEnrollments();
+  let hasCachedEnrollments = false;
+  try {
+    const authContext = await window.getAuthContext?.();
+    enrollmentUserId = authContext?.user?.id || null;
+    enrollmentSchoolId = authContext?.profile?.school_id || null;
+    enrollmentCacheKey = getEnrollmentCacheKey({
+      selectedYearId: document.getElementById("filterAcademicYear")?.value || "",
+      selectedTermId: document.getElementById("filterSemester")?.value || "",
+      selectedClassId: document.getElementById("filterClass")?.value || "",
+      selectedStatus: document.getElementById("filterStatus")?.value || "",
+    });
+    const cached = window.PageDataCache?.get(enrollmentCacheKey);
+    if (Array.isArray(cached?.enrollments)) {
+      loadedEnrollments = cached.enrollments;
+      enrollmentOffset = cached.enrollments.length;
+      enrollmentHasMore = cached.hasMore === true;
+      renderEnrollmentPage(
+        cached.enrollments,
+        new Map(Object.entries(cached.studentCodes || {})),
+      );
+      const nextButton = document.getElementById("nextEnrollmentsPage");
+      if (nextButton) nextButton.hidden = !enrollmentHasMore;
+      hasCachedEnrollments = true;
+    }
+  } catch (error) {
+    console.error("Could not restore the enrollment cache:", error);
+  }
+
+  window.bindPageRefreshButton?.("refreshEnrollmentBtn", async () => {
+    window.PageDataCache?.remove(enrollmentCacheKey);
+    await loadStudentEnrollments({ silent: true, skipCache: true });
+  });
+  if (enrollmentSchoolId) subscribeToEnrollmentChanges(enrollmentSchoolId);
+  await loadStudentEnrollments({ silent: hasCachedEnrollments, skipCache: true });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  void initializeEnrollmentPage();
 });

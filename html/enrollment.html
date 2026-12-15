@@ -45,13 +45,18 @@
         <h1>Enrollment</h1>
         <p>Manage enrollment.</p>
 
-        <button
-          onclick="window.location.href = 'academics.html'"
-          class="back-academics-btn"
-        >
-          <i class="fa-solid fa-chevron-left"></i>
-          Back
-        </button>
+        <div class="page-header-actions">
+          <button id="refreshEnrollmentBtn" class="page-refresh-button" type="button" aria-label="Refresh enrollments" title="Refresh enrollments">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+          <button
+            onclick="window.location.href = 'academics.html'"
+            class="back-academics-btn"
+          >
+            <i class="fa-solid fa-chevron-left"></i>
+            Back
+          </button>
+        </div>
       </div>
     </header>
 

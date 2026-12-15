@@ -2,6 +2,9 @@ let parentInviteStudents = [];
 let parentInviteLinks = [];
 let offlineParentContacts = [];
 let parentInviteContext = { userId: null, schoolId: null };
+let parentInvitationsCacheKey = null;
+let parentInvitationsChannel = null;
+let parentInvitationsRefreshTimer = null;
 const PARENT_LINKS_PAGE_SIZE = 30;
 let parentLinksVisibleCount = PARENT_LINKS_PAGE_SIZE;
 let offlineParentsVisibleCount = PARENT_LINKS_PAGE_SIZE;
@@ -44,24 +47,20 @@ async function initializeParentInvitations() {
     }
 
     parentInviteContext = { userId: user.id, schoolId: profile.school_id };
-
-    const { data: students, error: studentsError } = await client
-      .from("students")
-      .select("id, student_id, profiles(full_name, photo_url)")
-      .eq("school_id", profile.school_id);
-    if (studentsError) throw studentsError;
-    parentInviteStudents = [...(students || [])].sort((a, b) =>
-      String(a.profiles?.full_name || "").localeCompare(
-        String(b.profiles?.full_name || ""),
-        undefined,
-        { sensitivity: "base" },
-      ),
-    );
-    renderParentInviteStudentOptions(select, search.value);
-    const offlineSelect = document.getElementById("offlineParentStudentSelect");
-    if (offlineSelect) {
-      renderParentInviteStudentOptions(offlineSelect, "");
+    parentInvitationsCacheKey = `parent-invitations:${user.id}:${profile.school_id}`;
+    const cached = window.PageDataCache?.get(parentInvitationsCacheKey);
+    const hasCachedPage = Boolean(cached && typeof cached === "object");
+    if (hasCachedPage) {
+      parentInviteStudents = cached.students || [];
+      parentInviteLinks = cached.links || [];
+      offlineParentContacts = cached.contacts || [];
+      renderParentInviteStudentOptions(select, search.value);
+      renderParentLinks(document.getElementById("parentLinkSearch")?.value || "");
+      renderOfflineParentContacts(document.getElementById("offlineParentSearch")?.value || "");
     }
+
+    const offlineSelect = document.getElementById("offlineParentStudentSelect");
+    if (offlineSelect) renderParentInviteStudentOptions(offlineSelect, "");
     search.addEventListener("input", () =>
       renderParentInviteStudentOptions(select, search.value),
     );
@@ -94,7 +93,15 @@ async function initializeParentInvitations() {
     document
       .getElementById("offlineParentForm")
       ?.addEventListener("submit", saveOfflineParentContact);
-    await Promise.all([loadParentLinks(), loadOfflineParentContacts()]);
+    window.bindPageRefreshButton?.("refreshParentInvitationsBtn", async () => {
+      await refreshParentInvitationData();
+    });
+    subscribeToParentInvitationChanges(profile.school_id);
+    await Promise.all([
+      loadParentInviteStudents({ silent: hasCachedPage }),
+      loadParentLinks({ silent: hasCachedPage }),
+      loadOfflineParentContacts({ silent: hasCachedPage }),
+    ]);
   } catch (error) {
     console.error("Could not initialize parent invitations:", error);
     showParentInviteMessage(
@@ -107,6 +114,95 @@ async function initializeParentInvitations() {
   form.addEventListener("submit", sendParentInvitation);
 }
 
+function cacheParentInvitationData() {
+  if (!parentInvitationsCacheKey) return;
+  window.PageDataCache?.set(parentInvitationsCacheKey, {
+    students: parentInviteStudents,
+    links: parentInviteLinks,
+    contacts: offlineParentContacts,
+  });
+}
+
+async function loadParentInviteStudents({ silent = false } = {}) {
+  const client = window.supabaseClient;
+  const select = document.getElementById("parentStudentSelect");
+  if (!client || !select || !parentInviteContext.schoolId) return;
+  try {
+    const { data, error } = await client
+      .from("students")
+      .select("id, student_id, profiles(full_name, photo_url)")
+      .eq("school_id", parentInviteContext.schoolId);
+    if (error) throw error;
+    parentInviteStudents = [...(data || [])].sort((a, b) =>
+      String(a.profiles?.full_name || "").localeCompare(
+        String(b.profiles?.full_name || ""),
+        undefined,
+        { sensitivity: "base" },
+      ),
+    );
+    renderParentInviteStudentOptions(
+      select,
+      document.getElementById("parentStudentSearch")?.value || "",
+    );
+    const offlineSelect = document.getElementById("offlineParentStudentSelect");
+    if (offlineSelect) renderParentInviteStudentOptions(offlineSelect, "");
+    cacheParentInvitationData();
+  } catch (error) {
+    console.error("Could not refresh invite-parent students:", error);
+    if (!silent || !parentInviteStudents.length) {
+      showParentInviteMessage("Could not load students. Refresh the page or contact an administrator.", true);
+    }
+  }
+}
+
+async function refreshParentInvitationData() {
+  window.PageDataCache?.remove(parentInvitationsCacheKey);
+  await Promise.all([
+    loadParentInviteStudents({ silent: true }),
+    loadParentLinks({ silent: true }),
+    loadOfflineParentContacts({ silent: true }),
+  ]);
+}
+
+function subscribeToParentInvitationChanges(schoolId) {
+  const client = window.supabaseClient;
+  if (!client || !schoolId || typeof client.channel !== "function" || parentInvitationsChannel) return;
+  const refresh = () => {
+    clearTimeout(parentInvitationsRefreshTimer);
+    parentInvitationsRefreshTimer = setTimeout(async () => {
+      window.PageDataCache?.remove(parentInvitationsCacheKey);
+      await window.invalidateSupabaseReadCache?.();
+      await Promise.all([
+        loadParentInviteStudents({ silent: true }),
+        loadParentLinks({ silent: true }),
+        loadOfflineParentContacts({ silent: true }),
+      ]);
+    }, 180);
+  };
+  parentInvitationsChannel = client.channel(`parent-invitations:${schoolId}`)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "parent_student_links", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "parent_contacts", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "students", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "profiles", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .subscribe();
+  const cleanup = () => {
+    clearTimeout(parentInvitationsRefreshTimer);
+    if (!parentInvitationsChannel) return;
+    void client.removeChannel(parentInvitationsChannel);
+    parentInvitationsChannel = null;
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
+}
+
 function setupParentUnlinkDialog() {
   const dialog = document.getElementById("parentUnlinkDialog");
   if (!dialog) return;
@@ -116,7 +212,7 @@ function setupParentUnlinkDialog() {
   });
 }
 
-async function loadParentLinks() {
+async function loadParentLinks({ silent = false } = {}) {
   const list = document.getElementById("parentLinksList");
   if (!list) return;
   list.setAttribute("aria-busy", "true");
@@ -139,16 +235,21 @@ async function loadParentLinks() {
       throw new Error(data?.message || "Could not load parent links.");
 
     parentInviteLinks = data.links || [];
+    cacheParentInvitationData();
     parentLinksVisibleCount = PARENT_LINKS_PAGE_SIZE;
     const search = document.getElementById("parentLinkSearch");
     if (search) search.hidden = parentInviteLinks.length === 0;
     renderParentLinks(search?.value || "");
   } catch (error) {
     console.error("Could not load parent links:", error);
-    const message = document.createElement("p");
-    message.className = "parent-state is-error";
-    message.textContent = `Error: ${error.message}`;
-    list.replaceChildren(message);
+    if (!silent || !parentInviteLinks.length) {
+      const message = document.createElement("p");
+      message.className = "parent-state is-error";
+      message.textContent = `Error: ${error.message}`;
+      list.replaceChildren(message);
+    } else if (typeof showToast === "function") {
+      showToast("Parent links could not be refreshed. Showing the saved list.", "error");
+    }
   } finally {
     list.setAttribute("aria-busy", "false");
   }
@@ -433,7 +534,7 @@ function showOfflineParentMessage(message, isError = false, isSuccess = false) {
   box.className = `parent-form-message${isError ? " is-error" : ""}${isSuccess ? " is-success" : ""}`;
 }
 
-async function loadOfflineParentContacts() {
+async function loadOfflineParentContacts({ silent = false } = {}) {
   const list = document.getElementById("offlineParentsList");
   const client = window.supabaseClient;
   if (!list || !client || !parentInviteContext.schoolId) return;
@@ -448,15 +549,20 @@ async function loadOfflineParentContacts() {
 
     if (error) throw error;
     offlineParentContacts = data || [];
+    cacheParentInvitationData();
     offlineParentsVisibleCount = PARENT_LINKS_PAGE_SIZE;
     const searchEl = document.getElementById("offlineParentSearch");
     renderOfflineParentContacts(searchEl?.value || "");
   } catch (error) {
     console.error("Could not load offline parent contacts:", error);
-    const p = document.createElement("p");
-    p.className = "parent-state is-error";
-    p.textContent = "Could not load offline parent contacts. Ensure the parent_contacts table migration has been applied.";
-    list.replaceChildren(p);
+    if (!silent || !offlineParentContacts.length) {
+      const p = document.createElement("p");
+      p.className = "parent-state is-error";
+      p.textContent = "Could not load offline parent contacts. Ensure the parent_contacts table migration has been applied.";
+      list.replaceChildren(p);
+    } else if (typeof showToast === "function") {
+      showToast("Offline parent contacts could not be refreshed. Showing the saved list.", "error");
+    }
   } finally {
     list.setAttribute("aria-busy", "false");
   }

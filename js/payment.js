@@ -14,6 +14,12 @@ const FINANCE_PAGE_SIZE = 30;
 let financeOffset = 0;
 let financeHasMore = false;
 let financeIsLoading = false;
+let financeReloadRequested = false;
+let financeCacheKey = null;
+let financeUserId = null;
+let financeSchoolId = null;
+let financeRealtimeChannel = null;
+let financeRealtimeTimer = null;
 
 function financeErrorMessage(error, action = "load") {
   const code = String(error?.code || "").toUpperCase();
@@ -170,21 +176,28 @@ async function loadStudentFees(options = {}) {
   const tbody = document.getElementById("student-fees-tbody");
   if (!tbody) return;
   const append = options.append === true;
+  const silent = options.silent === true;
   const nextButton = document.getElementById("nextFinancePage");
 
-  if (financeIsLoading || (append && !financeHasMore)) return;
+  if (financeIsLoading) {
+    if (!append) financeReloadRequested = options;
+    return;
+  }
+  if (append && !financeHasMore) return;
   financeIsLoading = true;
 
   if (!append) {
     financeOffset = 0;
-    financeHasMore = false;
-    financeFeeRows = [];
+    if (!silent) {
+      financeHasMore = false;
+      financeFeeRows = [];
+    }
     if (nextButton) {
       nextButton.hidden = true;
       nextButton.disabled = false;
       nextButton.textContent = "Next";
     }
-    tbody.innerHTML =
+    if (!silent) tbody.innerHTML =
       '<tr><td colspan="7" style="text-align: center; color: grey;"><i class="fas fa-spinner fa-spin" style="color: grey"></i>  Loading fees...</td></tr>';
   } else if (nextButton) {
     nextButton.disabled = true;
@@ -194,6 +207,8 @@ async function loadStudentFees(options = {}) {
   try {
     const authContext = await window.getAuthContext();
     const schoolId = authContext?.profile?.school_id;
+    financeUserId = authContext?.user?.id || financeUserId;
+    financeSchoolId = schoolId || financeSchoolId;
     if (!schoolId) throw new Error("Your account is not linked to a school.");
 
     const selectedYearId =
@@ -204,6 +219,12 @@ async function loadStudentFees(options = {}) {
       document.getElementById("financeClassFilter")?.value || "";
     const selectedStatus =
       document.getElementById("financeStatusFilter")?.value || "";
+    financeCacheKey = getFinanceCacheKey(financeUserId, schoolId, {
+      selectedYearId,
+      selectedTermId,
+      selectedClassId,
+      selectedStatus,
+    });
 
     let feeQuery = supabaseClient
       .from("student_fees")
@@ -250,6 +271,10 @@ async function loadStudentFees(options = {}) {
     const visibleFees = fees.slice(0, FINANCE_PAGE_SIZE);
     financeHasMore = fees.length > FINANCE_PAGE_SIZE;
     if (!append && visibleFees.length === 0) {
+      financeFeeRows = [];
+      financeOffset = 0;
+      financeHasMore = false;
+      window.PageDataCache?.set(financeCacheKey, { rows: [], hasMore: false });
       tbody.innerHTML =
         '<tr><td colspan="7" class="payments-empty-state">No fee records match the selected filters.</td></tr>';
       return;
@@ -300,9 +325,16 @@ async function loadStudentFees(options = {}) {
     financeOffset += visibleFees.length;
 
     renderFinanceFeeRows();
+    if (!append) {
+      window.PageDataCache?.set(financeCacheKey, {
+        rows: currentFeeRows,
+        hasMore: financeHasMore,
+      });
+    }
   } catch (err) {
     console.error("Error loading student fees:", err);
-    if (!append) {
+    if (silent) financeOffset = financeFeeRows.length;
+    if (!append && !silent) {
       showFinanceLoadError(tbody, 7, err, "load", () => loadStudentFees());
     } else if (typeof showToast === "function") {
       showToast(financeErrorMessage(err, "load"), "error");
@@ -314,7 +346,72 @@ async function loadStudentFees(options = {}) {
       nextButton.disabled = false;
       nextButton.textContent = "Next";
     }
+    if (financeReloadRequested) {
+      const reloadOptions = financeReloadRequested;
+      financeReloadRequested = false;
+      queueMicrotask(() => { void loadStudentFees(reloadOptions); });
+    }
   }
+}
+
+function getFinanceCacheKey(userId, schoolId, filters = {}) {
+  if (!userId || !schoolId) return null;
+  return [
+    "finance-fees",
+    userId,
+    schoolId,
+    filters.selectedYearId || "all-years",
+    filters.selectedTermId || "all-terms",
+    filters.selectedClassId || "all-classes",
+    filters.selectedStatus || "all-statuses",
+  ].join(":");
+}
+
+function restoreFinanceFeeCache(cacheKey) {
+  const cached = window.PageDataCache?.get(cacheKey);
+  if (!Array.isArray(cached?.rows)) return false;
+  financeFeeRows = cached.rows;
+  financeOffset = cached.rows.length;
+  financeHasMore = cached.hasMore === true;
+  renderFinanceFeeRows();
+  const nextButton = document.getElementById("nextFinancePage");
+  if (nextButton) nextButton.hidden = !financeHasMore;
+  return true;
+}
+
+function subscribeToFinanceChanges(schoolId) {
+  const client = window.supabaseClient || supabaseClient;
+  if (!client || !schoolId || typeof client.channel !== "function" || financeRealtimeChannel) return;
+  const refresh = () => {
+    clearTimeout(financeRealtimeTimer);
+    financeRealtimeTimer = setTimeout(async () => {
+      window.PageDataCache?.remove(financeCacheKey);
+      await window.invalidateSupabaseReadCache?.();
+      await loadStudentFees({ silent: true, skipCache: true });
+    }, 150);
+  };
+  financeRealtimeChannel = client.channel(`finance-records:${schoolId}`)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "student_fees", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "student_enrollments", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "students", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "profiles", filter: `school_id=eq.${schoolId}`,
+    }, refresh)
+    .subscribe();
+  const cleanup = () => {
+    clearTimeout(financeRealtimeTimer);
+    if (!financeRealtimeChannel) return;
+    void client.removeChannel(financeRealtimeChannel);
+    financeRealtimeChannel = null;
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
+  window.addEventListener("thub:page-dispose", cleanup, { once: true });
 }
 
 function mapCurrentFinanceFeeRecords(fees, studentMap, enrollmentIdentityMap) {
@@ -747,7 +844,27 @@ async function initializeFinanceFilters() {
   } catch (err) {
     console.error("Error loading finance filters:", err);
   }
-  await loadStudentFees();
+  try {
+    const authContext = await window.getAuthContext?.();
+    financeUserId = authContext?.user?.id || null;
+    financeSchoolId = authContext?.profile?.school_id || null;
+    financeCacheKey = getFinanceCacheKey(financeUserId, financeSchoolId, {
+      selectedYearId: document.getElementById("financeYearFilter")?.value || "",
+      selectedTermId: document.getElementById("financeTermFilter")?.value || "",
+      selectedClassId: document.getElementById("financeClassFilter")?.value || "",
+      selectedStatus: document.getElementById("financeStatusFilter")?.value || "",
+    });
+    const hasCachedFees = restoreFinanceFeeCache(financeCacheKey);
+    window.bindPageRefreshButton?.("refreshFinanceBtn", async () => {
+      window.PageDataCache?.remove(financeCacheKey);
+      await loadStudentFees({ silent: true, skipCache: true });
+    });
+    if (financeSchoolId) subscribeToFinanceChanges(financeSchoolId);
+    await loadStudentFees({ silent: hasCachedFees, skipCache: true });
+  } catch (error) {
+    console.error("Could not initialize finance cache and realtime:", error);
+    await loadStudentFees();
+  }
 }
 
 document.addEventListener("DOMContentLoaded", initializeFinanceFilters);

@@ -105,6 +105,12 @@ body.parent-auth-checking .parent-auth-loading {
   padding: 9px 13px;
   text-decoration: none;
 }
+
+.parent-header-actions {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.5rem;
+}
 .parent-main {
   margin: 0 auto;
   max-width: 1120px;

@@ -788,7 +788,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  loadStudentsTable();
+  void initializeStudentsPage();
 });
 
 async function loadStudentDeletePermission() {
@@ -907,15 +907,69 @@ let studentsOffset = 0;
 let studentsHasMore = false;
 let studentsLoading = false;
 let studentsReloadRequested = false;
+let studentsCacheKey = null;
+let studentsSchoolId = null;
+
+async function initializeStudentsPage() {
+  let hasCachedStudents = false;
+  try {
+    const authContext = await window.getAuthContext?.();
+    const userId = authContext?.user?.id;
+    studentsSchoolId = authContext?.profile?.school_id || null;
+    if (userId && studentsSchoolId) {
+      studentsCacheKey = `students:${userId}:${studentsSchoolId}`;
+      const cached = window.PageDataCache?.get(studentsCacheKey);
+      if (Array.isArray(cached?.students)) {
+        window.allStudentsCache = cached.students;
+        studentsOffset = cached.students.length;
+        studentsHasMore = cached.hasMore === true;
+        populateClassFilterDropdown();
+        filterStudents();
+        const nextButton = document.getElementById("nextStudentsPage");
+        if (nextButton) nextButton.hidden = !studentsHasMore;
+        hasCachedStudents = true;
+      }
+    }
+  } catch (error) {
+    console.error("Could not restore the students cache:", error);
+  }
+
+  window.bindPageRefreshButton?.("refreshStudentsBtn", async () => {
+    window.PageDataCache?.remove(studentsCacheKey);
+    await loadStudentsTable({ silent: true, skipCache: true });
+  });
+  await loadStudentsTable({ silent: hasCachedStudents, skipCache: true });
+}
+
+function toStudentListCache(students) {
+  return (students || []).map((student) => ({
+    id: student.id,
+    school_id: student.school_id,
+    student_id: student.student_id,
+    gender: student.gender,
+    created_at: student.created_at,
+    updated_at: student.updated_at,
+    profiles: {
+      full_name: student.profiles?.full_name || "",
+      photo_url: student.profiles?.photo_url || "",
+      status: student.profiles?.status || "",
+    },
+    classes: student.classes ? { name: student.classes.name } : null,
+    academic_years: student.academic_years
+      ? { year_label: student.academic_years.year_label }
+      : null,
+  }));
+}
 
 async function loadStudentsTable(options = {}) {
   const tableBody = document.getElementById("studentsTableBody");
   if (!tableBody) return;
   const append = options.append === true;
+  const silent = options.silent === true;
   const nextButton = document.getElementById("nextStudentsPage");
 
   if (studentsLoading) {
-    if (!append) studentsReloadRequested = true;
+    if (!append) studentsReloadRequested = options;
     return;
   }
   if (append && !studentsHasMore) return;
@@ -923,14 +977,16 @@ async function loadStudentsTable(options = {}) {
 
   if (!append) {
     studentsOffset = 0;
-    studentsHasMore = false;
-    window.allStudentsCache = [];
+    if (!silent) {
+      studentsHasMore = false;
+      window.allStudentsCache = [];
+    }
     if (nextButton) {
       nextButton.hidden = true;
       nextButton.disabled = false;
       nextButton.textContent = "Next";
     }
-    tableBody.innerHTML = `
+    if (!silent) tableBody.innerHTML = `
       <tr>
        <td colspan="5" style="text-align: center; padding: 2rem; color: #64748b;">
           <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
@@ -944,7 +1000,7 @@ async function loadStudentsTable(options = {}) {
   }
 
   try {
-    const { data: page, error } = await supabaseClient
+    let studentsQuery = supabaseClient
       .from("students")
       .select(
         `
@@ -976,8 +1032,12 @@ async function loadStudentsTable(options = {}) {
       `,
       )
       .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(studentsOffset, studentsOffset + STUDENTS_PAGE_SIZE);
+      .order("id", { ascending: false });
+    if (studentsSchoolId) studentsQuery = studentsQuery.eq("school_id", studentsSchoolId);
+    const { data: page, error } = await studentsQuery.range(
+      studentsOffset,
+      studentsOffset + STUDENTS_PAGE_SIZE,
+    );
 
     if (error) throw error;
 
@@ -987,6 +1047,8 @@ async function loadStudentsTable(options = {}) {
     studentsOffset += visibleStudents.length;
 
     if (!append && visibleStudents.length === 0) {
+      window.allStudentsCache = [];
+      window.PageDataCache?.set(studentsCacheKey, { students: [], hasMore: false });
       tableBody.innerHTML = `
         <tr>
           <td colspan="5" style="text-align: center; padding: 20px;">
@@ -1000,13 +1062,20 @@ async function loadStudentsTable(options = {}) {
     window.allStudentsCache = append
       ? (window.allStudentsCache || []).concat(visibleStudents)
       : visibleStudents;
+    if (!append) {
+      window.PageDataCache?.set(studentsCacheKey, {
+        students: toStudentListCache(visibleStudents),
+        hasMore: studentsHasMore,
+      });
+    }
 
     populateClassFilterDropdown();
     filterStudents();
   } catch (err) {
     const message = studentErrorMessage(err, "load");
     console.error("Error fetching students:", err);
-    if (!append) {
+    if (silent) studentsOffset = (window.allStudentsCache || []).length;
+    if (!append && !silent) {
       tableBody.replaceChildren();
       const row = document.createElement("tr");
       const cell = document.createElement("td");
@@ -1022,9 +1091,11 @@ async function loadStudentsTable(options = {}) {
       cell.append(text, retry);
       row.appendChild(cell);
       tableBody.appendChild(row);
-    } else {
+    } else if (append) {
       if (typeof showToast === "function") showToast(message, "error");
       nextButton?.removeAttribute("disabled");
+    } else if (typeof showToast === "function") {
+      showToast(message, "error");
     }
   } finally {
     studentsLoading = false;
@@ -1034,8 +1105,9 @@ async function loadStudentsTable(options = {}) {
       nextButton.textContent = "Next";
     }
     if (studentsReloadRequested) {
+      const reloadOptions = studentsReloadRequested;
       studentsReloadRequested = false;
-      queueMicrotask(() => { void loadStudentsTable(); });
+      queueMicrotask(() => { void loadStudentsTable(reloadOptions); });
     }
   }
 }
@@ -1058,7 +1130,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(async () => {
       await window.invalidateSupabaseReadCache?.();
-      await loadStudentsTable();
+      window.PageDataCache?.remove(studentsCacheKey);
+      await loadStudentsTable({ silent: true, skipCache: true });
     }, 150);
   };
   const channel = client.channel(`students-list:${schoolId}`)
