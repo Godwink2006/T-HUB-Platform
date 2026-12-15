@@ -31,15 +31,7 @@
   margin-right: 0.5em;
 }
 
-.page-heading-row {
-  align-items: center;
-  display: flex;
-  gap: 0.75rem;
-  justify-content: space-between;
-}
-
-.header-titles,
-.page-header-actions {
+.header-titles {
   align-items: center;
   display: flex;
   gap: 0.75rem;
@@ -47,8 +39,29 @@
 }
 
 .page-header-actions {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.5rem;
+  justify-content: flex-start;
+  margin-bottom: 12px;
+}
+
+.page-header-actions .back-my-profiles-btn,
+.page-header-actions .back-school-informations-btn,
+.page-header-actions .back-academic-settings-btn {
+  margin-bottom: 0;
+  margin-top: 0;
+}
+
+.header-titles .page-header-actions {
+  margin-bottom: 0;
+}
+
+.catalog-title-actions {
+  align-items: center;
+  display: inline-flex;
   flex: 0 0 auto;
-  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .page-refresh-button {
@@ -66,9 +79,8 @@
 }
 
 .page-refresh-button:hover:not(:disabled) {
-  border-color: #93c5fd;
-background: #1d4ed1;
-    color: #ffffff;
+  background-color: #1e40af;
+  border-color: #94a3b8;
 }
 
 .page-refresh-button:focus-visible {
@@ -86,7 +98,4 @@ background: #1d4ed1;
     align-items: flex-start;
   }
 
-  .page-heading-row {
-    align-items: flex-start;
-  }
 }

@@ -42,22 +42,22 @@
   <body>
     <section class="settings-page" id="schoolInformationPage">
       <div class="page-header">
-        <div class="page-heading-row">
-          <h2>School Information</h2>
-          <button id="refreshSchoolInformationBtn" class="page-refresh-button" type="button" aria-label="Refresh school information" title="Refresh school information">
-            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-          </button>
-        </div>
+        <h2>School Information</h2>
         <p>view or manage your school's general information and identity.</p>
       </div>
 
-      <button
-        onclick="window.location.href = 'settings.html'"
-        class="back-school-informations-btn"
-      >
-        <i class="fa-solid fa-chevron-left"></i>
-        Back
-      </button>
+      <div class="page-header-actions">
+        <button id="refreshSchoolInformationBtn" class="page-refresh-button" type="button" aria-label="Refresh school information" title="Refresh school information">
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        </button>
+        <button
+          onclick="window.location.href = 'settings.html'"
+          class="back-school-informations-btn"
+        >
+          <i class="fa-solid fa-chevron-left"></i>
+          Back
+        </button>
+      </div>
 
       <div id="formLoader" class="form-loader">
         <div class="spinner"></div>

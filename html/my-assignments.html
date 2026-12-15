@@ -39,22 +39,22 @@
     <main class="content-container">
       <div class="page-header">
         <div>
-          <div class="page-heading-row">
-            <h2>My Teaching Schedule</h2>
-            <button id="refreshAssignmentsBtn" class="page-refresh-button" type="button" aria-label="Refresh assignments" title="Refresh assignments">
-              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-            </button>
-          </div>
+          <h2>My Teaching Schedule</h2>
           <p>Overview of your assigned classes, subjects, and roles.</p>
         </div>
 
-        <button
-          onclick="window.location.href = 'academics.html'"
-          class="back-academic-settings-btn"
-        >
-          <i class="fa-solid fa-chevron-left"></i>
-          Back
-        </button>
+        <div class="page-header-actions">
+          <button id="refreshAssignmentsBtn" class="page-refresh-button" type="button" aria-label="Refresh assignments" title="Refresh assignments">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+          <button
+            onclick="window.location.href = 'academics.html'"
+            class="back-academic-settings-btn"
+          >
+            <i class="fa-solid fa-chevron-left"></i>
+            Back
+          </button>
+        </div>
       </div>
 
       <div
