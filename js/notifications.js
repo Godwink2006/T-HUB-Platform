@@ -19,9 +19,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   let notificationsRefreshTimer = null;
   let latestFetchRequestId = 0;
 
-  async function fetchNotifications({ silent = false } = {}) {
+  async function fetchNotifications({ silent = false, fresh = false } = {}) {
     const requestId = ++latestFetchRequestId;
     try {
+      if (fresh) await window.invalidateSupabaseReadCache?.();
+      if (requestId !== latestFetchRequestId) return;
       const { data, error } = await window.supabaseClient
         .from("notifications")
         .select("id, user_id, title, message, created_at, is_read")
@@ -41,10 +43,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  function refreshNotificationsSoon() {
+  function refreshNotificationsSoon({ fresh = false } = {}) {
     clearTimeout(notificationsRefreshTimer);
     notificationsRefreshTimer = setTimeout(() => {
-      void fetchNotifications({ silent: true });
+      void fetchNotifications({ silent: true, fresh });
     }, 120);
   }
 
@@ -83,7 +85,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           table: "notifications",
           filter: `user_id=eq.${userId}`,
         },
-        () => refreshNotificationsSoon(),
+        (payload) => {
+          const notification = payload?.new;
+          if (notification?.user_id !== userId || !notification.id) return;
+          upsertNotification(notification);
+        },
       )
       .on(
         "postgres_changes",
@@ -93,7 +99,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           table: "notifications",
           filter: `user_id=eq.${userId}`,
         },
-        () => refreshNotificationsSoon(),
+        (payload) => {
+          const notification = payload?.new;
+          if (notification?.id && notification.user_id === userId) {
+            upsertNotification(notification);
+          } else if (notification?.id) {
+            notificationsData = notificationsData.filter((item) => item.id !== notification.id);
+            renderNotifications();
+          }
+        },
       )
       .on(
         "postgres_changes",
@@ -104,23 +118,32 @@ document.addEventListener("DOMContentLoaded", async () => {
         },
         (payload) => {
           const deletedId = payload?.old?.id;
-          if (
-            !deletedId ||
-            notificationsData.some((item) => item.id === deletedId)
-          ) {
-            refreshNotificationsSoon();
+          if (deletedId && notificationsData.some((item) => item.id === deletedId)) {
+            notificationsData = notificationsData.filter((item) => item.id !== deletedId);
+            renderNotifications();
           }
         },
       )
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          refreshNotificationsSoon();
+          refreshNotificationsSoon({ fresh: true });
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn(
             `Notifications page realtime subscription status: ${status}`,
           );
         }
       });
+  }
+
+  function upsertNotification(notification) {
+    const index = notificationsData.findIndex((item) => item.id === notification.id);
+    if (index >= 0) {
+      notificationsData[index] = { ...notificationsData[index], ...notification };
+    } else {
+      notificationsData.push(notification);
+    }
+    notificationsData.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    renderNotifications();
   }
 
   function renderNotifications() {
@@ -268,6 +291,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   window.addEventListener("pagehide", cleanupNotificationsSubscription);
-  fetchNotifications();
+  window.addEventListener("thub:page-dispose", cleanupNotificationsSubscription);
+  fetchNotifications({ fresh: true });
   subscribeToNotificationsRealtime();
 });

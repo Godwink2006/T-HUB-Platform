@@ -1191,9 +1191,22 @@ function subscribeToNotificationBadge(userId) {
       },
       () => refreshNotificationBadgeSoon(userId),
     )
+    .on(
+      "postgres_changes",
+      {
+        event: "DELETE",
+        schema: "public",
+        table: "notifications",
+      },
+      (payload) => {
+        if (!payload?.old?.user_id || payload.old.user_id === userId) {
+          refreshNotificationBadgeSoon(userId);
+        }
+      },
+    )
     .subscribe((status) => {
       if (status === "SUBSCRIBED") {
-        updateNotificationBadge(userId);
+        refreshNotificationBadgeSoon(userId);
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.warn(`Notification badge realtime subscription status: ${status}`);
       }
@@ -1202,8 +1215,9 @@ function subscribeToNotificationBadge(userId) {
 
 function refreshNotificationBadgeSoon(userId) {
   clearTimeout(notificationBadgeRefreshTimer);
-  notificationBadgeRefreshTimer = setTimeout(() => {
-    updateNotificationBadge(userId);
+  notificationBadgeRefreshTimer = setTimeout(async () => {
+    await window.invalidateSupabaseReadCache?.();
+    await updateNotificationBadge(userId);
   }, 120);
 }
 
