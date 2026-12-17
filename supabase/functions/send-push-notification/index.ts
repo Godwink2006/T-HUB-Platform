@@ -137,9 +137,11 @@ Deno.serve(async (request) => {
     };
   const parentPayload = {
     title: parentTitle,
-    body: notificationCategory === "student"
-      ? `There is a new update for ${studentName}. Sign in to T-HUB to view it.`
-      : `There is a new ${notificationCategory} update for ${studentName}. Sign in to T-HUB to view it.`,
+    body: notificationCategory === "library"
+      ? buildParentLibraryBody(studentName, notification.message)
+      : notificationCategory === "student"
+        ? `There is a new update for ${studentName}. Sign in to T-HUB to view it.`
+        : `There is a new ${notificationCategory} update for ${studentName}. Sign in to T-HUB to view it.`,
     url: "/html/parent-dashboard.html",
   };
   const studentPayload = {
@@ -439,6 +441,46 @@ async function deliverPushes(
     sent: results.filter((result) => result.sent).length,
     expired: results.filter((result) => result.expired).length,
   });
+}
+
+function buildParentLibraryBody(studentName: string, message?: string): string {
+  const cleanMessage = String(message || "").trim().replace(/\s+/g, " ");
+  if (!cleanMessage) {
+    return `There is a new library update for ${studentName}.`;
+  }
+
+  const borrowMatch = cleanMessage.match(
+    /^The book "(.+)" has been checked out to you(?:\.\s*Due date:\s*(.+?))?\.?$/i,
+  );
+  if (borrowMatch) {
+    const bookTitle = borrowMatch[1].trim();
+    const dueDate = borrowMatch[2]?.trim();
+    return dueDate
+      ? `The book "${bookTitle}" was checked out to ${studentName}. Due date: ${dueDate}.`
+      : `The book "${bookTitle}" was checked out to ${studentName}.`;
+  }
+
+  const returnMatch = cleanMessage.match(
+    /^The book "(.+)" has been marked as returned(?:\s+on\s+(.+?))?\.?$/i,
+  );
+  if (returnMatch) {
+    const bookTitle = returnMatch[1].trim();
+    const returnDate = returnMatch[2]?.trim();
+    return returnDate
+      ? `The book "${bookTitle}" borrowed by ${studentName} was marked as returned on ${returnDate}.`
+      : `The book "${bookTitle}" borrowed by ${studentName} was marked as returned.`;
+  }
+
+  const withoutPrompt = cleanMessage
+    .replace(/\s*Sign in to T-HUB to view it\.?/gi, "")
+    .trim();
+  if (!withoutPrompt) {
+    return `There is a new library update for ${studentName}.`;
+  }
+  if (/\bto you\b/i.test(withoutPrompt)) {
+    return withoutPrompt.replace(/\bto you\b/gi, `to ${studentName}`);
+  }
+  return `${studentName}: ${withoutPrompt}`;
 }
 
 function base64UrlToBytes(value: string): Uint8Array {

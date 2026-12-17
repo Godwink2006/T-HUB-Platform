@@ -667,6 +667,38 @@ async function handleLoadStudents(e) {
   }
 }
 
+function buildGradeNotificationContent(
+  action,
+  subjectName = "",
+  categoryName = "",
+) {
+  const cleanSubject =
+    typeof subjectName === "string" ? subjectName.trim() : "";
+  const cleanCategory =
+    typeof categoryName === "string" ? categoryName.trim() : "";
+  const contextLabel = cleanSubject
+    ? cleanCategory
+      ? `${cleanSubject} (${cleanCategory})`
+      : cleanSubject
+    : cleanCategory;
+
+  if (action === "posted") {
+    return {
+      title: "New Grade Posted",
+      message: contextLabel
+        ? `A new grade for ${contextLabel} has been posted.`
+        : "A new grade has been posted.",
+    };
+  }
+
+  return {
+    title: "Grade Updated",
+    message: contextLabel
+      ? `Your grade for ${contextLabel} has been updated.`
+      : "Your grade has been updated.",
+  };
+}
+
 async function handleSaveGrades(e) {
   if (e) e.preventDefault();
 
@@ -779,13 +811,18 @@ async function handleSaveGrades(e) {
       try {
         const targetSchoolId =
           (typeof window !== "undefined" && window.currentSchoolId) || null;
+        const { title, message } = buildGradeNotificationContent(
+          "posted",
+          currentGradeSession.subjectName,
+          currentGradeSession.categoryName,
+        );
         await Promise.all(
           recordsPayload.map(async (record) => {
             return window.sendNotification(
               targetSchoolId,
               record.student_id,
-              "New Grade Posted",
-              `Your grade has been updated (Score: ${record.score}/${currentGradeSession.maxMarks || "N/A"}).`,
+              title,
+              message,
               "academic",
             );
           }),
@@ -2170,18 +2207,21 @@ document
         try {
           const targetSchoolId =
             (typeof window !== "undefined" && window.currentSchoolId) || null;
+          const { title, message } = buildGradeNotificationContent(
+            "updated",
+            subjectName,
+            categoryName,
+          );
           await Promise.all(
             updatedRecordsInfo.map(async (record) => {
               if (!record.student_id) {
                 return;
               }
-              const scoreText = record.score !== null ? record.score : "N/A";
-              const message = `Your grade for ${subjectName} (${categoryName}) has been updated. New Score: ${scoreText}.`;
 
               return window.sendNotification(
                 targetSchoolId,
                 record.student_id,
-                "Grade Updated",
+                title,
                 message,
                 "academic",
               );

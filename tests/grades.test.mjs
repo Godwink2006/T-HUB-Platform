@@ -357,3 +357,32 @@ test("gradebook calculates student percentages and renders selected student perc
   assert.equal(elements.gradebookStudentSummary.hidden, true);
   assert.equal(renderedRows[0].classList.contains("gradebook-row-selected"), false);
 });
+
+test("grade notifications omit student scores and marks", async () => {
+  const source = await readFile(path.join(projectRoot, "js", "grades.js"), "utf8");
+  const helperFn = source.match(
+    /^function buildGradeNotificationContent\([\s\S]*?^\}\r?$/m,
+  )?.[0];
+  assert.ok(helperFn, "buildGradeNotificationContent helper exists");
+
+  const context = vm.createContext({});
+  vm.runInContext(
+    `${helperFn}\nglobalThis.buildGradeNotificationContent = buildGradeNotificationContent;`,
+    context,
+  );
+
+  const posted = context.buildGradeNotificationContent("posted", "Mathematics", "Quiz");
+  assert.equal(posted.title, "New Grade Posted");
+  assert.equal(posted.message, "A new grade for Mathematics (Quiz) has been posted.");
+  assert.doesNotMatch(posted.message, /Score|marks|\d/i);
+
+  const updated = context.buildGradeNotificationContent("updated", "English", "Exam");
+  assert.equal(updated.title, "Grade Updated");
+  assert.equal(updated.message, "Your grade for English (Exam) has been updated.");
+  assert.doesNotMatch(updated.message, /Score|marks|\d/i);
+
+  const fallback = context.buildGradeNotificationContent("posted");
+  assert.equal(fallback.message, "A new grade has been posted.");
+
+  assert.doesNotMatch(source, /Score:\s*\$\{record\.score\}|New Score:\s*\$\{scoreText\}/);
+});

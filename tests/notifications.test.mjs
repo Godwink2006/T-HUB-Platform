@@ -219,7 +219,7 @@ test("notifications page subscribes to Supabase Realtime and refreshes safely on
   assert.equal(removedChannels.length, 1);
 });
 
-test("push notification edge function supports library notifications", async () => {
+test("push notification edge function supports library notifications without sign-in/view prompts for parents", async () => {
   const pushFn = await readFile(
     path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
     "utf8",
@@ -230,4 +230,50 @@ test("push notification edge function supports library notifications", async () 
   assert.match(pushFn, /book:\s*\{\s*category:\s*"library",\s*parentTitle:\s*"Library Update"\s*\}/);
   assert.match(pushFn, /url:\s*"\/html\/notifications\.html"/);
   assert.match(settings, /Grades, attendance, library, and other updates/);
+
+  const helperTs = pushFn.match(
+    /function buildParentLibraryBody\([\s\S]*?\n\}/,
+  )?.[0];
+  assert.ok(helperTs, "buildParentLibraryBody helper exists");
+  const helperJs = helperTs.replace(
+    "function buildParentLibraryBody(studentName: string, message?: string): string {",
+    "function buildParentLibraryBody(studentName, message) {",
+  );
+
+  const context = vm.createContext({});
+  vm.runInContext(
+    `${helperJs}\nglobalThis.buildParentLibraryBody = buildParentLibraryBody;`,
+    context,
+  );
+
+  const borrowed = context.buildParentLibraryBody(
+    "Alice",
+    'The book "Clean Code" has been checked out to you. Due date: 2026-12-24.',
+  );
+  assert.equal(
+    borrowed,
+    'The book "Clean Code" was checked out to Alice. Due date: 2026-12-24.',
+  );
+  assert.doesNotMatch(borrowed, /sign in|view it|to you/i);
+
+  const returned = context.buildParentLibraryBody(
+    "Alice",
+    'The book "Clean Code" has been marked as returned on 2026-12-13.',
+  );
+  assert.equal(
+    returned,
+    'The book "Clean Code" borrowed by Alice was marked as returned on 2026-12-13.',
+  );
+  assert.doesNotMatch(returned, /sign in|view it/i);
+
+  const emptyFallback = context.buildParentLibraryBody("Alice", "");
+  assert.equal(emptyFallback, "There is a new library update for Alice.");
+  assert.doesNotMatch(emptyFallback, /sign in|view it/i);
+
+  const customMessage = context.buildParentLibraryBody(
+    "Alice",
+    'Overdue reminder for "Clean Code". Sign in to T-HUB to view it.',
+  );
+  assert.equal(customMessage, 'Alice: Overdue reminder for "Clean Code".');
+  assert.doesNotMatch(customMessage, /sign in|view it/i);
 });
