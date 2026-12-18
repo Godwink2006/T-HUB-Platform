@@ -171,5 +171,6 @@
 }
 
 .open-parent-message-inbox:hover {
-  background: #dbeafe;
+  background: #1d4ed1;
+  color: #bfdbfe;
 }

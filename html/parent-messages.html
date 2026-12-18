@@ -25,9 +25,23 @@
     <main class="settings-main-content main-content parent-messages-page">
       <header class="pm-header">
         <div><h1>Parent Messages</h1><p>Messages assigned to your school role appear here.</p></div>
-        <select id="messageStatusFilter" aria-label="Filter messages">
-          <option value="open">Open messages</option><option value="resolved">Resolved</option><option value="all">All messages</option>
-        </select>
+        <div class="pm-filters">
+          <label class="pm-filter" for="messageCategoryFilter"><span>Type</span>
+            <select id="messageCategoryFilter" aria-label="Filter by message type">
+              <option value="all">All types</option>
+              <option value="attendance">Attendance</option>
+              <option value="grades">Grades and assessments</option>
+              <option value="fees">Fees</option>
+              <option value="library">Library</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label class="pm-filter" for="messageStatusFilter"><span>Status</span>
+            <select id="messageStatusFilter" aria-label="Filter by message status">
+              <option value="open">Open messages</option><option value="resolved">Resolved</option><option value="all">All messages</option>
+            </select>
+          </label>
+        </div>
       </header>
       <p id="parentMessagesNotice" class="pm-notice" role="status" aria-live="polite"></p>
       <section id="parentMessagesList" class="pm-list" aria-live="polite" aria-busy="true">

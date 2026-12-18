@@ -28,6 +28,7 @@ async function initializeStaffParentMessages() {
     }
 
     document.getElementById("messageStatusFilter").addEventListener("change", renderStaffParentMessages);
+    document.getElementById("messageCategoryFilter").addEventListener("change", renderStaffParentMessages);
     initializeStaffAttachmentPreview();
     await fetchStaffParentMessages();
   } catch (error) {
@@ -62,7 +63,6 @@ async function fetchStaffParentMessages() {
     .from("parent_messages")
     .select("id, student_id, sender_id, school_id, category, topic, subject, body, event_date, estimated_arrival, status, created_at, updated_at")
     .in("id", messageIds)
-    .eq("category", "attendance")
     .order("created_at", { ascending: false });
   if (messageError) throw messageError;
 
@@ -133,14 +133,28 @@ async function fetchStaffParentMessages() {
 
 function renderStaffParentMessages() {
   const list = document.getElementById("parentMessagesList");
-  const filter = document.getElementById("messageStatusFilter")?.value || "open";
-  const rows = staffParentMessages.filter((message) => filter === "all" || message.status === filter);
+  const statusFilter = document.getElementById("messageStatusFilter")?.value || "open";
+  const categoryFilter = document.getElementById("messageCategoryFilter")?.value || "all";
+  const rows = staffParentMessages.filter((message) =>
+    (statusFilter === "all" || message.status === statusFilter) &&
+    (categoryFilter === "all" || message.category === categoryFilter),
+  );
   list.replaceChildren();
   if (!rows.length) {
     const empty = document.createElement("p");
     empty.className = "pm-empty";
-    empty.textContent = filter === "resolved" ? "No resolved messages." : "No open parent messages.";
-    list.append(empty);
+    const statusLabel = statusFilter === "all" ? "" : statusFilter === "resolved" ? "resolved " : "open ";
+    const typeLabels = {
+      attendance: "attendance",
+      grades: "grades and assessments",
+      fees: "fee",
+      library: "library",
+      other: "other",
+    };
+    const typeLabel = categoryFilter === "all"
+      ? "parent messages"
+      : `${typeLabels[categoryFilter] || "parent"} messages`;
+    empty.textContent = `No ${statusLabel}${typeLabel}.`;    list.append(empty);
     return;
   }
   rows.forEach((message) => list.append(renderStaffParentMessage(message)));
