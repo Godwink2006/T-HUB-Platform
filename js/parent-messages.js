@@ -345,6 +345,7 @@ async function replyToParentMessage(event, messageId, button) {
 
 async function resolveParentMessage(messageId, button) {
   button.disabled = true;
+  button.textContent = "Resolving…";
   try {
     const { error } = await window.supabaseClient.rpc("resolve_parent_message", {
       p_message_id: messageId,
@@ -355,6 +356,7 @@ async function resolveParentMessage(messageId, button) {
   } catch (error) {
     showStaffMessageNotice(error.message || "Could not resolve this message.", true);
     button.disabled = false;
+    button.textContent = "Mark resolved";
   }
 }
 
