@@ -162,8 +162,13 @@ function initAttendanceModalLogic() {
   loadStudentsBtn?.addEventListener("click", async () => {
     const classId = classSelect.value;
     const className = classSelect.options[classSelect.selectedIndex]?.text;
-    const periodId = periodSelect.value;
+    const selectedLessonValue = periodSelect.value;
     const periodName = periodSelect.options[periodSelect.selectedIndex]?.text;
+    const selectedLesson =
+      currentTodayLessons.find((item) => item.id === selectedLessonValue) ||
+      currentTodayLessons.find((item) => item.period_id === selectedLessonValue) ||
+      null;
+    const periodId = selectedLesson?.period_id || selectedLessonValue;
 
     if (!classId || !periodId) {
       showToast("Please select both Class and Period.", "error");
@@ -175,7 +180,7 @@ function initAttendanceModalLogic() {
     loadStudentsBtn.textContent = "Loading Students...";
 
     try {
-      let lesson = currentTodayLessons.find((l) => l.period_id === periodId);
+      const lesson = selectedLesson;
     let subjectId = lesson ? lesson.subject_id : null;
     let subjectName = lesson?.subjects?.name || null;
 
@@ -515,7 +520,7 @@ async function handleClassSelectChange(classId) {
         const subjectLabel = l.subjects?.name ? ` - ${l.subjects.name}` : "";
 
         const opt = document.createElement("option");
-        opt.value = l.periods.id;
+        opt.value = l.id;
         opt.textContent = `${periodName}${timeRange}${subjectLabel}`;
         periodSelect.appendChild(opt);
       }
@@ -821,7 +826,7 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
         p_subject_id: activeContext.subjectId || null,
         p_period_id: activeContext.periodId || null,
         p_assessment_id: assessmentId,
-        p_teacher_id: user.id,
+        p_teacher_id: activeContext.teacherId ?? user.id,
         p_academic_year_id: academicYearId,
         p_term_id: termId,
         p_date: activeContext.dateStr || getLocalDateString(),

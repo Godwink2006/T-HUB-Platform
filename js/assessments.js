@@ -195,7 +195,9 @@ async function loadAssessments() {
     const { data, error } = await supabaseClient
       .from("assessments")
       .select("*")
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(5);
 
     if (error) {
       const message = showAssessmentError(error, "load", "assessment");
