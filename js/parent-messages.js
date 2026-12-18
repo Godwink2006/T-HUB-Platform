@@ -327,6 +327,7 @@ async function replyToParentMessage(event, messageId, button) {
   const body = form.elements.reply.value.trim();
   if (!body) return;
   button.disabled = true;
+  button.textContent = "Sending…";
   try {
     const { error } = await window.supabaseClient.rpc("reply_to_parent_message", {
       p_message_id: messageId,
@@ -338,6 +339,7 @@ async function replyToParentMessage(event, messageId, button) {
   } catch (error) {
     showStaffMessageNotice(error.message || "Could not send this reply.", true);
     button.disabled = false;
+    button.textContent = "Send reply";
   }
 }
 
