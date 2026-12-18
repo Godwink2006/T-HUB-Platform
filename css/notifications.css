@@ -158,3 +158,18 @@
     text-align: right;
   }
 }
+
+.open-parent-message-inbox {
+  padding: 7px 11px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #1d4ed8;
+  color: #ffff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.open-parent-message-inbox:hover {
+  background: #dbeafe;
+}

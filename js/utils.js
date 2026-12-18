@@ -84,6 +84,7 @@ const ADMIN_ACCOUNTANT_PAGES = [
 const ADMIN_TEACHER_PAGES = [
   "attendance.html",
   "grades.html",
+  "parent-messages.html",
   "student-report-cards.html",
 ];
 

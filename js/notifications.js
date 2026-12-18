@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (requestId !== latestFetchRequestId) return;
       const { data, error } = await window.supabaseClient
         .from("notifications")
-        .select("id, user_id, title, message, created_at, is_read")
+        .select("id, user_id, title, message, type, created_at, is_read")
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
 
@@ -182,6 +182,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         `,
       )
       .join("");
+    filtered.filter((item) => String(item.type || "").startsWith("parent_message")).forEach((item) => {
+      const row = notificationList.querySelector(".notif-item[data-id=\"" + CSS.escape(String(item.id)) + "\"]");
+      const actions = row?.querySelector(".notification-item-actions");
+      if (!actions) return;
+      const openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "notification-action-btn open-parent-message-inbox";
+      openButton.textContent = "Open inbox";
+      openButton.addEventListener("click", () => {
+        window.location.href = "parent-messages.html";
+      });
+      actions.prepend(openButton);
+    });
 
     document.querySelectorAll(".mark-read-single").forEach((btn) => {
       btn.addEventListener("click", async (e) => {
