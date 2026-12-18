@@ -667,38 +667,6 @@ async function handleLoadStudents(e) {
   }
 }
 
-function buildGradeNotificationContent(
-  action,
-  subjectName = "",
-  categoryName = "",
-) {
-  const cleanSubject =
-    typeof subjectName === "string" ? subjectName.trim() : "";
-  const cleanCategory =
-    typeof categoryName === "string" ? categoryName.trim() : "";
-  const contextLabel = cleanSubject
-    ? cleanCategory
-      ? `${cleanSubject} (${cleanCategory})`
-      : cleanSubject
-    : cleanCategory;
-
-  if (action === "posted") {
-    return {
-      title: "New Grade Posted",
-      message: contextLabel
-        ? `A new grade for ${contextLabel} has been posted.`
-        : "A new grade has been posted.",
-    };
-  }
-
-  return {
-    title: "Grade Updated",
-    message: contextLabel
-      ? `Your grade for ${contextLabel} has been updated.`
-      : "Your grade has been updated.",
-  };
-}
-
 async function handleSaveGrades(e) {
   if (e) e.preventDefault();
 
@@ -804,33 +772,6 @@ async function handleSaveGrades(e) {
       loadGradesList();
     }
 
-    if (
-      selectedStatus === "submitted" &&
-      typeof window.sendNotification === "function"
-    ) {
-      try {
-        const targetSchoolId =
-          (typeof window !== "undefined" && window.currentSchoolId) || null;
-        const { title, message } = buildGradeNotificationContent(
-          "posted",
-          currentGradeSession.subjectName,
-          currentGradeSession.categoryName,
-        );
-        await Promise.all(
-          recordsPayload.map(async (record) => {
-            return window.sendNotification(
-              targetSchoolId,
-              record.student_id,
-              title,
-              message,
-              "academic",
-            );
-          }),
-        );
-      } catch (notifErr) {
-        console.warn("Failed to dispatch grade notifications:", notifErr);
-      }
-    }
   } catch (err) {
     console.error("Error saving grade session:", err);
 
@@ -2137,34 +2078,10 @@ document
         if (gradeErr) throw gradeErr;
       }
 
-      const { data: gradeDetails, error: detailsErr } = await client
-        .from("grades")
-        .select(
-          `
-          subjects ( name ),
-          assessment_categories ( name )
-        `,
-        )
-        .eq("id", currentEditGradeId)
-        .single();
-
-      if (detailsErr) {
-        console.warn(
-          "Could not fetch grade details for notification text:",
-          detailsErr,
-        );
-      }
-
-      const subjectName = gradeDetails?.subjects?.name || "Subject";
-      const categoryName =
-        gradeDetails?.assessment_categories?.name || "Assessment";
-
-      const updatedRecordsInfo = [];
       const changedInputs = [];
 
       inputs.forEach((input) => {
         const recordId = input.dataset.recordId;
-        const studentId = input.dataset.studentId;
         const rawVal = input.value.trim();
         const initialScore = input.dataset.initialValue ?? "";
 
@@ -2175,8 +2092,6 @@ document
             throw new Error(`Invalid score number for student record.`);
           score = parsed;
         }
-
-        updatedRecordsInfo.push({ student_id: studentId, score: score });
 
         if (initialScore !== rawVal) {
           changedInputs.push({ recordId, score });
@@ -2201,39 +2116,6 @@ document
       closeModal(document.getElementById("editGradeModal"));
       if (typeof loadGradesList === "function") loadGradesList();
 
-      const isSubmittedState = currentStatus === "submitted";
-
-      if (isSubmittedState && typeof window.sendNotification === "function") {
-        try {
-          const targetSchoolId =
-            (typeof window !== "undefined" && window.currentSchoolId) || null;
-          const { title, message } = buildGradeNotificationContent(
-            "updated",
-            subjectName,
-            categoryName,
-          );
-          await Promise.all(
-            updatedRecordsInfo.map(async (record) => {
-              if (!record.student_id) {
-                return;
-              }
-
-              return window.sendNotification(
-                targetSchoolId,
-                record.student_id,
-                title,
-                message,
-                "academic",
-              );
-            }),
-          );
-        } catch (notifErr) {
-          console.warn(
-            "Failed to dispatch grade update notifications:",
-            notifErr,
-          );
-        }
-      }
     } catch (err) {
       console.error("Error saving updated grades:", err);
       if (typeof showToast === "function") {
