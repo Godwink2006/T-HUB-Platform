@@ -120,6 +120,7 @@ Deno.serve(async (request) => {
     { category: string; parentTitle: string }
   > = {
     academic: { category: "grade", parentTitle: "Grade Update" },
+    enrollment: { category: "enrollment", parentTitle: "Enrollment Update" },
     attendance: { category: "attendance", parentTitle: "Attendance Update" },
     fee: { category: "fees", parentTitle: "Fees Update" },
     fees: { category: "fees", parentTitle: "Fees Update" },
@@ -137,7 +138,9 @@ Deno.serve(async (request) => {
     };
   const parentPayload = {
     title: parentTitle,
-    body: notificationCategory === "library"
+    body: notificationCategory === "enrollment"
+      ? notification.message || `There is an enrollment update for ${studentName}.`
+      : notificationCategory === "library"
       ? buildParentLibraryBody(studentName, notification.message)
       : notificationCategory === "student"
         ? `There is a new update for ${studentName}. Sign in to T-HUB to view it.`
