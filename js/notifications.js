@@ -190,7 +190,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       openButton.type = "button";
       openButton.className = "notification-action-btn open-parent-message-inbox";
       openButton.textContent = "Open inbox";
-      openButton.addEventListener("click", () => {
+      openButton.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        if (!item.is_read) await markAsRead(item.id);
         window.location.href = "parent-messages.html";
       });
       actions.prepend(openButton);
@@ -243,11 +245,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function markAsRead(id) {
+    if (!id || !userId) return;
     try {
       const { error } = await window.supabaseClient
         .from("notifications")
         .update({ is_read: true })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("user_id", userId);
 
       if (error) throw error;
 
