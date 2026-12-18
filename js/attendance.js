@@ -198,22 +198,45 @@ function initAttendanceModalLogic() {
       const [profileRes, assignmentRes] = await Promise.all([
         supabaseClient
           .from("profiles")
-          .select("full_name, school_id, photo_url, teachers(staff_id)")
+          .select("role, full_name, school_id, photo_url, teachers(staff_id)")
           .eq("id", user.id)
           .maybeSingle(),
         assignQuery.limit(1).maybeSingle(),
       ]);
 
       if (profileRes.data) profile = profileRes.data;
+      const role = String(profile?.role || currentAttendanceProfile?.role || "").toLowerCase();
+      const sessionTeacherId = role === "admin"
+        ? lesson?.teacher_id || null
+        : user.id;
+
       if (!subjectName && assignmentRes.data?.subjects) {
         subjectId = assignmentRes.data.subjects.id;
         subjectName = assignmentRes.data.subjects.name;
       }
 
-      const role = String(profile?.role || "").toLowerCase();
       if (role === "teacher" && (!assignmentRes.data || !subjectId)) {
         showToast("You do not have an active assignment for this class/subject.", "error");
         return;
+      }
+
+      if (role === "admin" && sessionTeacherId) {
+        const { data: scheduledTeacher, error: teacherProfileError } = await supabaseClient
+          .from("profiles")
+          .select("full_name, photo_url, teachers(staff_id)")
+          .eq("id", sessionTeacherId)
+          .maybeSingle();
+        if (teacherProfileError) throw teacherProfileError;
+        if (scheduledTeacher) {
+          profile = { ...profile, ...scheduledTeacher };
+        }
+      }
+
+      profile = { ...profile, attendanceTeacherId: sessionTeacherId };
+      if (role === "admin" && !sessionTeacherId) {
+        profile.full_name = "";
+        profile.photo_url = "";
+        profile.teachers = null;
       }
     }
 
@@ -226,7 +249,7 @@ function initAttendanceModalLogic() {
       periodName: periodName,
       subjectId: subjectId,
       subjectName: subjectName || "-",
-      teacherId: user?.id || null,
+      teacherId: profile?.attendanceTeacherId ?? user?.id ?? null,
       teacherName: profile?.full_name || "-",
       teacherStaffId: profile?.teachers?.staff_id || "Not assigned",
       teacherPhotoUrl: profile?.photo_url || "",
