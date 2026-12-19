@@ -64,6 +64,7 @@ const ADMIN_ONLY_PAGES = [
   "library.html",
   "library-reports.html",
   "reports.html",
+  "student-report-cards.html",
   "attendance-report.html",
   "class-report.html",
   "subject-report.html",
@@ -85,7 +86,6 @@ const ADMIN_TEACHER_PAGES = [
   "attendance.html",
   "grades.html",
   "parent-messages.html",
-  "student-report-cards.html",
 ];
 
 const TEACHER_ONLY_PAGES = ["my-assignments.html", "my-timetable.html"];
