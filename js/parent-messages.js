@@ -26,7 +26,6 @@ async function initializeStaffParentMessages() {
       window.location.replace("/index.html");
       return;
     }
-
     document.getElementById("messageStatusFilter").addEventListener("change", renderStaffParentMessages);
     document.getElementById("messageCategoryFilter").addEventListener("change", renderStaffParentMessages);
     initializeStaffAttachmentPreview();
@@ -68,10 +67,9 @@ async function fetchStaffParentMessages() {
 
   const ids = (messages || []).map((item) => item.id);
   const studentIds = [...new Set((messages || []).map((item) => item.student_id))];
-  const senderIds = [...new Set((messages || []).map((item) => item.sender_id))];
   const [studentResult, replyResult, attachmentResult] = await Promise.all([
     studentIds.length
-      ? client.from("students").select("id, student_id, profiles(full_name)").in("id", studentIds)
+      ? client.from("students").select("id, student_id, profiles(full_name, photo_url)").in("id", studentIds)
       : Promise.resolve({ data: [], error: null }),
     ids.length
       ? client.from("parent_message_replies").select("id, message_id, author_id, body, created_at").in("message_id", ids).order("created_at", { ascending: true })
@@ -85,16 +83,13 @@ async function fetchStaffParentMessages() {
   if (attachmentResult.error) throw attachmentResult.error;
 
   const replyAuthors = [...new Set((replyResult.data || []).map((item) => item.author_id))];
-  const profileIds = [...new Set([...senderIds, ...replyAuthors])];
+  const profileIds = replyAuthors;
   const profileResult = profileIds.length
     ? await client.from("profiles").select("id, full_name, role").in("id", profileIds)
     : { data: [], error: null };
   if (profileResult.error) console.warn("Message author labels unavailable:", profileResult.error);
 
-  const studentNames = new Map((studentResult.data || []).map((item) => [
-    item.id,
-    item.profiles?.full_name || item.student_id || "Student",
-  ]));
+  const studentsById = new Map((studentResult.data || []).map((item) => [item.id, item]));
   const authorNames = new Map((profileResult.data || []).map((item) => [item.id, item.full_name || "School staff"]));
   const repliesByMessage = new Map();
   (replyResult.data || []).forEach((reply) => {
@@ -122,8 +117,9 @@ async function fetchStaffParentMessages() {
   staffParentMessages = (messages || []).map((message) => ({
     ...message,
     recipient_role: recipientByMessage.get(message.id),
-    student_label: studentNames.get(message.student_id) || message.student_id,
-    sender_name: authorNames.get(message.sender_id) || "Parent",
+    student_record: studentsById.get(message.student_id) || null,
+    student_label: studentsById.get(message.student_id)?.profiles?.full_name || studentsById.get(message.student_id)?.student_id || "Student",
+    sender_name: "Parent",
     replies: repliesByMessage.get(message.id) || [],
     attachments: attachmentsByMessage.get(message.id) || [],
   }));
@@ -181,9 +177,42 @@ function renderStaffParentMessage(message) {
   status.textContent = message.status === "resolved" ? "Resolved" : "Open";
   header.append(headingWrap, status);
 
+  const student = message.student_record;
+  const studentInfo = document.createElement("section");
+  studentInfo.className = "pm-student-info";
+  const studentPhoto = document.createElement("button");
+  studentPhoto.type = "button";
+  studentPhoto.className = "pm-student-photo";
+  studentPhoto.setAttribute("aria-label", `View photo of ${message.student_label}`);
+  const studentImage = document.createElement("img");
+  const fallbackPhoto = window.DEFAULT_PROFILE_AVATAR || "";
+  const studentPhotoUrl = getSafeParentMessagePhotoUrl(student?.profiles?.photo_url);
+  studentImage.src = studentPhotoUrl;
+  studentImage.alt = `${message.student_label} profile photo`;
+  studentImage.loading = "lazy";
+  studentImage.addEventListener("error", () => {
+    if (studentImage.src !== fallbackPhoto && fallbackPhoto) {
+      studentImage.src = fallbackPhoto;
+      return;
+    }
+    studentPhoto.classList.add("is-unavailable");
+  });
+  studentPhoto.append(studentImage);
+  studentPhoto.addEventListener("click", () => {
+    openStaffAttachmentPreview(studentImage.src, `${message.student_label}${student?.student_id ? ` · ID ${student.student_id}` : ""}`);
+  });
+  const studentMeta = document.createElement("div");
+  studentMeta.className = "pm-student-meta";
+  const studentName = document.createElement("strong");
+  studentName.textContent = message.student_label;
+  const studentId = document.createElement("span");
+  studentId.textContent = student?.student_id ? `Student ID: ${student.student_id}` : "Student ID unavailable";
+  studentMeta.append(studentName, studentId);
+  studentInfo.append(studentPhoto, studentMeta);
+
   const sender = document.createElement("p");
   sender.className = "pm-sender";
-  sender.textContent = "From " + message.sender_name + " · " + new Date(message.created_at).toLocaleString();
+  sender.append(document.createTextNode(`From ${message.sender_name} · ${new Date(message.created_at).toLocaleString()}`));
 
   const body = document.createElement("p");
   body.className = "pm-body";
@@ -193,7 +222,7 @@ function renderStaffParentMessage(message) {
   details.className = "pm-details";
   details.textContent = message.estimated_arrival ? "Expected arrival: " + String(message.estimated_arrival).slice(0, 5) : "";
 
-  card.append(header, sender, body);
+  card.append(header, studentInfo, sender, body);
   if (details.textContent) card.append(details);
 
   if (message.attachments.length) {
@@ -315,6 +344,20 @@ function openStaffAttachmentPreview(src, caption) {
   document.getElementById("pmAttachmentPreviewImage").src = src;
   document.getElementById("pmAttachmentPreviewCaption").textContent = caption;
   dialog.showModal();
+}
+
+function getSafeParentMessagePhotoUrl(photoUrl) {
+  const fallback = window.DEFAULT_PROFILE_AVATAR || "";
+  if (!photoUrl) return fallback;
+
+  try {
+    const parsed = new URL(photoUrl, window.location.href);
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? parsed.href
+      : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 function formatStaffAttachmentSize(bytes) {
