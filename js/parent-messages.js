@@ -21,7 +21,7 @@ async function initializeStaffParentMessages() {
       .select("role, status").eq("id", staffMessageUser.id).single();
     if (profileError) throw profileError;
     const role = String(profile?.role || "").toLowerCase();
-    if (!["admin", "teacher"].includes(role) ||
+    if (!["admin", "teacher", "accountant", "librarian"].includes(role) ||
         String(profile?.status || "").toLowerCase() !== "active") {
       window.location.replace("/index.html");
       return;

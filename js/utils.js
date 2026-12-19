@@ -85,10 +85,11 @@ const ADMIN_ACCOUNTANT_PAGES = [
 const ADMIN_TEACHER_PAGES = [
   "attendance.html",
   "grades.html",
-  "parent-messages.html",
 ];
 
 const TEACHER_ONLY_PAGES = ["my-assignments.html", "my-timetable.html"];
+const PARENT_MESSAGE_PAGE = "parent-messages.html";
+const PARENT_MESSAGE_ROLES = new Set(["admin", "teacher", "accountant", "librarian"]);
 // Student, parent, and librarian accounts use their own dedicated apps.
 const SEPARATE_APP_ROLES = new Set(["student", "parent", "librarian"]);
 
@@ -359,9 +360,10 @@ async function checkPageAccess() {
   const isAdminOrAccountantOnly = ADMIN_ACCOUNTANT_PAGES.includes(currentPage);
   const isAdminOrTeacherOnly = ADMIN_TEACHER_PAGES.includes(currentPage);
   const isTeacherOnly = TEACHER_ONLY_PAGES.includes(currentPage);
+  const isParentMessagePage = currentPage === PARENT_MESSAGE_PAGE;
 
   const isProtectedPage =
-    isAdminOnly || isAdminOrAccountantOnly || isAdminOrTeacherOnly || isTeacherOnly;
+    isAdminOnly || isAdminOrAccountantOnly || isAdminOrTeacherOnly || isTeacherOnly || isParentMessagePage;
 
   if (!isProtectedPage) {
     return;
@@ -395,6 +397,11 @@ async function checkPageAccess() {
   }
 
   const role = profile?.role;
+
+  if (isParentMessagePage && !PARENT_MESSAGE_ROLES.has(role)) {
+    window.location.replace("/html/dashboard.html?error=access_denied");
+    return;
+  }
 
   if (isAdminOnly && role !== "admin") {
     window.location.replace("/html/dashboard.html?error=access_denied");
@@ -582,7 +589,8 @@ window.addEventListener("pageshow", async (event) => {
   if (
     !isLogin &&
     user &&
-    SEPARATE_APP_ROLES.has(role)
+    SEPARATE_APP_ROLES.has(role) &&
+    !(path.endsWith(PARENT_MESSAGE_PAGE) && role === "librarian")
   ) {
     window.location.replace("/index.html?error=separate_app_role");
     return;
