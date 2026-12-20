@@ -1,0 +1,24 @@
+﻿student_id,first_name,last_name,gender,date_of_birth,class_name,academic_year,admission_date,status,phone_number,email,password,address,medical_notes,photo_file
+ST-2606,Samuel,Davis,Male,2020-07-21,ABC,2026/2027,2026-09-01,Active,0771008142,,,Barnersville,,ST-2606.jpg
+ST-2612,George,Pewee,Male,2019-02-09,Grade 1,2026/2027,2026-09-01,Active,0771016284,,,Careysburg,,ST-2612.jpg
+ST-2618,Patrick,Howard,Male,2018-09-24,Grade 2,2026/2027,2026-09-01,Active,0771024426,,,Barnersville,,ST-2618.jpg
+ST-2624,Sekou,Gbowee,Male,2017-04-12,Grade 3,2026/2027,2026-09-01,Active,0771032568,,,Careysburg,Wears prescription glasses,ST-2624.jpg
+ST-2630,Jacob,Toe,Male,2016-11-27,Grade 4,2026/2027,2026-09-01,Active,0771040710,,,Barnersville,None,ST-2630.jpg
+ST-2631,Naomi,Flomo,Female,2016-02-08,Grade 4,2026/2027,2026-09-01,Active,0771042067,,,Caldwell,,ST-2631.jpg
+ST-2637,Abraham,Brown,Male,2015-09-22,Grade 5,2026/2027,2026-09-01,Active,0771050209,,,"Sinkor, Monrovia",,ST-2637.jpg
+ST-2638,Elijah,Sherman,Male,2015-12-03,Grade 5,2026/2027,2026-09-01,Active,0771051566,,,Paynesville Red Light,,ST-2638.jpg
+ST-2644,Mathew,Zinnah,Male,2014-07-17,Grade 6,2026/2027,2026-09-01,Active,0771059708,,,"Old Road, Monrovia",Mild seasonal allergy,ST-2644.jpg
+ST-2645,Bernice,Barclay,Female,2014-10-25,Grade 6,2026/2027,2026-09-01,Active,0771061065,,,Matadi Estate,None,ST-2645.jpg
+ST-2651,Eric,Harmon,Male,2013-05-12,Grade 7,2026/2027,2026-09-01,Active,0771069207,,,Congo Town,,ST-2651.jpg
+ST-2652,Bendebah,Greaves,Female,2013-08-20,Grade 7,2026/2027,2026-09-01,Active,0771070564,,,Gardnersville,Wears prescription glasses,ST-2652.jpg
+ST-2653,Richard,Bestman,Male,2013-11-01,Grade 7,2026/2027,2026-09-01,Active,0771071921,,,Brewerville,,ST-2653.jpg
+ST-2659,Charles,Kanneh,Male,2012-06-14,Grade 8,2026/2027,2026-09-01,Active,0771080063,,,"ELWA Junction, Paynesville",,ST-2659.jpg
+ST-2660,David,Weah,Male,2012-09-22,Grade 8,2026/2027,2026-09-01,Active,0771081420,,,"Duala, Bushrod Island",None,ST-2660.jpg
+ST-2666,Alvin,Freeman,Male,2011-04-09,Grade 9,2026/2027,2026-09-01,Active,0771089562,,,New Georgia Estate,Mild seasonal allergy,ST-2666.jpg
+ST-2672,Momolu,Konneh,Male,2010-11-24,Grade 10,2026/2027,2026-09-01,Active,0771097704,momolu.konneh.st2672@school.edu,Student@2026,"Duala, Bushrod Island",,ST-2672.jpg
+ST-2673,Hannah,Saye,Female,2010-02-05,Grade 10,2026/2027,2026-09-01,Active,0771099061,hannah.saye.st2673@school.edu,Student@2026,Careysburg,Wears prescription glasses,ST-2673.jpg
+ST-2674,Ballah,Zinnah,Male,2010-05-13,Grade 10,2026/2027,2026-09-01,Active,0771100418,ballah.zinnah.st2674@school.edu,Student@2026,"Sinkor, Monrovia",,ST-2674.jpg
+ST-2680,Maxwell,Tolbert,Male,2009-12-26,Grade 11,2026/2027,2026-09-01,Active,0771108560,maxwell.tolbert.st2680@school.edu,Student@2026,Caldwell,None,ST-2680.jpg
+ST-2686,Junior,Benson,Male,2008-07-14,Grade 12,2026/2027,2026-09-01,Active,0771116702,junior.benson.st2686@school.edu,Student@2026,"Sinkor, Monrovia",,ST-2686.jpg
+ST-2687,Sia,Yancy,Female,2008-10-22,Grade 12,2026/2027,2026-09-01,Active,0771118059,sia.yancy.st2687@school.edu,Student@2026,Paynesville Red Light,,ST-2687.jpg
+ST-2688,Gabriel,Dolo,Male,2008-01-03,Grade 12,2026/2027,2026-09-01,Active,0771119416,gabriel.dolo.st2688@school.edu,Student@2026,Congo Town,Mild seasonal allergy,ST-2688.jpg

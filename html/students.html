@@ -709,110 +709,152 @@
       </section>
     </div>
 
-    <div id="batchImportModal" class="modal-student" aria-hidden="true">
-      <div class="student-modal-content batch-modal-content">
-        <div class="student-modal-header">
-          <h2>Batch Import Students</h2>
-          <button id="closeBatchImportModal" type="button" aria-label="Close Batch Import Modal"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-        </div>
+    <div id="batchImportModal" class="modal-student batch-import-modal" aria-hidden="true">
+      <section class="student-modal-content batch-modal-content" role="dialog" aria-modal="true" aria-labelledby="batchImportModalTitle">
+        <header class="batch-modal-header">
+          <div>
+            <h2 id="batchImportModalTitle">Batch Import Students</h2>
+            <p id="batchImportSummary">
+              Upload a CSV, paste rows from Excel or Google Sheets, or add students directly below.
+            </p>
+          </div>
+          <button id="closeBatchImportModal" type="button" aria-label="Close" data-no-auto-icon>&times;</button>
+        </header>
+
+        <p id="batchImportErrorBanner" class="batch-import-error" role="alert" hidden></p>
 
         <div class="student-modal-body batch-modal-body">
-          <div class="batch-step-box">
-            <h3>1. Shared Defaults</h3>
-            <p class="batch-hint">
-              Applied to any row that leaves class, academic year, admission date, or status blank.
-            </p>
-            <div class="form-grid batch-defaults-grid">
-              <div class="form-group">
-                <label for="batchDefaultClass">Default Class</label>
-                <select id="batchDefaultClass">
-                  <option value="">Select class (or use class_name column)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="batchDefaultAcademicYear">Default Academic Year *</label>
-                <select id="batchDefaultAcademicYear">
-                  <option value="">Select academic year</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="batchDefaultAdmissionDate">Default Admission Date *</label>
-                <input type="date" id="batchDefaultAdmissionDate" />
-              </div>
-              <div class="form-group">
-                <label for="batchDefaultStatus">Default Status</label>
-                <select id="batchDefaultStatus">
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
-                </select>
-              </div>
-              <div class="form-group full-width" id="batchPasswordGroup" style="display: none">
-                <label for="batchDefaultPassword">Default Temporary Password (Grades 10–12)</label>
-                <input
-                  type="text"
-                  id="batchDefaultPassword"
-                  placeholder="Optional default password for Grade 10–12 rows without a password column"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div class="batch-step-box">
-            <div class="batch-step-header">
-              <div>
-                <h3>2. Upload CSV or Paste from Excel / Google Sheets</h3>
-                <p class="batch-hint">
-                  Required columns: <code>student_id</code>, <code>first_name</code>, <code>last_name</code>, <code>gender</code>, <code>date_of_birth</code> (YYYY-MM-DD). Grade 10–12 also require <code>email</code> and <code>password</code>.
-                </p>
-              </div>
+          <section class="batch-controls-card">
+            <div class="batch-toolbar-row">
               <div class="batch-actions-row">
-                <button type="button" id="downloadStudentTemplateBtn" class="batch-secondary-btn">
-                  <i class="fa-solid fa-download"></i> CSV Template
+                <button type="button" id="downloadStudentTemplateBtn" class="batch-template-btn">
+                  <i class="fa-solid fa-download" aria-hidden="true"></i> Template
                 </button>
-                <label for="batchCsvFileInput" class="batch-secondary-btn batch-file-label">
-                  <i class="fa-solid fa-file-csv"></i> Upload CSV
+                <label for="batchCsvFileInput" class="batch-upload-btn">
+                  <i class="fa-solid fa-file-import" aria-hidden="true"></i> Import CSV
                 </label>
                 <input type="file" id="batchCsvFileInput" accept=".csv,text/csv,.tsv,.txt" hidden />
-                <button type="button" id="clearBatchInputBtn" class="batch-secondary-btn">
-                  <i class="fa-solid fa-eraser"></i> Clear
+                <label for="batchPhotosFileInput" class="batch-secondary-btn batch-photos-btn">
+                  <i class="fa-solid fa-images" aria-hidden="true"></i> Upload Photos
+                </label>
+                <input type="file" id="batchPhotosFileInput" accept="image/*" multiple hidden />
+                <button type="button" id="toggleBatchPasteBtn" class="batch-secondary-btn" aria-expanded="true">
+                  <i class="fa-solid fa-paste" aria-hidden="true"></i> Paste / Raw CSV
+                </button>
+                <button type="button" id="toggleBatchDefaultsBtn" class="batch-secondary-btn" aria-expanded="false">
+                  <i class="fa-solid fa-sliders" aria-hidden="true"></i> Shared Defaults
+                </button>
+              </div>
+              <button type="button" id="clearBatchInputBtn" class="batch-secondary-btn">
+                <i class="fa-solid fa-eraser" aria-hidden="true"></i> Clear All
+              </button>
+            </div>
+
+            <div id="batchDefaultsPanel" class="batch-defaults-panel" hidden>
+              <p class="batch-hint">
+                Applied automatically when rows leave class, academic year, admission date, status, or password blank.
+              </p>
+              <div class="form-grid batch-defaults-grid">
+                <div class="form-group">
+                  <label for="batchDefaultClass">Default Class</label>
+                  <select id="batchDefaultClass">
+                    <option value="">Select class (or use class_name column)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="batchDefaultAcademicYear">Default Academic Year *</label>
+                  <select id="batchDefaultAcademicYear">
+                    <option value="">Select academic year</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="batchDefaultAdmissionDate">Default Admission Date *</label>
+                  <input type="date" id="batchDefaultAdmissionDate" />
+                </div>
+                <div class="form-group">
+                  <label for="batchDefaultStatus">Default Status</label>
+                  <select id="batchDefaultStatus">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+                <div class="form-group full-width" id="batchPasswordGroup" style="display: none">
+                  <label for="batchDefaultPassword">Default Temporary Password (Grades 10–12)</label>
+                  <input
+                    type="text"
+                    id="batchDefaultPassword"
+                    placeholder="Optional default password (min 6 chars) for Grade 10–12 rows without password"
+                  />
+                </div>
+              </div>
+              <div class="batch-defaults-actions">
+                <button type="button" id="applyBatchDefaultsBtn" class="batch-secondary-btn">
+                  <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Fill Blank Cells with Defaults
                 </button>
               </div>
             </div>
 
-            <textarea
-              id="batchPasteInput"
-              class="batch-paste-textarea"
-              rows="6"
-              placeholder="Paste rows directly from Excel or Google Sheets (or upload a CSV above)...&#10;student_id,first_name,last_name,gender,date_of_birth,class_name,phone_number,email,password"
-            ></textarea>
-          </div>
+            <div id="batchPastePanel" class="batch-paste-panel">
+              <p class="batch-hint">
+                Required: <code>student_id</code>, <code>first_name</code>, <code>last_name</code>, <code>gender</code>, <code>date_of_birth</code> (YYYY-MM-DD). Grades 10–12 also require <code>email</code> and <code>password</code> (min 6 chars). Optional: include a <code>photo_file</code> column or use <strong>Upload Photos</strong> to auto-match images by filename, student ID, or full name.
+              </p>
+              <textarea
+                id="batchPasteInput"
+                class="batch-paste-textarea"
+                rows="4"
+                placeholder="Paste rows directly from Excel or Google Sheets (or use Import CSV above)...&#10;student_id,first_name,last_name,gender,date_of_birth,class_name,academic_year,admission_date,status,phone_number,email,password,address,medical_notes,photo_file"
+              ></textarea>
+              <div class="batch-paste-actions">
+                <button type="button" id="loadBatchPasteBtn" class="batch-secondary-btn">
+                  <i class="fa-solid fa-table" aria-hidden="true"></i> Load into Table
+                </button>
+                <button type="button" id="appendBatchPasteBtn" class="batch-secondary-btn" hidden>
+                  <i class="fa-solid fa-plus" aria-hidden="true"></i> Append Rows
+                </button>
+              </div>
+            </div>
+          </section>
 
-          <div id="batchPreviewSection" class="batch-step-box" style="display: none">
-            <div class="batch-summary-bar" id="batchSummaryBar"></div>
+          <section id="batchPreviewSection" class="batch-preview-section">
+            <div class="batch-summary-header">
+              <div class="batch-summary-bar" id="batchSummaryBar"></div>
+              <div class="batch-summary-actions">
+                <button type="button" id="filterBatchErrorsBtn" class="batch-filter-errors-btn" hidden>
+                  <i class="fa-solid fa-filter" aria-hidden="true"></i> Show Issues Only
+                </button>
+                <button type="button" id="removeInvalidBatchRowsBtn" class="batch-remove-invalid-btn" hidden>
+                  <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Remove Invalid
+                </button>
+              </div>
+            </div>
             <div class="batch-preview-wrap">
               <table class="batch-preview-table">
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Student ID</th>
-                    <th>Full Name</th>
-                    <th>Gender</th>
-                    <th>DOB</th>
-                    <th>Class</th>
-                    <th>Admission Date</th>
-                    <th>Status</th>
+                    <th>Photo</th>
+                    <th>Student ID *</th>
+                    <th>First Name *</th>
+                    <th>Last Name *</th>
+                    <th>Gender *</th>
+                    <th>Date of Birth *</th>
+                    <th>Class *</th>
+                    <th>Academic Year *</th>
+                    <th>Admission Date *</th>
+                    <th>Status *</th>
                     <th>Phone</th>
                     <th>Email</th>
                     <th>Password</th>
                     <th>Address</th>
                     <th>Medical Notes</th>
                     <th>Validation</th>
+                    <th style="text-align: right;">Action</th>
                   </tr>
                 </thead>
                 <tbody id="batchPreviewBody"></tbody>
               </table>
             </div>
-          </div>
+          </section>
 
           <div id="batchProgressWrap" class="batch-step-box" style="display: none">
             <div class="batch-progress-header">
@@ -824,19 +866,24 @@
             </div>
             <div id="batchResultActions" class="batch-result-actions" style="display: none">
               <button type="button" id="downloadFailedBatchBtn" class="batch-secondary-btn">
-                <i class="fa-solid fa-triangle-exclamation"></i> Download Failed Rows CSV
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Download Failed Rows CSV
               </button>
             </div>
           </div>
+        </div>
 
-          <div class="student-modal-footer">
-            <button type="button" id="cancelBatchImportBtn" class="cancel-btn">Close</button>
+        <footer class="batch-modal-footer">
+          <button type="button" id="addBatchStudentRowBtn" class="batch-add-row-btn">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Student
+          </button>
+          <div class="batch-modal-footer-actions">
+            <button type="button" id="cancelBatchImportBtn" class="cancel-btn">Cancel</button>
             <button type="button" id="startBatchImportBtn" class="save-btn" disabled>
-              Import Ready Students
+              <i class="fa-solid fa-upload" aria-hidden="true"></i> Import Students
             </button>
           </div>
-        </div>
-      </div>
+        </footer>
+      </section>
     </div>
 
     <div id="toastContainer" class="toast-container"></div>

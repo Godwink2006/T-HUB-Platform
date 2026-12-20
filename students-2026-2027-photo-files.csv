@@ -1,0 +1,89 @@
+﻿student_id,first_name,last_name,gender,date_of_birth,class_name,academic_year,admission_date,status,phone_number,email,password,address,medical_notes,photo_file
+ST-2601,Martha,Kollie,Female,2020-04-08,ABC,2026/2027,2026-09-01,Active,0771001357,,,Paynesville Red Light,,ST-2601.jpg
+ST-2602,Joseph,Toe,Male,2020-07-16,ABC,2026/2027,2026-09-01,Active,0771002714,,,Congo Town,,ST-2602.jpg
+ST-2603,Grace,Flomo,Female,2020-10-24,ABC,2026/2027,2026-09-01,Active,0771004071,,,Gardnersville,,ST-2603.jpg
+ST-2604,Daniel,Cooper,Male,2020-01-05,ABC,2026/2027,2026-09-01,Active,0771005428,,,Brewerville,,ST-2604.jpg
+ST-2605,Esther,Sirleaf,Female,2020-04-13,ABC,2026/2027,2026-09-01,Active,0771006785,,,New Georgia Estate,None,ST-2605.jpg
+ST-2606,Samuel,Davis,Male,2020-07-21,ABC,2026/2027,2026-09-01,Active,0771008142,,,Barnersville,,ST-2606.jpg
+ST-2607,Comfort,Freeman,Female,2019-11-23,Grade 1,2026/2027,2026-09-01,Active,0771009499,,,"Old Road, Monrovia",,ST-2607.jpg
+ST-2608,Moses,Tarpeh,Male,2019-02-04,Grade 1,2026/2027,2026-09-01,Active,0771010856,,,Matadi Estate,,ST-2608.jpg
+ST-2609,Patience,Brooks,Female,2019-05-12,Grade 1,2026/2027,2026-09-01,Active,0771012213,,,"Airfield, Sinkor",,ST-2609.jpg
+ST-2610,Emmanuel,Dennis,Male,2019-08-20,Grade 1,2026/2027,2026-09-01,Active,0771013570,,,"ELWA Junction, Paynesville",None,ST-2610.jpg
+ST-2611,Ruth,Kerkula,Female,2019-11-01,Grade 1,2026/2027,2026-09-01,Active,0771014927,,,"Duala, Bushrod Island",Mild seasonal allergy,ST-2611.jpg
+ST-2612,George,Pewee,Male,2019-02-09,Grade 1,2026/2027,2026-09-01,Active,0771016284,,,Careysburg,,ST-2612.jpg
+ST-2613,Hawa,Konneh,Female,2018-06-11,Grade 2,2026/2027,2026-09-01,Active,0771017641,,,Paynesville Red Light,,ST-2613.jpg
+ST-2614,Prince,Saye,Male,2018-09-19,Grade 2,2026/2027,2026-09-01,Active,0771018998,,,Congo Town,,ST-2614.jpg
+ST-2615,Fatu,Zinnah,Female,2018-12-27,Grade 2,2026/2027,2026-09-01,Active,0771020355,,,Gardnersville,None,ST-2615.jpg
+ST-2616,Isaac,Barclay,Male,2018-03-08,Grade 2,2026/2027,2026-09-01,Active,0771021712,,,Brewerville,,ST-2616.jpg
+ST-2617,Beatrice,Massaquoi,Female,2018-06-16,Grade 2,2026/2027,2026-09-01,Active,0771023069,,,New Georgia Estate,,ST-2617.jpg
+ST-2618,Patrick,Howard,Male,2018-09-24,Grade 2,2026/2027,2026-09-01,Active,0771024426,,,Barnersville,,ST-2618.jpg
+ST-2619,Miatta,Paye,Female,2017-01-26,Grade 3,2026/2027,2026-09-01,Active,0771025783,,,"Old Road, Monrovia",,ST-2619.jpg
+ST-2620,Benjamin,Tolbert,Male,2017-04-07,Grade 3,2026/2027,2026-09-01,Active,0771027140,,,Matadi Estate,None,ST-2620.jpg
+ST-2621,Helena,Wreh,Female,2017-07-15,Grade 3,2026/2027,2026-09-01,Active,0771028497,,,"Airfield, Sinkor",,ST-2621.jpg
+ST-2622,Varney,Richards,Male,2017-10-23,Grade 3,2026/2027,2026-09-01,Active,0771029854,,,"ELWA Junction, Paynesville",Mild seasonal allergy,ST-2622.jpg
+ST-2623,Decontee,Tarr,Female,2017-01-04,Grade 3,2026/2027,2026-09-01,Active,0771031211,,,"Duala, Bushrod Island",,ST-2623.jpg
+ST-2624,Sekou,Gbowee,Male,2017-04-12,Grade 3,2026/2027,2026-09-01,Active,0771032568,,,Careysburg,Wears prescription glasses,ST-2624.jpg
+ST-2625,Nadia,Bestman,Female,2016-08-14,Grade 4,2026/2027,2026-09-01,Active,0771033925,,,Paynesville Red Light,None,ST-2625.jpg
+ST-2626,Morris,Benson,Male,2016-11-22,Grade 4,2026/2027,2026-09-01,Active,0771035282,,,Congo Town,,ST-2626.jpg
+ST-2627,Rebecca,Yancy,Female,2016-02-03,Grade 4,2026/2027,2026-09-01,Active,0771036639,,,Gardnersville,,ST-2627.jpg
+ST-2628,Peter,Dolo,Male,2016-05-11,Grade 4,2026/2027,2026-09-01,Active,0771037996,,,Brewerville,,ST-2628.jpg
+ST-2629,Dorcas,Kollie,Female,2016-08-19,Grade 4,2026/2027,2026-09-01,Active,0771039353,,,New Georgia Estate,,ST-2629.jpg
+ST-2630,Jacob,Toe,Male,2016-11-27,Grade 4,2026/2027,2026-09-01,Active,0771040710,,,Barnersville,None,ST-2630.jpg
+ST-2631,Naomi,Flomo,Female,2016-02-08,Grade 4,2026/2027,2026-09-01,Active,0771042067,,,Caldwell,,ST-2631.jpg
+ST-2632,Sarah,Toe,Female,2015-06-09,Grade 5,2026/2027,2026-09-01,Active,0771043424,,,Matadi Estate,,ST-2632.jpg
+ST-2633,Francis,Flomo,Male,2015-09-17,Grade 5,2026/2027,2026-09-01,Active,0771044781,,,"Airfield, Sinkor",Mild seasonal allergy,ST-2633.jpg
+ST-2634,Abigail,Cooper,Female,2015-12-25,Grade 5,2026/2027,2026-09-01,Active,0771046138,,,"ELWA Junction, Paynesville",,ST-2634.jpg
+ST-2635,Thomas,Sirleaf,Male,2015-03-06,Grade 5,2026/2027,2026-09-01,Active,0771047495,,,"Duala, Bushrod Island",Wears prescription glasses,ST-2635.jpg
+ST-2636,Princess,Davis,Female,2015-06-14,Grade 5,2026/2027,2026-09-01,Active,0771048852,,,Careysburg,,ST-2636.jpg
+ST-2637,Abraham,Brown,Male,2015-09-22,Grade 5,2026/2027,2026-09-01,Active,0771050209,,,"Sinkor, Monrovia",,ST-2637.jpg
+ST-2638,Elijah,Sherman,Male,2015-12-03,Grade 5,2026/2027,2026-09-01,Active,0771051566,,,Paynesville Red Light,,ST-2638.jpg
+ST-2639,Blessing,Brown,Female,2014-04-04,Grade 6,2026/2027,2026-09-01,Active,0771052923,,,Gardnersville,,ST-2639.jpg
+ST-2640,Caleb,Sherman,Male,2014-07-12,Grade 6,2026/2027,2026-09-01,Active,0771054280,,,Brewerville,None,ST-2640.jpg
+ST-2641,Evelyn,Mulbah,Female,2014-10-20,Grade 6,2026/2027,2026-09-01,Active,0771055637,,,New Georgia Estate,,ST-2641.jpg
+ST-2642,Jonathan,Konneh,Male,2014-01-01,Grade 6,2026/2027,2026-09-01,Active,0771056994,,,Barnersville,,ST-2642.jpg
+ST-2643,Josephine,Saye,Female,2014-04-09,Grade 6,2026/2027,2026-09-01,Active,0771058351,,,Caldwell,Wears prescription glasses,ST-2643.jpg
+ST-2644,Mathew,Zinnah,Male,2014-07-17,Grade 6,2026/2027,2026-09-01,Active,0771059708,,,"Old Road, Monrovia",Mild seasonal allergy,ST-2644.jpg
+ST-2645,Bernice,Barclay,Female,2014-10-25,Grade 6,2026/2027,2026-09-01,Active,0771061065,,,Matadi Estate,None,ST-2645.jpg
+ST-2646,Oretha,Zinnah,Female,2013-02-26,Grade 7,2026/2027,2026-09-01,Active,0771062422,,,"ELWA Junction, Paynesville",,ST-2646.jpg
+ST-2647,Victor,Barclay,Male,2013-05-07,Grade 7,2026/2027,2026-09-01,Active,0771063779,,,"Duala, Bushrod Island",,ST-2647.jpg
+ST-2648,Kortu,Massaquoi,Female,2013-08-15,Grade 7,2026/2027,2026-09-01,Active,0771065136,,,Careysburg,,ST-2648.jpg
+ST-2649,Kelvin,Howard,Male,2013-11-23,Grade 7,2026/2027,2026-09-01,Active,0771066493,,,"Sinkor, Monrovia",,ST-2649.jpg
+ST-2650,Mariama,Taylor,Female,2013-02-04,Grade 7,2026/2027,2026-09-01,Active,0771067850,,,Paynesville Red Light,None,ST-2650.jpg
+ST-2651,Eric,Harmon,Male,2013-05-12,Grade 7,2026/2027,2026-09-01,Active,0771069207,,,Congo Town,,ST-2651.jpg
+ST-2652,Bendebah,Greaves,Female,2013-08-20,Grade 7,2026/2027,2026-09-01,Active,0771070564,,,Gardnersville,Wears prescription glasses,ST-2652.jpg
+ST-2653,Richard,Bestman,Male,2013-11-01,Grade 7,2026/2027,2026-09-01,Active,0771071921,,,Brewerville,,ST-2653.jpg
+ST-2654,Tenneh,Richards,Female,2012-03-01,Grade 8,2026/2027,2026-09-01,Active,0771073278,,,Barnersville,,ST-2654.jpg
+ST-2655,Anthony,Tarr,Male,2012-06-09,Grade 8,2026/2027,2026-09-01,Active,0771074635,,,Caldwell,Mild seasonal allergy,ST-2655.jpg
+ST-2656,Cynthia,Gbowee,Female,2012-09-17,Grade 8,2026/2027,2026-09-01,Active,0771075992,,,"Old Road, Monrovia",,ST-2656.jpg
+ST-2657,Jeremiah,Wallace,Male,2012-12-25,Grade 8,2026/2027,2026-09-01,Active,0771077349,,,Matadi Estate,,ST-2657.jpg
+ST-2658,Rachel,Tubman,Female,2012-03-06,Grade 8,2026/2027,2026-09-01,Active,0771078706,,,"Airfield, Sinkor",,ST-2658.jpg
+ST-2659,Charles,Kanneh,Male,2012-06-14,Grade 8,2026/2027,2026-09-01,Active,0771080063,,,"ELWA Junction, Paynesville",,ST-2659.jpg
+ST-2660,David,Weah,Male,2012-09-22,Grade 8,2026/2027,2026-09-01,Active,0771081420,,,"Duala, Bushrod Island",None,ST-2660.jpg
+ST-2661,Lydia,Kanneh,Female,2011-01-23,Grade 9,2026/2027,2026-09-01,Active,0771082777,,,"Sinkor, Monrovia",,ST-2661.jpg
+ST-2662,Gideon,Weah,Male,2011-04-04,Grade 9,2026/2027,2026-09-01,Active,0771084134,,,Paynesville Red Light,,ST-2662.jpg
+ST-2663,Lorpu,Gaye,Female,2011-07-12,Grade 9,2026/2027,2026-09-01,Active,0771085491,,,Congo Town,,ST-2663.jpg
+ST-2664,Solomon,Nimely,Male,2011-10-20,Grade 9,2026/2027,2026-09-01,Active,0771086848,,,Gardnersville,,ST-2664.jpg
+ST-2665,Victoria,Johnson,Female,2011-01-01,Grade 9,2026/2027,2026-09-01,Active,0771088205,,,Brewerville,Wears prescription glasses,ST-2665.jpg
+ST-2666,Alvin,Freeman,Male,2011-04-09,Grade 9,2026/2027,2026-09-01,Active,0771089562,,,New Georgia Estate,Mild seasonal allergy,ST-2666.jpg
+ST-2667,Cecelia,Sirleaf,Female,2010-08-11,Grade 10,2026/2027,2026-09-01,Active,0771090919,cecelia.sirleaf.st2667@school.edu,Student@2026,Caldwell,,ST-2667.jpg
+ST-2668,Sampson,Davis,Male,2010-11-19,Grade 10,2026/2027,2026-09-01,Active,0771092276,sampson.davis.st2668@school.edu,Student@2026,"Old Road, Monrovia",,ST-2668.jpg
+ST-2669,Joyce,Brown,Female,2010-02-27,Grade 10,2026/2027,2026-09-01,Active,0771093633,joyce.brown.st2669@school.edu,Student@2026,Matadi Estate,,ST-2669.jpg
+ST-2670,Tamba,Sherman,Male,2010-05-08,Grade 10,2026/2027,2026-09-01,Active,0771094990,tamba.sherman.st2670@school.edu,Student@2026,"Airfield, Sinkor",None,ST-2670.jpg
+ST-2671,Yvonne,Mulbah,Female,2010-08-16,Grade 10,2026/2027,2026-09-01,Active,0771096347,yvonne.mulbah.st2671@school.edu,Student@2026,"ELWA Junction, Paynesville",,ST-2671.jpg
+ST-2672,Momolu,Konneh,Male,2010-11-24,Grade 10,2026/2027,2026-09-01,Active,0771097704,momolu.konneh.st2672@school.edu,Student@2026,"Duala, Bushrod Island",,ST-2672.jpg
+ST-2673,Hannah,Saye,Female,2010-02-05,Grade 10,2026/2027,2026-09-01,Active,0771099061,hannah.saye.st2673@school.edu,Student@2026,Careysburg,Wears prescription glasses,ST-2673.jpg
+ST-2674,Ballah,Zinnah,Male,2010-05-13,Grade 10,2026/2027,2026-09-01,Active,0771100418,ballah.zinnah.st2674@school.edu,Student@2026,"Sinkor, Monrovia",,ST-2674.jpg
+ST-2675,Miriam,Pewee,Female,2009-09-13,Grade 11,2026/2027,2026-09-01,Active,0771101775,miriam.pewee.st2675@school.edu,Student@2026,Congo Town,None,ST-2675.jpg
+ST-2676,Reuben,Sayon,Male,2009-12-21,Grade 11,2026/2027,2026-09-01,Active,0771103132,reuben.sayon.st2676@school.edu,Student@2026,Gardnersville,,ST-2676.jpg
+ST-2677,Deborah,Karnley,Female,2009-03-02,Grade 11,2026/2027,2026-09-01,Active,0771104489,deborah.karnley.st2677@school.edu,Student@2026,Brewerville,Mild seasonal allergy,ST-2677.jpg
+ST-2678,Nicholas,Kamara,Male,2009-06-10,Grade 11,2026/2027,2026-09-01,Active,0771105846,nicholas.kamara.st2678@school.edu,Student@2026,New Georgia Estate,,ST-2678.jpg
+ST-2679,Gloria,Paye,Female,2009-09-18,Grade 11,2026/2027,2026-09-01,Active,0771107203,gloria.paye.st2679@school.edu,Student@2026,Barnersville,,ST-2679.jpg
+ST-2680,Maxwell,Tolbert,Male,2009-12-26,Grade 11,2026/2027,2026-09-01,Active,0771108560,maxwell.tolbert.st2680@school.edu,Student@2026,Caldwell,None,ST-2680.jpg
+ST-2681,Zubah,Howard,Female,2008-04-01,Grade 12,2026/2027,2026-09-01,Active,0771109917,zubah.howard.st2681@school.edu,Student@2026,Matadi Estate,,ST-2681.jpg
+ST-2682,Festus,Taylor,Male,2008-07-09,Grade 12,2026/2027,2026-09-01,Active,0771111274,festus.taylor.st2682@school.edu,Student@2026,"Airfield, Sinkor",,ST-2682.jpg
+ST-2683,Kadiatu,Harmon,Female,2008-10-17,Grade 12,2026/2027,2026-09-01,Active,0771112631,kadiatu.harmon.st2683@school.edu,Student@2026,"ELWA Junction, Paynesville",,ST-2683.jpg
+ST-2684,Alex,Greaves,Male,2008-01-25,Grade 12,2026/2027,2026-09-01,Active,0771113988,alex.greaves.st2684@school.edu,Student@2026,"Duala, Bushrod Island",,ST-2684.jpg
+ST-2685,Kebeh,Bestman,Female,2008-04-06,Grade 12,2026/2027,2026-09-01,Active,0771115345,kebeh.bestman.st2685@school.edu,Student@2026,Careysburg,None,ST-2685.jpg
+ST-2686,Junior,Benson,Male,2008-07-14,Grade 12,2026/2027,2026-09-01,Active,0771116702,junior.benson.st2686@school.edu,Student@2026,"Sinkor, Monrovia",,ST-2686.jpg
+ST-2687,Sia,Yancy,Female,2008-10-22,Grade 12,2026/2027,2026-09-01,Active,0771118059,sia.yancy.st2687@school.edu,Student@2026,Paynesville Red Light,,ST-2687.jpg
+ST-2688,Gabriel,Dolo,Male,2008-01-03,Grade 12,2026/2027,2026-09-01,Active,0771119416,gabriel.dolo.st2688@school.edu,Student@2026,Congo Town,Mild seasonal allergy,ST-2688.jpg
