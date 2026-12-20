@@ -899,6 +899,47 @@ tr {
     border-radius: 15px !important;
   }
 
+.period-filter-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.period-filter-hint {
+  flex: 1;
+  min-width: 0;
+}
+
+.period-filter-toggle,
+.form-group label.period-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.period-filter-toggle input[type="checkbox"],
+.form-group .period-filter-toggle input[type="checkbox"] {
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 15px !important;
+  cursor: pointer;
+}
+
 .print-timetable-btn {
   display: inline-flex;
   align-items: center;

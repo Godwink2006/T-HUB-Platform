@@ -26,6 +26,173 @@ function escapeHTML(str) {
     .replace(/'/g, "&#039;");
 }
 
+const TIMETABLE_LEVEL_LABELS = {
+  nursery: "Nursery",
+  junior_primary: "Junior Primary",
+  senior_primary: "Senior Primary",
+  primary: "Primary",
+  junior_secondary: "Junior Secondary",
+  senior_secondary: "Senior Secondary",
+  secondary: "Secondary",
+  primary_and_secondary: "Primary & Secondary",
+  secondary_and_high_school: "Secondary & High School",
+  primary_secondary_and_high_school: "Primary, Secondary & High School",
+  all: "All School Levels",
+  all_levels: "All School Levels",
+  all_school_levels: "All School Levels",
+  all_classes: "All Classes",
+  other: "Other",
+};
+
+const TIMETABLE_PERIOD_LEVEL_TARGETS = {
+  nursery: new Set(["nursery"]),
+  junior_primary: new Set(["junior_primary"]),
+  senior_primary: new Set(["senior_primary"]),
+  primary: new Set(["primary", "junior_primary", "senior_primary"]),
+  junior_secondary: new Set(["junior_secondary"]),
+  senior_secondary: new Set(["senior_secondary"]),
+  secondary: new Set(["secondary", "junior_secondary", "senior_secondary"]),
+  primary_and_secondary: new Set([
+    "primary",
+    "junior_primary",
+    "senior_primary",
+    "secondary",
+    "junior_secondary",
+    "senior_secondary",
+  ]),
+  secondary_and_high_school: new Set([
+    "secondary",
+    "junior_secondary",
+    "senior_secondary",
+  ]),
+  primary_secondary_and_high_school: new Set([
+    "primary",
+    "junior_primary",
+    "senior_primary",
+    "secondary",
+    "junior_secondary",
+    "senior_secondary",
+  ]),
+  other: new Set(["other"]),
+};
+
+const TIMETABLE_ALL_LEVEL_KEYS = new Set([
+  "all",
+  "all_levels",
+  "all_school_levels",
+  "all_classes",
+]);
+
+function normalizeTimetableLevelKey(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+function inferClassSchoolLevelKey(className) {
+  const trimmed = String(className || "").trim();
+  if (!trimmed) return "";
+
+  if (/^(abc|k1|k2)\b/i.test(trimmed)) return "nursery";
+  if (/^grade\s*(10|11|12)\b/i.test(trimmed)) return "senior_secondary";
+  if (/^grade\s*[789]\b/i.test(trimmed)) return "junior_secondary";
+  if (/^grade\s*[456]\b/i.test(trimmed)) return "senior_primary";
+  if (/^grade\s*[123]\b/i.test(trimmed)) return "junior_primary";
+  return "";
+}
+
+function formatTimetableLevelLabel(schoolLevel) {
+  const trimmed = String(schoolLevel || "").trim();
+  if (!trimmed) return "";
+  const key = normalizeTimetableLevelKey(trimmed);
+  return TIMETABLE_LEVEL_LABELS[key] || trimmed;
+}
+
+function getClassLevelKey(classObj) {
+  if (!classObj) return "";
+  const explicit = normalizeTimetableLevelKey(classObj.school_level);
+  if (explicit && explicit !== "other") return explicit;
+  return inferClassSchoolLevelKey(classObj.name) || explicit;
+}
+
+function doesPeriodMatchClass(period, classObj) {
+  if (!classObj) return false;
+  const rawPeriodLevel = String(period?.school_level || "").trim();
+  if (!rawPeriodLevel) return true;
+
+  const periodKey = normalizeTimetableLevelKey(rawPeriodLevel);
+  if (!periodKey || TIMETABLE_ALL_LEVEL_KEYS.has(periodKey)) return true;
+
+  const className = String(classObj.name || "").trim();
+  if (className && rawPeriodLevel.toLowerCase() === className.toLowerCase()) {
+    return true;
+  }
+
+  const classLevelKey = getClassLevelKey(classObj);
+  if (!classLevelKey || classLevelKey === "other") {
+    return (
+      periodKey === "other" ||
+      Boolean(TIMETABLE_PERIOD_LEVEL_TARGETS[periodKey])
+    );
+  }
+
+  if (periodKey === classLevelKey) return true;
+
+  const targets = TIMETABLE_PERIOD_LEVEL_TARGETS[periodKey];
+  if (targets) {
+    return targets.has(classLevelKey);
+  }
+
+  return false;
+}
+
+function periodTimeSortKey(timeStr) {
+  const parts = String(timeStr || "").trim().split(":");
+  if (parts.length < 2) return Number.MAX_SAFE_INTEGER;
+  const hours = Number(parts[0]);
+  const mins = Number(parts[1]);
+  if (!Number.isFinite(hours) || !Number.isFinite(mins)) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+  return hours * 60 + mins;
+}
+
+function sortPeriodsChronologically(periods) {
+  return [...(periods || [])].sort((a, b) => {
+    const timeDiff =
+      periodTimeSortKey(a?.start_time) - periodTimeSortKey(b?.start_time);
+    if (timeDiff !== 0) return timeDiff;
+    return String(a?.name || "").localeCompare(String(b?.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+}
+
+function filterPeriodsForClass(periods, classObj, options = {}) {
+  const sorted = sortPeriodsChronologically(periods);
+  if (options.showAll) return sorted;
+  if (!classObj) return [];
+  return sorted.filter((period) => doesPeriodMatchClass(period, classObj));
+}
+
+function formatPeriodTimeRange(period) {
+  const startShort = String(period?.start_time || "").slice(0, 5);
+  const endShort = String(period?.end_time || "").slice(0, 5);
+  if (startShort && endShort) return `${startShort} - ${endShort}`;
+  return "";
+}
+
+function formatPeriodOptionLabel(period, includeLevel = true) {
+  const name = String(period?.name || "Period").trim();
+  const timeRange = formatPeriodTimeRange(period);
+  const levelLabel = formatTimetableLevelLabel(period?.school_level);
+  return `${name}${timeRange ? ` (${timeRange})` : ""}${includeLevel && levelLabel ? ` — ${levelLabel}` : ""}`;
+}
+
 const DRAFT_KEY = "draft_timetable_lessons";
 
 function saveDraftToStorage(lessons) {
@@ -128,7 +295,7 @@ function clearDraftStorage() {
       ] = await Promise.all([
         supabaseClient
           .from("classes")
-          .select("id, name")
+          .select("id, name, school_level")
           .eq("school_id", state.schoolId)
           .eq("status", "active"),
 
@@ -140,9 +307,10 @@ function clearDraftStorage() {
 
         supabaseClient
           .from("periods")
-          .select("id, name, start_time, end_time")
+          .select("id, name, start_time, end_time, school_level")
           .eq("school_id", state.schoolId)
-          .eq("status", "Active"),
+          .eq("status", "Active")
+          .order("start_time", { ascending: true }),
 
         supabaseClient
           .from("profiles")
@@ -193,8 +361,8 @@ function clearDraftStorage() {
         "year_label",
       );
 
-      populatePeriodOptions("addLessonPeriod", state.lookups.periods);
-      populatePeriodOptions("editLessonPeriod", state.lookups.periods);
+      updateCascadingDropdowns("addLesson");
+      updateCascadingDropdowns("editLesson");
     } catch (err) {
       console.error("Failed loading dropdowns:", err);
       showToast("Error loading interface dropdowns.", "error");
@@ -209,8 +377,92 @@ function clearDraftStorage() {
     return getEl("timetableClassSelect")?.value || null;
   }
 
+  function updatePeriodTimeLabel(selectEl, displayEl) {
+    if (!selectEl || !displayEl) return;
+
+    const selectedOption = selectEl.options[selectEl.selectedIndex];
+    if (!selectedOption || !selectedOption.value) {
+      displayEl.textContent = "--:--";
+      return;
+    }
+
+    let timeText = selectedOption.dataset?.time;
+
+    if (!timeText) {
+      const match = selectedOption.textContent.match(/\((.*?)\)/);
+      if (match && match[1]) {
+        timeText = match[1];
+      }
+    }
+
+    displayEl.textContent = timeText || "--:--";
+  }
+
+  function updateLessonPeriodDropdown(prefix, classId = getSelectedClassId()) {
+    const periodSelect =
+      getEl(`${prefix}PeriodSelect`) || getEl(`${prefix}Period`);
+    if (!periodSelect) return;
+
+    const showAll = Boolean(getEl(`${prefix}ShowAllPeriods`)?.checked);
+    const hintEl = getEl(`${prefix}PeriodFilterHint`);
+    const timeDisplay =
+      getEl(`${prefix}TimeDisplay`) ||
+      (prefix === "editLesson" ? getEl("editTimeDisplay") : null);
+
+    const currentPeriodId = periodSelect.value;
+    const selectedClass =
+      state.lookups.classes.find((c) => c.id === classId) || null;
+    const allPeriods = sortPeriodsChronologically(state.lookups.periods || []);
+
+    if (!classId || !selectedClass) {
+      populatePeriodOptions(periodSelect.id, [], "Select a class first...");
+      if (hintEl) {
+        hintEl.textContent =
+          "Select a class first to filter matching periods.";
+      }
+      updatePeriodTimeLabel(periodSelect, timeDisplay);
+      return;
+    }
+
+    const filteredPeriods = filterPeriodsForClass(allPeriods, selectedClass, {
+      showAll,
+    });
+    const classLevelLabel = formatTimetableLevelLabel(
+      getClassLevelKey(selectedClass),
+    );
+    const summary = classLevelLabel
+      ? `${selectedClass.name} (${classLevelLabel})`
+      : selectedClass.name;
+
+    const placeholder =
+      filteredPeriods.length > 0
+        ? "Select period..."
+        : `No matching periods for ${summary}`;
+
+    populatePeriodOptions(periodSelect.id, filteredPeriods, placeholder, true);
+
+    const hasCurrent =
+      Boolean(currentPeriodId) &&
+      filteredPeriods.some((p) => String(p.id) === String(currentPeriodId));
+    periodSelect.value = hasCurrent ? currentPeriodId : "";
+
+    if (hintEl) {
+      if (showAll) {
+        hintEl.textContent = `Showing all active periods (${filteredPeriods.length}).`;
+      } else if (filteredPeriods.length > 0) {
+        hintEl.textContent = `Showing periods for ${summary} (${filteredPeriods.length}).`;
+      } else {
+        hintEl.textContent = `No active periods match ${summary} — tick "Show all" or add one in Periods.`;
+      }
+    }
+
+    updatePeriodTimeLabel(periodSelect, timeDisplay);
+  }
+
   function updateCascadingDropdowns(prefix) {
     const classId = getSelectedClassId();
+    updateLessonPeriodDropdown(prefix, classId);
+
     const teacherSelect = getEl(`${prefix}Teacher`);
     const subjectSelect = getEl(`${prefix}Subject`);
 
@@ -281,6 +533,13 @@ function clearDraftStorage() {
       updateCascadingDropdowns("editLesson");
     });
 
+    getEl("addLessonShowAllPeriods")?.addEventListener("change", () =>
+      updateLessonPeriodDropdown("addLesson", getSelectedClassId()),
+    );
+    getEl("editLessonShowAllPeriods")?.addEventListener("change", () =>
+      updateLessonPeriodDropdown("editLesson", getSelectedClassId()),
+    );
+
     getEl("addLessonTeacher")?.addEventListener("change", () =>
       updateCascadingDropdowns("addLesson"),
     );
@@ -313,13 +572,19 @@ function clearDraftStorage() {
     select.innerHTML = html;
   }
 
-  function populatePeriodOptions(elementId, periods) {
+  function populatePeriodOptions(
+    elementId,
+    periods,
+    placeholder = "Select period...",
+    includeLevel = true,
+  ) {
     const select = getEl(elementId);
     if (!select) return;
 
-    let html = `<option value="">Select period...</option>`;
+    let html = `<option value="">${escapeHTML(placeholder)}</option>`;
     periods.forEach((p) => {
-      html += `<option value="${escapeHTML(p.id)}" data-time="${escapeHTML(p.start_time)} - ${escapeHTML(p.end_time)}">${escapeHTML(p.name)} (${escapeHTML(p.start_time)} - ${escapeHTML(p.end_time)})</option>`;
+      const timeRange = formatPeriodTimeRange(p);
+      html += `<option value="${escapeHTML(p.id)}" data-time="${escapeHTML(timeRange || `${p.start_time || ""} - ${p.end_time || ""}`)}">${escapeHTML(formatPeriodOptionLabel(p, includeLevel))}</option>`;
     });
     select.innerHTML = html;
   }
@@ -474,6 +739,7 @@ function clearDraftStorage() {
       if (ttErr) throw ttErr;
       if (lessonsErr) throw lessonsErr;
 
+      state.isEditModalContext = true;
       state.editingTimetableClassId = timetable.class_id;
 
       const classObj = state.lookups.classes.find(
@@ -667,9 +933,12 @@ function clearDraftStorage() {
       if (createTrigger) {
         e.preventDefault();
         state.timetableId = null;
+        state.editingTimetableClassId = null;
+        state.isEditModalContext = false;
         state.lessons = [];
         clearDraftStorage();
         resetForm("timetableForm");
+        updateCascadingDropdowns("addLesson");
         renderLessonsTable();
         showModal(getEl("timetableModal"));
         if (!dropdownDataLoaded) {
@@ -714,6 +983,9 @@ function clearDraftStorage() {
       state.isEditModalContext = false;
       resetForm("addLessonForm");
 
+      if (getEl("addLessonShowAllPeriods")) {
+        getEl("addLessonShowAllPeriods").checked = false;
+      }
       if (getEl("addLessonTeacher")) getEl("addLessonTeacher").value = "";
       if (getEl("addLessonSubject")) getEl("addLessonSubject").value = "";
 
@@ -726,6 +998,9 @@ function clearDraftStorage() {
       state.isEditModalContext = true;
       resetForm("addLessonForm");
 
+      if (getEl("addLessonShowAllPeriods")) {
+        getEl("addLessonShowAllPeriods").checked = false;
+      }
       if (getEl("addLessonTeacher")) getEl("addLessonTeacher").value = "";
       if (getEl("addLessonSubject")) getEl("addLessonSubject").value = "";
 
@@ -840,6 +1115,9 @@ function clearDraftStorage() {
         state.editingLessonId = lesson.id || null;
         state.isEditModalContext = isEditContext;
 
+        if (getEl("editLessonShowAllPeriods")) {
+          getEl("editLessonShowAllPeriods").checked = false;
+        }
         if (typeof updateCascadingDropdowns === "function") {
           updateCascadingDropdowns("editLesson");
         }
@@ -894,27 +1172,6 @@ function clearDraftStorage() {
       state.editingLessonIndex = null;
       state.editingLessonId = null;
     });
-
-    function updatePeriodTimeLabel(selectEl, displayEl) {
-      if (!selectEl || !displayEl) return;
-
-      const selectedOption = selectEl.options[selectEl.selectedIndex];
-      if (!selectedOption || !selectedOption.value) {
-        displayEl.textContent = "--:--";
-        return;
-      }
-
-      let timeText = selectedOption.dataset?.time;
-
-      if (!timeText) {
-        const match = selectedOption.textContent.match(/\((.*?)\)/);
-        if (match && match[1]) {
-          timeText = match[1];
-        }
-      }
-
-      displayEl.textContent = timeText || "--:--";
-    }
 
     function setupPeriodTimeDisplay(selectId, displayId) {
       const select = getEl(selectId);
@@ -980,7 +1237,28 @@ function clearDraftStorage() {
         getEl("editLessonIsBreakCheckbox") || getEl("editLessonIsBreak");
 
       if (isBreakCheckbox) isBreakCheckbox.checked = isBreak;
-      if (periodSelect) periodSelect.value = lesson.period_id || "";
+      if (periodSelect) {
+        if (
+          lesson.period_id &&
+          ![...periodSelect.options].some(
+            (opt) => String(opt.value) === String(lesson.period_id),
+          )
+        ) {
+          const savedPeriod = (state.lookups?.periods || []).find(
+            (p) => String(p.id) === String(lesson.period_id),
+          );
+          if (savedPeriod) {
+            const option = document.createElement("option");
+            option.value = savedPeriod.id;
+            option.dataset.time =
+              formatPeriodTimeRange(savedPeriod) ||
+              `${savedPeriod.start_time || ""} - ${savedPeriod.end_time || ""}`;
+            option.textContent = `${formatPeriodOptionLabel(savedPeriod, true)} (Saved)`;
+            periodSelect.appendChild(option);
+          }
+        }
+        periodSelect.value = lesson.period_id || "";
+      }
 
       if (daySelect) {
         daySelect.disabled = isBreak;
