@@ -950,6 +950,1250 @@ async function saveFeeStructure(shouldPrint = false) {
   }
 }
 
+function parseFeeStructureCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const source = String(text || "").replace(/^\uFEFF/, "");
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"' && cell.length === 0) quoted = true;
+    else if (char === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (char === "\n" || char === "\r") {
+      row.push(cell);
+      if (row.some((value) => value.trim())) rows.push(row);
+      row = [];
+      cell = "";
+      if (char === "\r" && source[index + 1] === "\n") index += 1;
+    } else cell += char;
+  }
+  if (quoted) throw new Error("The CSV has an unclosed quoted value.");
+  row.push(cell);
+  if (row.some((value) => value.trim())) rows.push(row);
+  return rows;
+}
+
+const FEE_TEMPLATE_SAMPLE_ITEMS = Object.freeze({
+  LRD: [
+    ["Tuition Fee", "12000.00"],
+    ["Registration and ID Card Fee", "1500.00"],
+    ["Academic Support and Materials", "2000.00"],
+    ["Examination and Assessment Fee", "1500.00"],
+    ["Library and Technology Fee", "1250.00"],
+    ["Development and Activity Fee", "1500.00"],
+  ],
+  USD: [
+    ["Tuition Fee", "100.00"],
+    ["Registration and ID Card Fee", "20.00"],
+    ["Academic Support and Materials", "25.00"],
+    ["Examination and Assessment Fee", "15.00"],
+    ["Library and Technology Fee", "15.00"],
+    ["Development and Activity Fee", "15.00"],
+  ],
+});
+
+function buildFeeStructureTemplateData(options = {}) {
+  const {
+    years = [],
+    terms = [],
+    classes = [],
+    defaultCurrency = "LRD",
+  } = options;
+  const headers = [
+    "academic_year",
+    "semester",
+    "class",
+    "currency",
+    "status",
+    "fee_name",
+    "amount",
+  ];
+  const validYears = (years || []).filter((y) => String(y?.year_label || "").trim());
+  const chosenYear =
+    validYears.find((y) => isStructureLookupActive(y.status)) || validYears[0] || null;
+  const yearLabel = chosenYear
+    ? String(chosenYear.year_label).trim()
+    : "2026/2027";
+
+  const yearTerms = chosenYear
+    ? (terms || []).filter(
+        (t) =>
+          String(t?.academic_year_id || "") === String(chosenYear.id) &&
+          String(t?.name || "").trim(),
+      )
+    : [];
+  const sortedTerms = [...yearTerms].sort((a, b) =>
+    String(a.name).localeCompare(String(b.name), undefined, { numeric: true }),
+  );
+  const templateSemesters = sortedTerms.length
+    ? sortedTerms.map((t) => String(t.name).trim())
+    : ["1st Semester"];
+
+  const nonEmptyClasses = (classes || []).filter((c) => String(c?.name || "").trim());
+  const activeClasses = nonEmptyClasses.filter((c) => isStructureLookupActive(c.status));
+  const chosenClasses = activeClasses.length ? activeClasses : nonEmptyClasses;
+  const sortedClasses = [...chosenClasses].sort((a, b) =>
+    String(a.name).localeCompare(String(b.name), undefined, { numeric: true }),
+  );
+  const templateClasses = sortedClasses.length
+    ? sortedClasses.map((c) => String(c.name).trim())
+    : ["Grade 9"];
+
+  const normalizedCurrency = String(defaultCurrency || "").trim().toUpperCase();
+  const currency = FEE_STRUCTURE_CURRENCIES[normalizedCurrency]
+    ? normalizedCurrency
+    : "LRD";
+  const sampleItems =
+    FEE_TEMPLATE_SAMPLE_ITEMS[currency] || FEE_TEMPLATE_SAMPLE_ITEMS.LRD;
+
+  const lines = [headers];
+  templateSemesters.forEach((semesterName) => {
+    const isSecondSemester = /\b(?:2(?:nd)?|second|two|ii)\b/i.test(semesterName);
+    const itemsForSemester = isSecondSemester
+      ? sampleItems.filter(([name]) => !/registration/i.test(name))
+      : sampleItems;
+
+    templateClasses.forEach((className) => {
+      itemsForSemester.forEach(([feeName, amount]) => {
+        lines.push([
+          yearLabel,
+          semesterName,
+          className,
+          currency,
+          "Active",
+          feeName,
+          amount,
+        ]);
+      });
+    });
+  });
+
+  const slug = yearLabel.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "");
+  return {
+    lines,
+    yearLabel,
+    semesterCount: templateSemesters.length,
+    classCount: templateClasses.length,
+    currency,
+    filename: slug
+      ? `fee-structures-template-${slug}.csv`
+      : "fee-structures-import-template.csv",
+  };
+}
+
+async function downloadFeeStructureImportTemplate() {
+  const btn = document.getElementById("downloadFeeStructureTemplateBtn");
+  const originalHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Preparing...';
+  }
+
+  let templateData = null;
+  let usedFallback = false;
+
+  try {
+    if (typeof supabaseClient === "undefined" || !supabaseClient) {
+      throw new Error("Supabase client is not initialized.");
+    }
+    const [yearsRes, termsRes, classesRes, feeRes] = await Promise.all([
+      supabaseClient
+        .from("academic_years")
+        .select("id, year_label, status")
+        .order("year_label", { ascending: false }),
+      supabaseClient
+        .from("terms")
+        .select("id, name, status, academic_year_id")
+        .order("name", { ascending: true }),
+      supabaseClient
+        .from("classes")
+        .select("id, name, status")
+        .order("name", { ascending: true }),
+      supabaseClient
+        .from("fee_structures")
+        .select("currency_code")
+        .order("created_at", { ascending: false })
+        .limit(1),
+    ]);
+
+    if (yearsRes.error) throw yearsRes.error;
+    if (termsRes.error) throw termsRes.error;
+    if (classesRes.error) throw classesRes.error;
+
+    const latestCurrency = !feeRes.error ? feeRes.data?.[0]?.currency_code : "";
+    templateData = buildFeeStructureTemplateData({
+      years: yearsRes.data || [],
+      terms: termsRes.data || [],
+      classes: classesRes.data || [],
+      defaultCurrency: latestCurrency || "LRD",
+    });
+  } catch (err) {
+    console.warn("Could not build smart school fee template; using fallback:", err);
+    usedFallback = true;
+    templateData = buildFeeStructureTemplateData();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml || '<i class="fa-solid fa-download"></i> Template';
+    }
+  }
+
+  const csv = templateData.lines
+    .map((line) =>
+      line.map((value) => '"' + String(value).replace(/"/g, '""') + '"').join(","),
+    )
+    .join("\r\n");
+  const url = URL.createObjectURL(
+    new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = templateData.filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+
+  if (typeof showToast === "function") {
+    if (usedFallback) {
+      showToast(
+        "Could not load school classes; downloaded a basic CSV template instead.",
+        "info",
+      );
+    } else {
+      showToast(
+        `Downloaded template for ${templateData.yearLabel} (${templateData.semesterCount} semester${templateData.semesterCount === 1 ? "" : "s"}, ${templateData.classCount} class${templateData.classCount === 1 ? "" : "es"}).`,
+        "success",
+      );
+    }
+  }
+}
+
+function feeImportKey(value) {
+  return String(value || "").trim().toLocaleLowerCase();
+}
+
+function formatFeeImportAmountInput(amount) {
+  const num = Number(amount);
+  return Number.isFinite(num) && num >= 0 ? num.toFixed(2) : "";
+}
+
+function parseFeeImportAmount(rawValue) {
+  const cleaned = String(rawValue ?? "").trim().replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) {
+    return { valid: false, value: NaN };
+  }
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value < 0) {
+    return { valid: false, value: NaN };
+  }
+  return { valid: true, value };
+}
+
+function computeFeeImportGroupTotal(items) {
+  const totalCents = (items || []).reduce((sum, item) => {
+    const parsed = parseFeeImportAmount(
+      item?.rawAmount !== undefined ? item.rawAmount : item?.amount,
+    );
+    return sum + (parsed.valid ? Math.round(parsed.value * 100) : 0);
+  }, 0);
+  return totalCents / 100;
+}
+
+function validateAndNormalizePreviewGroups(groups) {
+  const issues = [];
+  const normalizedGroups = [];
+  const seenGroupKeys = new Set();
+
+  if (!Array.isArray(groups) || groups.length === 0) {
+    issues.push({
+      groupIndex: -1,
+      itemIndex: -1,
+      field: "",
+      message: "Keep at least one fee structure to import.",
+    });
+    return { valid: false, issues, normalizedGroups };
+  }
+
+  groups.forEach((group, groupIndex) => {
+    const className = String(
+      group?.className !== undefined ? group.className : group?.cls?.name ?? "",
+    ).trim();
+    const yearLabel = String(
+      group?.yearLabel !== undefined ? group.yearLabel : group?.year?.year_label ?? "",
+    ).trim();
+    const semesterName = String(
+      group?.semesterName !== undefined ? group.semesterName : group?.term?.name ?? "",
+    ).trim();
+    const label = className || `Row ${groupIndex + 1}`;
+    const currency = String(group?.currency || "").trim().toUpperCase();
+    const statusRaw = String(group?.status || "").trim();
+    const statusLower = statusRaw.toLowerCase();
+
+    if (!className) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "className",
+        message: `Row ${groupIndex + 1}: class is required.`,
+      });
+    }
+    if (!yearLabel) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "yearLabel",
+        message: `${label}: academic year is required.`,
+      });
+    }
+    if (!semesterName) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "semesterName",
+        message: `${label}: semester is required.`,
+      });
+    }
+    if (className && yearLabel && semesterName) {
+      const groupKey = `${feeImportKey(yearLabel)}:${feeImportKey(semesterName)}:${feeImportKey(className)}`;
+      if (seenGroupKeys.has(groupKey)) {
+        issues.push({
+          groupIndex,
+          itemIndex: -1,
+          field: "className",
+          message: `${label}: duplicate structure for "${yearLabel}" / "${semesterName}" in preview.`,
+        });
+      } else {
+        seenGroupKeys.add(groupKey);
+      }
+    }
+
+    if (group?.currencyConflict) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "currency",
+        message: `${label}: CSV has mixed currencies (${group.currencyConflict}). Select LRD or USD.`,
+      });
+    } else if (!FEE_STRUCTURE_CURRENCIES[currency]) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "currency",
+        message: `${label}: currency must be LRD or USD.`,
+      });
+    }
+
+    if (group?.statusConflict) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "status",
+        message: `${label}: CSV has mixed statuses (${group.statusConflict}). Select Active or Inactive.`,
+      });
+    } else if (statusLower !== "active" && statusLower !== "inactive") {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "status",
+        message: `${label}: status must be Active or Inactive.`,
+      });
+    }
+
+    const items = Array.isArray(group?.items) ? group.items : [];
+    if (items.length === 0) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "items",
+        message: `${label}: add at least one fee item or remove this row.`,
+      });
+    }
+
+    const seenNames = new Set();
+    const normalizedItems = [];
+
+    items.forEach((item, itemIndex) => {
+      const name = String(item?.name || "").trim();
+      const rawAmount =
+        item?.rawAmount !== undefined ? item.rawAmount : String(item?.amount ?? "");
+      const parsedAmount = parseFeeImportAmount(rawAmount);
+
+      if (!name) {
+        issues.push({
+          groupIndex,
+          itemIndex,
+          field: "name",
+          message: `${label}: fee item #${itemIndex + 1} needs a name.`,
+        });
+      } else {
+        const nameKey = feeImportKey(name);
+        if (seenNames.has(nameKey)) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "name",
+            message: `${label}: duplicate fee item "${name}".`,
+          });
+        } else {
+          seenNames.add(nameKey);
+        }
+      }
+
+      if (!parsedAmount.valid) {
+        issues.push({
+          groupIndex,
+          itemIndex,
+          field: "amount",
+          message: `${label}: enter a valid non-negative amount (up to 2 decimals) for "${name || `item #${itemIndex + 1}`}".`,
+        });
+      }
+
+      if (name && parsedAmount.valid) {
+        normalizedItems.push({ name, amount: parsedAmount.value });
+      }
+    });
+
+    normalizedGroups.push({
+      year: group?.year || null,
+      term: group?.term || null,
+      cls: group?.cls || null,
+      yearLabel,
+      semesterName,
+      className,
+      currency,
+      status: statusLower === "active" ? "Active" : "Inactive",
+      items: normalizedItems,
+    });
+  });
+
+  return {
+    valid: issues.length === 0,
+    issues,
+    normalizedGroups,
+  };
+}
+
+function buildPreviewGroupsFromCsvRows(headers, dataRows) {
+  const normalizedHeaders = (headers || []).map((value) =>
+    String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_"),
+  );
+  const required = ["academic_year", "semester", "class", "currency", "fee_name", "amount"];
+  const columns = new Map(normalizedHeaders.map((header, index) => [header, index]));
+  const missing = required.filter((header) => !columns.has(header));
+  if (missing.length) {
+    throw new Error("Missing CSV columns: " + missing.join(", ") + ".");
+  }
+
+  const groups = new Map();
+  (dataRows || []).forEach((values) => {
+    const value = (name) => {
+      if (!columns.has(name)) return "";
+      return String(values[columns.get(name)] || "").trim();
+    };
+    const yearLabel = value("academic_year");
+    const semesterName = value("semester");
+    const className = value("class");
+    const rawCurrency = value("currency").toUpperCase();
+    const rawStatus = value("status") || "Active";
+    const statusLower = rawStatus.toLowerCase();
+    const normalizedStatus =
+      statusLower === "active"
+        ? "Active"
+        : statusLower === "inactive"
+          ? "Inactive"
+          : rawStatus;
+    const feeName = value("fee_name");
+    const rawAmount = value("amount");
+    const parsedAmount = parseFeeImportAmount(rawAmount);
+
+    const key = `${feeImportKey(yearLabel)}:${feeImportKey(semesterName)}:${feeImportKey(className)}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        yearLabel,
+        semesterName,
+        className,
+        currency: rawCurrency,
+        status: normalizedStatus,
+        currenciesSeen: new Set([rawCurrency]),
+        statusesSeen: new Set([normalizedStatus]),
+        currencyConflict: "",
+        statusConflict: "",
+        items: [],
+      };
+      groups.set(key, group);
+    } else {
+      group.currenciesSeen.add(rawCurrency);
+      group.statusesSeen.add(normalizedStatus);
+      if (group.currenciesSeen.size > 1) {
+        group.currencyConflict = [...group.currenciesSeen].filter(Boolean).join(", ") || "multiple";
+      }
+      if (group.statusesSeen.size > 1) {
+        group.statusConflict = [...group.statusesSeen].filter(Boolean).join(", ") || "multiple";
+      }
+    }
+
+    group.items.push({
+      name: feeName,
+      amount: parsedAmount.valid ? parsedAmount.value : 0,
+      rawAmount: parsedAmount.valid ? formatFeeImportAmountInput(parsedAmount.value) : rawAmount,
+    });
+  });
+
+  if (!groups.size) {
+    throw new Error("No fee structures were found in the CSV.");
+  }
+
+  return [...groups.values()].map((group) => ({
+    yearLabel: group.yearLabel,
+    semesterName: group.semesterName,
+    className: group.className,
+    currency: group.currency,
+    status: group.status,
+    currencyConflict: group.currencyConflict,
+    statusConflict: group.statusConflict,
+    items: group.items,
+  }));
+}
+
+function resolvePreviewGroupsAgainstDatabase(normalizedGroups, lookups) {
+  const years = new Map();
+  const classes = new Map();
+  const terms = new Map();
+
+  (lookups?.yearsData || []).forEach((item) => {
+    const key = feeImportKey(item.year_label);
+    years.set(key, [...(years.get(key) || []), item]);
+  });
+  (lookups?.classesData || []).forEach((item) => {
+    const key = feeImportKey(item.name);
+    classes.set(key, [...(classes.get(key) || []), item]);
+  });
+  (lookups?.termsData || []).forEach((item) => {
+    const key = item.academic_year_id + ":" + feeImportKey(item.name);
+    terms.set(key, [...(terms.get(key) || []), item]);
+  });
+
+  const existing = new Set(
+    (lookups?.structuresData || []).map(
+      (item) => `${item.academic_year_id}:${item.term_id}:${item.class_id}`,
+    ),
+  );
+
+  const issues = [];
+  const seenResolvedKeys = new Set();
+  const resolvedGroups = [];
+
+  (normalizedGroups || []).forEach((group, groupIndex) => {
+    const label = group.className || `Row ${groupIndex + 1}`;
+    const yearMatches = years.get(feeImportKey(group.yearLabel)) || [];
+    const classMatches = classes.get(feeImportKey(group.className)) || [];
+
+    if (yearMatches.length !== 1) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "yearLabel",
+        message: `${label}: academic year "${group.yearLabel}" was not found or is ambiguous.`,
+      });
+    }
+    if (classMatches.length !== 1) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "className",
+        message: `${label}: class "${group.className}" was not found or is ambiguous.`,
+      });
+    }
+
+    if (yearMatches.length !== 1) return;
+    const year = yearMatches[0];
+    const termMatches = terms.get(`${year.id}:${feeImportKey(group.semesterName)}`) || [];
+    if (termMatches.length !== 1) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "semesterName",
+        message: `${label}: semester "${group.semesterName}" was not found or is ambiguous for "${group.yearLabel}".`,
+      });
+      return;
+    }
+
+    if (classMatches.length !== 1) return;
+    const cls = classMatches[0];
+    const term = termMatches[0];
+    const resolvedKey = `${year.id}:${term.id}:${cls.id}`;
+
+    if (seenResolvedKeys.has(resolvedKey)) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "className",
+        message: `${label}: duplicate structure for "${year.year_label}" / "${term.name}".`,
+      });
+      return;
+    }
+    seenResolvedKeys.add(resolvedKey);
+
+    resolvedGroups.push({
+      groupIndex,
+      year,
+      term,
+      cls,
+      currency: group.currency,
+      status: group.status,
+      items: group.items,
+      alreadyExists: existing.has(resolvedKey),
+    });
+  });
+
+  if (issues.length) {
+    return { valid: false, issues, toCreate: [], skippedCount: 0 };
+  }
+
+  const toCreate = resolvedGroups.filter((group) => !group.alreadyExists);
+  const skippedCount = resolvedGroups.length - toCreate.length;
+
+  if (toCreate.length === 0) {
+    return {
+      valid: false,
+      issues: resolvedGroups.map((group) => ({
+        groupIndex: group.groupIndex,
+        itemIndex: -1,
+        field: "semesterName",
+        message:
+          "Every fee structure in this preview already exists in the database. Edit the semester/year or remove existing rows.",
+      })),
+      toCreate: [],
+      skippedCount,
+    };
+  }
+
+  return {
+    valid: true,
+    issues: [],
+    toCreate,
+    skippedCount,
+  };
+}
+
+function showFeeStructureImportPreview(groups, onConfirmImport = null) {
+  const modal = document.getElementById("feeImportPreviewModal");
+  const summary = document.getElementById("feeImportPreviewSummary");
+  const errorBanner = document.getElementById("feeImportPreviewError");
+  const body = document.getElementById("feeImportPreviewBody");
+  const addStructureButton = document.getElementById("addFeeStructurePreviewRowBtn");
+  const cancelButton = document.getElementById("cancelFeeStructureImportBtn");
+  const closeButton = document.getElementById("closeFeeImportPreviewBtn");
+  const confirmButton = document.getElementById("confirmFeeStructureImportBtn");
+  if (!modal || !summary || !body || !cancelButton || !closeButton || !confirmButton) {
+    return Promise.resolve(null);
+  }
+
+  const editableGroups = (groups || []).map((group) => ({
+    year: group.year || null,
+    term: group.term || null,
+    cls: group.cls || null,
+    yearLabel: group.yearLabel ?? group.year?.year_label ?? "",
+    semesterName: group.semesterName ?? group.term?.name ?? "",
+    className: group.className ?? group.cls?.name ?? "",
+    currency: String(group.currency || "").trim().toUpperCase(),
+    status: String(group.status || "Active").trim(),
+    currencyConflict: group.currencyConflict || "",
+    statusConflict: group.statusConflict || "",
+    items: (group.items || []).map((item) => {
+      const raw = item?.rawAmount !== undefined ? String(item.rawAmount) : formatFeeImportAmountInput(item?.amount);
+      const parsed = parseFeeImportAmount(raw);
+      return {
+        name: item?.name ?? "",
+        amount: parsed.valid ? parsed.value : 0,
+        rawAmount: raw,
+      };
+    }),
+  }));
+  const defaultYearLabel = editableGroups[0]?.yearLabel || "";
+  const defaultSemesterName = editableGroups[0]?.semesterName || "";
+  const defaultCurrency = FEE_STRUCTURE_CURRENCIES[editableGroups[0]?.currency]
+    ? editableGroups[0].currency
+    : "LRD";
+  let removedFromPreviewCount = 0;
+  let isSubmitting = false;
+
+  const clearValidationError = () => {
+    if (errorBanner) {
+      errorBanner.hidden = true;
+      errorBanner.textContent = "";
+    }
+    body.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+  };
+
+  const showValidationError = (issues) => {
+    clearValidationError();
+    if (!issues?.length) return;
+    if (errorBanner) {
+      const extra = issues.length > 1 ? ` (+${issues.length - 1} more issue${issues.length === 2 ? "" : "s"})` : "";
+      errorBanner.textContent = issues[0].message + extra;
+      errorBanner.hidden = false;
+    }
+
+    let firstInvalidEl = null;
+    issues.forEach((issue) => {
+      if (issue.groupIndex < 0 || !issue.field) return;
+      const selector =
+        issue.itemIndex >= 0
+          ? `[data-group-index="${issue.groupIndex}"][data-item-index="${issue.itemIndex}"][data-field="${issue.field}"]`
+          : `[data-group-index="${issue.groupIndex}"][data-field="${issue.field}"]`;
+      const el = body.querySelector(selector);
+      if (el) {
+        el.classList.add("is-invalid");
+        if (!firstInvalidEl) firstInvalidEl = el;
+      }
+    });
+    if (firstInvalidEl) {
+      firstInvalidEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (typeof firstInvalidEl.focus === "function") firstInvalidEl.focus();
+    }
+  };
+
+  const updateSummaryAndConfirmState = () => {
+    const itemCount = editableGroups.reduce((sum, group) => sum + group.items.length, 0);
+    const notes = removedFromPreviewCount
+      ? ` ${removedFromPreviewCount} removed from preview.`
+      : "";
+    summary.textContent =
+      `${editableGroups.length} fee structure(s), ${itemCount} fee item(s).` +
+      notes +
+      " Edit any field below, then click Import Structures to validate and save.";
+    confirmButton.disabled = editableGroups.length === 0;
+  };
+
+  const createSelectElement = (options, selectedValue, ariaLabel, groupIndex, field, conflictLabel, onChange) => {
+    const select = document.createElement("select");
+    select.className = "fee-import-preview-select";
+    select.setAttribute("aria-label", ariaLabel);
+    select.dataset.groupIndex = String(groupIndex);
+    select.dataset.field = field;
+    if (conflictLabel) {
+      select.add(new Option(`Mixed (${conflictLabel})`, "__conflict__"));
+    } else if (
+      selectedValue &&
+      !options.some((opt) => opt.value.toLowerCase() === String(selectedValue).toLowerCase())
+    ) {
+      select.add(new Option(`${selectedValue} (invalid)`, selectedValue));
+    }
+    options.forEach(({ value, label }) => {
+      select.add(new Option(label, value));
+    });
+    if (conflictLabel) {
+      select.value = "__conflict__";
+    } else {
+      const matched = options.find((opt) => opt.value.toLowerCase() === String(selectedValue).toLowerCase());
+      select.value = matched ? matched.value : selectedValue;
+    }
+    select.addEventListener("change", () => {
+      select.classList.remove("is-invalid");
+      if (errorBanner) errorBanner.hidden = true;
+      onChange(select.value);
+    });
+    return select;
+  };
+
+  const createMetaInput = (value, placeholder, ariaLabel, groupIndex, field, extraClass, onInput) => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = `fee-import-preview-input ${extraClass}`;
+    input.value = value;
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", ariaLabel);
+    input.dataset.groupIndex = String(groupIndex);
+    input.dataset.field = field;
+    input.addEventListener("input", () => {
+      input.classList.remove("is-invalid");
+      if (errorBanner) errorBanner.hidden = true;
+      onInput(input.value);
+    });
+    return input;
+  };
+
+  const renderPreviewRows = (focusGroupIndex = null) => {
+    body.replaceChildren();
+    clearValidationError();
+
+    if (editableGroups.length === 0) {
+      const emptyTr = document.createElement("tr");
+      const emptyTd = document.createElement("td");
+      emptyTd.colSpan = 8;
+      emptyTd.className = "fee-import-preview-empty";
+      emptyTd.textContent =
+        'No fee structures left to import. Click "Add Fee Structure" below or Cancel to upload another CSV.';
+      emptyTr.append(emptyTd);
+      body.append(emptyTr);
+      updateSummaryAndConfirmState();
+      return;
+    }
+
+    editableGroups.forEach((group, groupIndex) => {
+      const tr = document.createElement("tr");
+
+      const classCell = document.createElement("td");
+      classCell.append(
+        createMetaInput(
+          group.className,
+          "Class name",
+          `Row ${groupIndex + 1} class`,
+          groupIndex,
+          "className",
+          "fee-import-preview-class-input",
+          (value) => {
+            group.className = value;
+          },
+        ),
+      );
+      tr.append(classCell);
+
+      const yearCell = document.createElement("td");
+      yearCell.append(
+        createMetaInput(
+          group.yearLabel,
+          "e.g. 2026/2027",
+          `Row ${groupIndex + 1} academic year`,
+          groupIndex,
+          "yearLabel",
+          "fee-import-preview-year-input",
+          (value) => {
+            group.yearLabel = value;
+          },
+        ),
+      );
+      tr.append(yearCell);
+
+      const semesterCell = document.createElement("td");
+      semesterCell.append(
+        createMetaInput(
+          group.semesterName,
+          "e.g. 1st Semester",
+          `Row ${groupIndex + 1} semester`,
+          groupIndex,
+          "semesterName",
+          "fee-import-preview-semester-input",
+          (value) => {
+            group.semesterName = value;
+          },
+        ),
+      );
+      tr.append(semesterCell);
+
+      const totalCell = document.createElement("td");
+      totalCell.className = "fee-import-preview-total";
+      const refreshRowTotal = () => {
+        totalCell.textContent = formatFeeStructureMoney(
+          computeFeeImportGroupTotal(group.items),
+          FEE_STRUCTURE_CURRENCIES[group.currency] ? group.currency : "",
+        );
+      };
+
+      const currencyCell = document.createElement("td");
+      currencyCell.append(
+        createSelectElement(
+          [
+            { value: "LRD", label: "LRD" },
+            { value: "USD", label: "USD" },
+          ],
+          group.currency,
+          `${group.className || `Row ${groupIndex + 1}`} currency`,
+          groupIndex,
+          "currency",
+          group.currencyConflict,
+          (value) => {
+            group.currencyConflict = "";
+            group.currency = value === "__conflict__" ? "" : value;
+            refreshRowTotal();
+          },
+        ),
+      );
+      tr.append(currencyCell);
+
+      const itemsCell = document.createElement("td");
+      const itemsWrap = document.createElement("div");
+      itemsWrap.className = "fee-import-preview-items";
+      itemsWrap.dataset.groupIndex = String(groupIndex);
+      itemsWrap.dataset.field = "items";
+
+      const renderGroupItems = (focusItemIndex = null) => {
+        itemsWrap.replaceChildren();
+        const label = group.className || `Row ${groupIndex + 1}`;
+
+        if (group.items.length === 0) {
+          const emptyItemsNote = document.createElement("span");
+          emptyItemsNote.className = "fee-import-preview-empty-items";
+          emptyItemsNote.textContent = "No fee items. Add an item or remove this row.";
+          itemsWrap.append(emptyItemsNote);
+        } else {
+          group.items.forEach((item, itemIndex) => {
+            const itemRow = document.createElement("div");
+            itemRow.className = "fee-import-preview-item";
+
+            const nameInput = document.createElement("input");
+            nameInput.type = "text";
+            nameInput.className = "fee-import-preview-input fee-import-preview-name-input";
+            nameInput.value = item.name;
+            nameInput.placeholder = "Fee item name";
+            nameInput.setAttribute("aria-label", `${label} fee item ${itemIndex + 1} name`);
+            nameInput.dataset.groupIndex = String(groupIndex);
+            nameInput.dataset.itemIndex = String(itemIndex);
+            nameInput.dataset.field = "name";
+            nameInput.addEventListener("input", () => {
+              item.name = nameInput.value;
+              nameInput.classList.remove("is-invalid");
+              if (errorBanner) errorBanner.hidden = true;
+            });
+
+            const amountInput = document.createElement("input");
+            amountInput.type = "text";
+            amountInput.setAttribute("inputmode", "decimal");
+            amountInput.className = "fee-import-preview-input fee-import-preview-amount-input";
+            amountInput.value = item.rawAmount;
+            amountInput.placeholder = "0.00";
+            amountInput.setAttribute(
+              "aria-label",
+              `${label} ${item.name || `fee item ${itemIndex + 1}`} amount`,
+            );
+            amountInput.dataset.groupIndex = String(groupIndex);
+            amountInput.dataset.itemIndex = String(itemIndex);
+            amountInput.dataset.field = "amount";
+            amountInput.addEventListener("input", () => {
+              item.rawAmount = amountInput.value;
+              const parsed = parseFeeImportAmount(amountInput.value);
+              item.amount = parsed.valid ? parsed.value : 0;
+              amountInput.classList.remove("is-invalid");
+              if (errorBanner) errorBanner.hidden = true;
+              refreshRowTotal();
+            });
+
+            const removeItemBtn = document.createElement("button");
+            removeItemBtn.type = "button";
+            removeItemBtn.className = "fee-import-preview-icon-btn";
+            removeItemBtn.title = "Remove fee item";
+            removeItemBtn.setAttribute(
+              "aria-label",
+              `Remove ${item.name || `item ${itemIndex + 1}`} from ${label}`,
+            );
+            removeItemBtn.innerHTML = '<i class="fa-solid fa-trash-can" aria-hidden="true"></i>';
+            removeItemBtn.addEventListener("click", () => {
+              if (isSubmitting) return;
+              group.items.splice(itemIndex, 1);
+              clearValidationError();
+              renderGroupItems();
+              refreshRowTotal();
+              updateSummaryAndConfirmState();
+            });
+
+            itemRow.append(nameInput, amountInput, removeItemBtn);
+            itemsWrap.append(itemRow);
+          });
+        }
+
+        const addItemBtn = document.createElement("button");
+        addItemBtn.type = "button";
+        addItemBtn.className = "fee-import-preview-add-item";
+        addItemBtn.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add Item';
+        addItemBtn.addEventListener("click", () => {
+          if (isSubmitting) return;
+          group.items.push({ name: "", amount: 0, rawAmount: "" });
+          clearValidationError();
+          renderGroupItems(group.items.length - 1);
+          refreshRowTotal();
+          updateSummaryAndConfirmState();
+        });
+        itemsWrap.append(addItemBtn);
+
+        if (focusItemIndex !== null) {
+          const targetInput = itemsWrap.querySelector(
+            `[data-group-index="${groupIndex}"][data-item-index="${focusItemIndex}"][data-field="name"]`,
+          );
+          targetInput?.focus();
+        }
+      };
+
+      renderGroupItems();
+      itemsCell.append(itemsWrap);
+      tr.append(itemsCell);
+
+      refreshRowTotal();
+      tr.append(totalCell);
+
+      const statusCell = document.createElement("td");
+      statusCell.append(
+        createSelectElement(
+          [
+            { value: "Active", label: "Active" },
+            { value: "Inactive", label: "Inactive" },
+          ],
+          group.status,
+          `${group.className || `Row ${groupIndex + 1}`} status`,
+          groupIndex,
+          "status",
+          group.statusConflict,
+          (value) => {
+            group.statusConflict = "";
+            group.status = value === "__conflict__" ? "" : value;
+          },
+        ),
+      );
+      tr.append(statusCell);
+
+      const actionCell = document.createElement("td");
+      actionCell.style.textAlign = "right";
+      const removeRowBtn = document.createElement("button");
+      removeRowBtn.type = "button";
+      removeRowBtn.className = "fee-import-preview-icon-btn";
+      removeRowBtn.title = "Remove class structure from import";
+      removeRowBtn.setAttribute(
+        "aria-label",
+        `Remove ${group.className || `row ${groupIndex + 1}`} from import`,
+      );
+      removeRowBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+      removeRowBtn.addEventListener("click", () => {
+        if (isSubmitting) return;
+        editableGroups.splice(groupIndex, 1);
+        removedFromPreviewCount += 1;
+        renderPreviewRows();
+      });
+      actionCell.append(removeRowBtn);
+      tr.append(actionCell);
+
+      body.append(tr);
+    });
+
+    updateSummaryAndConfirmState();
+
+    if (focusGroupIndex !== null) {
+      const targetClassInput = body.querySelector(
+        `[data-group-index="${focusGroupIndex}"][data-field="className"]`,
+      );
+      if (targetClassInput) {
+        targetClassInput.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        targetClassInput.focus?.();
+      }
+    }
+  };
+
+  confirmButton.textContent = "Import Structures";
+  if (addStructureButton) addStructureButton.disabled = false;
+  cancelButton.disabled = false;
+  closeButton.disabled = false;
+  renderPreviewRows();
+  modal.classList.add("is-open");
+  modal.setAttribute("aria-hidden", "false");
+  if (typeof lockBodyScroll === "function") lockBodyScroll();
+
+  return new Promise((resolve) => {
+    let finished = false;
+    let backdropMouseDown = false;
+    const finish = (result) => {
+      if (finished) return;
+      finished = true;
+      modal.classList.remove("is-open");
+      modal.setAttribute("aria-hidden", "true");
+      clearValidationError();
+      if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+      resolve(result);
+    };
+    const setSubmitting = (submitting) => {
+      isSubmitting = submitting;
+      confirmButton.disabled = submitting || editableGroups.length === 0;
+      if (addStructureButton) addStructureButton.disabled = submitting;
+      cancelButton.disabled = submitting;
+      closeButton.disabled = submitting;
+      confirmButton.innerHTML = submitting
+        ? '<i class="fa-solid fa-spinner fa-spin"></i> Validating & Importing...'
+        : "Import Structures";
+    };
+
+    if (addStructureButton) {
+      addStructureButton.onclick = () => {
+        if (isSubmitting) return;
+        const templateGroup = editableGroups[editableGroups.length - 1];
+        editableGroups.push({
+          year: null,
+          term: null,
+          cls: null,
+          yearLabel: templateGroup?.yearLabel ?? defaultYearLabel,
+          semesterName: templateGroup?.semesterName ?? defaultSemesterName,
+          className: "",
+          currency: FEE_STRUCTURE_CURRENCIES[templateGroup?.currency]
+            ? templateGroup.currency
+            : defaultCurrency,
+          status:
+            templateGroup?.status === "Active" || templateGroup?.status === "Inactive"
+              ? templateGroup.status
+              : "Active",
+          currencyConflict: "",
+          statusConflict: "",
+          items: [{ name: "", amount: 0, rawAmount: "" }],
+        });
+        renderPreviewRows(editableGroups.length - 1);
+      };
+    }
+
+    cancelButton.onclick = () => {
+      if (!isSubmitting) finish(null);
+    };
+    closeButton.onclick = () => {
+      if (!isSubmitting) finish(null);
+    };
+    confirmButton.onclick = async () => {
+      if (isSubmitting) return;
+      const validation = validateAndNormalizePreviewGroups(editableGroups);
+      if (!validation.valid) {
+        showValidationError(validation.issues);
+        return;
+      }
+
+      if (typeof onConfirmImport !== "function") {
+        setSubmitting(true);
+        if (importFeeStructuresBtn) {
+          importFeeStructuresBtn.disabled = true;
+          importFeeStructuresBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Importing...';
+        }
+        finish(validation.normalizedGroups);
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const outcome = await onConfirmImport(validation.normalizedGroups);
+        if (outcome?.ok) {
+          finish(outcome.result ?? validation.normalizedGroups);
+          return;
+        }
+        setSubmitting(false);
+        showValidationError(
+          outcome?.issues?.length
+            ? outcome.issues
+            : [{ groupIndex: -1, itemIndex: -1, field: "", message: outcome?.message || "Import validation failed." }],
+        );
+      } catch (err) {
+        setSubmitting(false);
+        const msg =
+          err?.code || err?.status || err?.statusCode
+            ? getFeeStructureErrorMessage(err, "import", "fee structures")
+            : err?.message || "Could not validate or import these fee structures.";
+        showValidationError([{ groupIndex: -1, itemIndex: -1, field: "", message: msg }]);
+      }
+    };
+    modal.onmousedown = (event) => {
+      backdropMouseDown = event.target === modal;
+    };
+    modal.onclick = (event) => {
+      if (!isSubmitting && backdropMouseDown && event.target === modal) finish(null);
+      backdropMouseDown = false;
+    };
+    modal.onkeydown = (event) => {
+      if (!isSubmitting && event.key === "Escape") finish(null);
+    };
+    confirmButton.focus();
+  });
+}
+
+async function importFeeStructuresFromCsv(file) {
+  if (file.size > 5 * 1024 * 1024) throw new Error("Choose a CSV file smaller than 5 MB.");
+  const rows = parseFeeStructureCsv(await file.text());
+  if (rows.length < 2) throw new Error("The CSV has no fee item rows to import.");
+
+  const previewGroups = buildPreviewGroupsFromCsvRows(rows[0], rows.slice(1));
+
+  await showFeeStructureImportPreview(previewGroups, async (normalizedGroups) => {
+    const lookups = await Promise.all([
+      supabaseClient.from("academic_years").select("id, year_label"),
+      supabaseClient.from("terms").select("id, name, academic_year_id"),
+      supabaseClient.from("classes").select("id, name"),
+      supabaseClient.from("fee_structures").select("class_id, academic_year_id, term_id"),
+    ]);
+    const failedLookup = lookups.find((result) => result.error);
+    if (failedLookup) throw failedLookup.error;
+
+    const [yearsResult, termsResult, classesResult, structuresResult] = lookups;
+    const resolution = resolvePreviewGroupsAgainstDatabase(normalizedGroups, {
+      yearsData: yearsResult.data || [],
+      termsData: termsResult.data || [],
+      classesData: classesResult.data || [],
+      structuresData: structuresResult.data || [],
+    });
+
+    if (!resolution.valid) {
+      return { ok: false, issues: resolution.issues };
+    }
+
+    let created = 0;
+    let skipped = resolution.skippedCount;
+    const failures = [];
+    for (const group of resolution.toCreate) {
+      const total = computeFeeImportGroupTotal(group.items);
+      const result = await supabaseClient.rpc("create_fee_structure_atomic", {
+        p_academic_year_id: group.year.id,
+        p_term_id: group.term.id,
+        p_class_id: group.cls.id,
+        p_status: group.status,
+        p_total_amount: total,
+        p_items: group.items,
+        p_currency_code: group.currency,
+      });
+      if (!result.error) created += 1;
+      else if (String(result.error.code || "") === "23505") skipped += 1;
+      else failures.push(group.cls.name + " / " + group.year.year_label + " / " + group.term.name + ": " +
+        getFeeStructureErrorMessage(result.error, "create"));
+    }
+
+    if (created === 0 && skipped === 0 && failures.length) {
+      return { ok: false, message: failures[0] };
+    }
+
+    await populateFilterDropdowns();
+    await fetchFilteredFeeStructures();
+    if (failures.length) {
+      showToast("Imported " + created + "; skipped " + skipped + ". " + failures[0], "error");
+    } else {
+      showToast("Imported " + created + " fee structure(s); skipped " + skipped + " existing structure(s).", "success");
+    }
+    return { ok: true, result: { created, skipped, failures } };
+  });
+}
+
+const importFeeStructuresBtn = document.getElementById("importFeeStructuresBtn");
+const feeStructureImportFile = document.getElementById("feeStructureImportFile");
+document.getElementById("downloadFeeStructureTemplateBtn")?.addEventListener("click", downloadFeeStructureImportTemplate);
+importFeeStructuresBtn?.addEventListener("click", () => feeStructureImportFile?.click());
+feeStructureImportFile?.addEventListener("change", async () => {
+  const file = feeStructureImportFile.files?.[0];
+  feeStructureImportFile.value = "";
+  if (!file) return;
+  importFeeStructuresBtn.disabled = true;
+  importFeeStructuresBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Preparing preview...';
+  try {
+    await importFeeStructuresFromCsv(file);
+  } catch (error) {
+    if (error?.code || error?.status || error?.statusCode) {
+      showFeeStructureError(error, "import", "fee structures");
+    } else {
+      showToast(error?.message || "Could not import this fee structure file.", "error");
+    }
+  } finally {
+    importFeeStructuresBtn.disabled = false;
+    importFeeStructuresBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Import CSV';
+  }
+});
+
 const structureForm = document.getElementById("structureForm");
 if (structureForm) {
   structureForm.addEventListener("submit", (e) => {

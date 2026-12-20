@@ -53,6 +53,20 @@
           </div>
 
           <div class="topbar-actions">
+            <input
+              type="file"
+              id="feeStructureImportFile"
+              accept=".csv,text/csv"
+              hidden
+            />
+            <button type="button" id="downloadFeeStructureTemplateBtn" class="import-template-btn">
+              <i class="fa-solid fa-download"></i>
+              Template
+            </button>
+            <button type="button" id="importFeeStructuresBtn" class="import-structures-btn">
+              <i class="fa-solid fa-file-import"></i>
+              Import CSV
+            </button>
             <button
               type="button"
               id="printAllStructuresBtn"
@@ -116,6 +130,45 @@
           </table>
         </section>
       </main>
+    </div>
+
+    <div id="feeImportPreviewModal" class="fee-import-preview-modal" aria-hidden="true">
+      <section class="fee-import-preview-content" role="dialog" aria-modal="true" aria-labelledby="feeImportPreviewTitle">
+        <header class="fee-import-preview-header">
+          <div>
+            <h2 id="feeImportPreviewTitle">Review Fee Structure Import</h2>
+            <p id="feeImportPreviewSummary"></p>
+          </div>
+          <button type="button" id="closeFeeImportPreviewBtn" aria-label="Close" data-no-auto-icon>&times;</button>
+        </header>
+        <p id="feeImportPreviewError" class="fee-import-preview-error" role="alert" hidden></p>
+        <div class="fee-import-preview-table-wrap">
+          <table class="fee-import-preview-table">
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Academic Year</th>
+                <th>Semester</th>
+                <th>Currency</th>
+                <th>Fee Items</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="feeImportPreviewBody"></tbody>
+          </table>
+        </div>
+        <footer class="fee-import-preview-footer">
+          <button type="button" id="addFeeStructurePreviewRowBtn" class="fee-import-preview-add-structure">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Fee Structure
+          </button>
+          <div class="fee-import-preview-footer-actions">
+            <button type="button" id="cancelFeeStructureImportBtn" class="cancel-btn">Cancel</button>
+            <button type="button" id="confirmFeeStructureImportBtn" class="save-btn">Import Structures</button>
+          </div>
+        </footer>
+      </section>
     </div>
 
     <div id="structureModal" class="modal-structure">
