@@ -470,46 +470,16 @@ async function loadDashboardRecentActivities(schoolId) {
   }
 }
 
-async function showDashboardAccessCheckError(message, actionLabel = "Continue to view other information") {
+async function showDashboardAccessCheckError(message, requiresSignIn = false) {
   settleDashboardWidgetsForAccessIssue();
 
-  if (actionLabel !== "Sign in") {
-    await finishDashboardAccessCheck();
-    if (typeof showToast === "function") showToast(message, "error");
+  if (requiresSignIn) {
+    window.location.replace("/index.html?error=session_required");
     return;
   }
 
-  await window.completeAuthWelcome?.();
-  const loadingScreen = document.getElementById("dashboardAuthLoading");
-  if (!loadingScreen) return;
-
-  const content = document.createElement("div");
-  content.className = "dashboard-auth-loading__content";
-  const text = document.createElement("p");
-  text.id = "dashboardAuthErrorMessage";
-  text.setAttribute("role", "alert");
-  text.textContent = message;
-  const action = document.createElement("button");
-  action.className = "dashboard-auth-loading__retry";
-  action.type = "button";
-  action.textContent = "Sign in";
-  action.addEventListener(
-    "click",
-    () => {
-      unLockBodyScroll();
-      window.location.replace("/index.html");
-    },
-    { once: true },
-  );
-  content.append(text, action);
-  loadingScreen.replaceChildren(content);
-  loadingScreen.setAttribute("role", "dialog");
-  loadingScreen.setAttribute("aria-modal", "true");
-  loadingScreen.setAttribute("aria-labelledby", text.id);
-  document.body.classList.remove("dashboard-auth-checking");
-  document.body.classList.add("dashboard-auth-error-open");
-  lockBodyScroll();
-  action.focus();
+  await finishDashboardAccessCheck();
+  if (typeof showToast === "function") showToast(message, "error");
 }
 
 function settleDashboardWidgetsForAccessIssue() {
@@ -733,7 +703,7 @@ async function loadDashboardAnnouncements(options = {}) {
     if (!accessVerified) {
       showDashboardAccessCheckError(
         message,
-        err.requiresSignIn ? "Sign in" : "Try again",
+        err.requiresSignIn === true,
       );
     } else {
       renderDashboardRetryMessage(
@@ -1113,7 +1083,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!user) {
       showDashboardAccessCheckError(
         "Your sign-in session has ended. Sign in again to view the dashboard.",
-        "Sign in",
+        true,
       );
       return;
     }
@@ -1122,7 +1092,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       console.error("Could not determine user school ID from the cached auth context.");
       showDashboardAccessCheckError(
         "Your account is not linked to a school. Ask a school administrator to check your profile.",
-        "Try again",
       );
       return;
     }
@@ -1153,7 +1122,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.error("Error loading dashboard data:", err);
     showDashboardAccessCheckError(
       getDashboardErrorMessage(err, "load your dashboard"),
-      "Try again",
     );
   }
 });
