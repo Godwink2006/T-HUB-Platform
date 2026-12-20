@@ -414,7 +414,7 @@ function clearDraftStorage() {
       state.lookups.classes.find((c) => c.id === classId) || null;
     const allPeriods = sortPeriodsChronologically(state.lookups.periods || []);
 
-    if (!classId || !selectedClass) {
+    if (!showAll && (!classId || !selectedClass)) {
       populatePeriodOptions(periodSelect.id, [], "Select a class first...");
       if (hintEl) {
         hintEl.textContent =
@@ -427,17 +427,21 @@ function clearDraftStorage() {
     const filteredPeriods = filterPeriodsForClass(allPeriods, selectedClass, {
       showAll,
     });
-    const classLevelLabel = formatTimetableLevelLabel(
-      getClassLevelKey(selectedClass),
-    );
-    const summary = classLevelLabel
-      ? `${selectedClass.name} (${classLevelLabel})`
-      : selectedClass.name;
+    const classLevelLabel = selectedClass
+      ? formatTimetableLevelLabel(getClassLevelKey(selectedClass))
+      : "";
+    const summary = selectedClass
+      ? classLevelLabel
+        ? `${selectedClass.name} (${classLevelLabel})`
+        : selectedClass.name
+      : "selected class";
 
     const placeholder =
       filteredPeriods.length > 0
         ? "Select period..."
-        : `No matching periods for ${summary}`;
+        : showAll
+          ? "No active periods found"
+          : `No matching periods for ${summary}`;
 
     populatePeriodOptions(periodSelect.id, filteredPeriods, placeholder, true);
 
@@ -1020,9 +1024,11 @@ function clearDraftStorage() {
       getEl("closeEditTimetableModal"),
       getEl("cancelEditTimetableModal"),
     ].forEach((btn) => {
-      btn?.addEventListener("click", () =>
-        hideModal(getEl("editTimetableModal")),
-      );
+      btn?.addEventListener("click", () => {
+        state.isEditModalContext = false;
+        state.editingTimetableClassId = null;
+        hideModal(getEl("editTimetableModal"));
+      });
     });
 
     [getEl("closeLessonModalHeaderBtn"), getEl("cancelLessonModalBtn")].forEach(
@@ -1488,6 +1494,8 @@ function clearDraftStorage() {
         state.editLessons = [];
         state.initialEditLessons = [];
         state.editingTimetableId = null;
+        state.editingTimetableClassId = null;
+        state.isEditModalContext = false;
         clearDraftStorage();
 
         hideModal(getEl("editTimetableModal"));

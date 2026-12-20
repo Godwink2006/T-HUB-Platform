@@ -118,6 +118,10 @@ test("filterPeriodsForClass filters by exact class, school level, and combined l
     [...filterPeriodsForClass(periods, abcClass, { showAll: true })].map((p) => p.id),
     ["p-all", "p-abc", "p-jp", "p-sec", "p-g10a", "p-nurs", "p-late"],
   );
+  assert.deepEqual(
+    [...filterPeriodsForClass(periods, null, { showAll: true })].map((p) => p.id),
+    ["p-all", "p-abc", "p-jp", "p-sec", "p-g10a", "p-nurs", "p-late"],
+  );
   assert.deepEqual([...filterPeriodsForClass(periods, null)], []);
 
   assert.equal(
