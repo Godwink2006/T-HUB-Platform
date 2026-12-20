@@ -9,6 +9,7 @@ let dashboardAnnouncementsRefreshTimer = null;
 let resolveAnnouncementDeleteConfirmation = null;
 let announcementDeleteFocusReturn = null;
 let dashboardAvailabilityCheck = null;
+const DASHBOARD_SEPARATE_APP_ROLES = new Set(["student", "parent", "librarian"]);
 
 const dateRangeModal = document.getElementById("dateRangeModal");
 const closeDateModal = document.getElementById("closeDateModal");
@@ -470,11 +471,17 @@ async function loadDashboardRecentActivities(schoolId) {
 }
 
 async function showDashboardAccessCheckError(message, actionLabel = "Continue to view other information") {
+  settleDashboardWidgetsForAccessIssue();
+
+  if (actionLabel !== "Sign in") {
+    await finishDashboardAccessCheck();
+    if (typeof showToast === "function") showToast(message, "error");
+    return;
+  }
+
   await window.completeAuthWelcome?.();
   const loadingScreen = document.getElementById("dashboardAuthLoading");
   if (!loadingScreen) return;
-
-  settleDashboardWidgetsForAccessIssue();
 
   const content = document.createElement("div");
   content.className = "dashboard-auth-loading__content";
@@ -485,19 +492,12 @@ async function showDashboardAccessCheckError(message, actionLabel = "Continue to
   const action = document.createElement("button");
   action.className = "dashboard-auth-loading__retry";
   action.type = "button";
-  const requiresSignIn = actionLabel === "Sign in";
-  action.textContent = requiresSignIn
-    ? "Sign in"
-    : "Continue to view other information";
+  action.textContent = "Sign in";
   action.addEventListener(
     "click",
     () => {
       unLockBodyScroll();
-      if (requiresSignIn) {
-        window.location.replace("/index.html");
-      } else {
-        finishDashboardAccessCheck();
-      }
+      window.location.replace("/index.html");
     },
     { once: true },
   );
@@ -589,6 +589,9 @@ async function loadDashboardAnnouncements(options = {}) {
     const authContext = await window.getAuthContext();
     const user = authContext?.user;
     const profile = authContext?.profile;
+    if (DASHBOARD_SEPARATE_APP_ROLES.has(String(profile?.role || "").toLowerCase())) {
+      return;
+    }
     if (!user) {
       const error = new Error("Sign in required");
       error.dashboardMessage = "Your sign-in session has ended. Sign in again to view the dashboard.";
@@ -1104,6 +1107,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const authContext = await window.getAuthContext();
     const user = authContext?.user;
     const profile = authContext?.profile;
+    if (DASHBOARD_SEPARATE_APP_ROLES.has(String(profile?.role || "").toLowerCase())) {
+      return;
+    }
     if (!user) {
       showDashboardAccessCheckError(
         "Your sign-in session has ended. Sign in again to view the dashboard.",
