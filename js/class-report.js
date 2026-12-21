@@ -60,7 +60,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      // Query student enrollment counts per class
+      // Start from the current student roster, then remove students whose
+      // enrollment for that class and year is terminal.
       let studentQuery = client
         .from("students")
         .select("id, class_id, academic_year_id");
@@ -69,11 +70,33 @@ document.addEventListener("DOMContentLoaded", async () => {
         studentQuery = studentQuery.eq("academic_year_id", selectedYear);
       }
 
-      const { data: students } = await studentQuery;
+      const { data: students, error: studentError } = await studentQuery;
+      if (studentError) throw studentError;
+
+      let enrollmentQuery = client
+        .from("student_enrollments")
+        .select("student_id, class_id, academic_year_id, enrollment_status");
+      if (selectedYear) {
+        enrollmentQuery = enrollmentQuery.eq("academic_year_id", selectedYear);
+      }
+
+      const { data: enrollments, error: enrollmentError } = await enrollmentQuery;
+      if (enrollmentError) throw enrollmentError;
+
+      const graduatedEnrollmentKeys = new Set(
+        (enrollments || [])
+          .filter((enrollment) =>
+            String(enrollment.enrollment_status || "").trim().toLowerCase() === "graduated",
+          )
+          .map((enrollment) =>
+            `${enrollment.student_id}:${enrollment.class_id}:${enrollment.academic_year_id}`,
+          ),
+      );
 
       const studentCountByClass = new Map();
       (students || []).forEach((s) => {
-        if (s.class_id) {
+        const graduatedKey = `${s.id}:${s.class_id}:${s.academic_year_id}`;
+        if (s.class_id && !graduatedEnrollmentKeys.has(graduatedKey)) {
           studentCountByClass.set(
             s.class_id,
             (studentCountByClass.get(s.class_id) || 0) + 1,

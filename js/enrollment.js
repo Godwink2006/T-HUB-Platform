@@ -939,7 +939,8 @@ document.addEventListener("DOMContentLoaded", () => {
             .from("student_enrollments")
             .select("*", { count: "exact", head: true })
             .eq("class_id", classId)
-            .eq("academic_year_id", activeYear.id);
+            .eq("academic_year_id", activeYear.id)
+            .neq("enrollment_status", "Graduated");
 
           const selectedOption = targetClassSelect.selectedOptions[0];
           const capacity =
@@ -1446,7 +1447,8 @@ document.addEventListener("DOMContentLoaded", () => {
             .eq("school_id", schoolId)
             .eq("class_id", targetClassId)
             .eq("academic_year_id", targetYear.id)
-            .eq("term_id", targetYear.firstTermId);
+            .eq("term_id", targetYear.firstTermId)
+            .neq("enrollment_status", "Graduated");
 
           const selectedClass = classSelect.selectedOptions[0];
           const capacity = Number(selectedClass?.dataset.capacity) || 0;
@@ -1750,7 +1752,8 @@ document.addEventListener("DOMContentLoaded", () => {
             .eq("school_id", activeSchoolId)
             .eq("class_id", classId)
             .eq("academic_year_id", activeYear.id)
-            .eq("term_id", secondTermId);
+            .eq("term_id", secondTermId)
+            .neq("enrollment_status", "Graduated");
 
           const selectedOption = targetClassSelect.selectedOptions[0];
           const capacity =
@@ -2106,7 +2109,8 @@ document.addEventListener("DOMContentLoaded", () => {
             .eq("school_id", schoolId)
             .eq("class_id", classId)
             .eq("academic_year_id", targetAcademicYearSelect.value)
-            .in("term_id", firstSemesterTermIds);
+            .in("term_id", firstSemesterTermIds)
+            .neq("enrollment_status", "Graduated");
 
           const selectedOption = targetClassSelect.selectedOptions[0];
           const capacity =

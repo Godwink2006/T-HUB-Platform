@@ -1277,11 +1277,12 @@ async function loadAttendanceFilterLookups(schoolId) {
   const classes = [...uniqueClasses.values()];
   if (classes.length) {
     classSelect.replaceChildren(
+      new Option("All Classes", "all"),
       ...classes.map((cls) => new Option(cls.name || "Class", String(cls.id))),
     );
     classSelect.selectedIndex = 0;
   } else {
-    classSelect.replaceChildren(new Option("No Classes", ""));
+    classSelect.replaceChildren(new Option("All Classes", "all"));
   }
 
   const subjectsSorted = (subjectsRes.data || []).sort((a, b) =>

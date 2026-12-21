@@ -3203,14 +3203,10 @@ function clearDraftStorage() {
     );
 
     await showTimetableImportPreview(previewGroups, lookups, async (editedGroups) => {
-      const [ttRes, lessonsRes, assignRes] = await Promise.all([
+      const [ttRes, assignRes] = await Promise.all([
         supabaseClient
           .from("timetables")
           .select("id, class_id, academic_year_id, status")
-          .eq("school_id", state.schoolId),
-        supabaseClient
-          .from("timetable_lessons")
-          .select("id, timetable_id, day_of_week, period_id, teacher_id, is_break")
           .eq("school_id", state.schoolId),
         supabaseClient
           .from("teacher_assignments")
@@ -3219,8 +3215,21 @@ function clearDraftStorage() {
           .eq("status", "active"),
       ]);
 
-      const failedLookup = [ttRes, lessonsRes, assignRes].find((r) => r.error);
+      const failedLookup = [ttRes, assignRes].find((r) => r.error);
       if (failedLookup) throw failedLookup.error;
+
+      const activeTimetableIds = (ttRes.data || [])
+        .filter((timetable) => String(timetable.status || "").trim().toLowerCase() === "active")
+        .map((timetable) => timetable.id)
+        .filter(Boolean);
+      const lessonsRes = activeTimetableIds.length
+        ? await supabaseClient
+            .from("timetable_lessons")
+            .select("id, timetable_id, day_of_week, period_id, teacher_id, is_break")
+            .eq("school_id", state.schoolId)
+            .in("timetable_id", activeTimetableIds)
+        : { data: [], error: null };
+      if (lessonsRes.error) throw lessonsRes.error;
 
       const freshAssignments = assignRes.data || state.teacherAssignments;
       state.teacherAssignments = freshAssignments;
@@ -3239,38 +3248,48 @@ function clearDraftStorage() {
       let created = 0;
       let skipped = resolution.skippedCount;
       const failures = [];
-
-      for (const item of resolution.toCreate) {
-        const { error } = await supabaseClient.rpc(
-          "save_timetable_with_lessons",
-          {
-            p_timetable_id: null,
-            p_school_id: state.schoolId,
-            p_class_id: item.classObj.id,
-            p_academic_year_id: item.yearObj.id,
-            p_status: item.status,
-            p_lessons: item.lessons,
-          },
-        );
-        if (!error) {
-          created += 1;
-        } else if (
-          String(error.code || "") === "23505" ||
-          String(error.message || "").toLowerCase().includes("duplicate key")
-        ) {
-          skipped += 1;
-        } else {
-          failures.push(
-            `${item.classObj.name} (${item.yearObj.year_label}): ${formatTimetableErrorMessage(error, "Failed to save timetable.")}`,
-          );
-        }
-      }
+      let nextImportIndex = 0;
+      const importWorkerCount = Math.min(2, resolution.toCreate.length);
+      await Promise.all(
+        Array.from({ length: importWorkerCount }, async () => {
+          while (nextImportIndex < resolution.toCreate.length) {
+            const item = resolution.toCreate[nextImportIndex++];
+            let error = null;
+            try {
+              ({ error } = await supabaseClient.rpc(
+                "save_timetable_with_lessons",
+                {
+                  p_timetable_id: null,
+                  p_school_id: state.schoolId,
+                  p_class_id: item.classObj.id,
+                  p_academic_year_id: item.yearObj.id,
+                  p_status: item.status,
+                  p_lessons: item.lessons,
+                },
+              ));
+            } catch (requestError) {
+              error = requestError;
+            }
+            if (!error) {
+              created += 1;
+            } else if (
+              String(error.code || "") === "23505" ||
+              String(error.message || "").toLowerCase().includes("duplicate key")
+            ) {
+              skipped += 1;
+            } else {
+              failures.push(
+                `${item.classObj.name} (${item.yearObj.year_label}): ${formatTimetableErrorMessage(error, "Failed to save timetable.")}`,
+              );
+            }
+          }
+        }),
+      );
 
       if (created === 0 && skipped === 0 && failures.length) {
         return { ok: false, message: failures[0] };
       }
 
-      await loadTimetableFilterLookups();
       await loadTimetables();
       updateCascadingDropdowns("addLesson");
 
@@ -3377,13 +3396,6 @@ function clearDraftStorage() {
       await loadTimetableFilterLookups();
       await loadTimetables();
       bindCascadingEvents();
-      ensureDropdownDataLoaded()
-        .then(() => {
-          if (cachedTimetables.length) {
-            preloadTimetableLessonsForView(cachedTimetables, state.schoolId);
-          }
-        })
-        .catch(() => {});
     }
   }
 
@@ -3520,33 +3532,6 @@ function enrichFlatTimetableLessons(rawLessons) {
     subjects: lesson.subjects || subjectById.get(lesson.subject_id) || null,
     teacher: lesson.teacher || teacherById.get(lesson.teacher_id) || null,
   }));
-}
-
-async function preloadTimetableLessonsForView(timetables, schoolId) {
-  const ids = (timetables || []).map((t) => t.id).filter(Boolean);
-  if (!ids.length || !window.supabaseClient) return;
-
-  try {
-    let query = window.supabaseClient
-      .from("timetable_lessons")
-      .select("id, timetable_id, day_of_week, is_break, period_id, subject_id, teacher_id")
-      .in("timetable_id", ids);
-
-    if (schoolId) {
-      query = query.eq("school_id", schoolId);
-    }
-
-    const { data, error } = await query;
-    if (error) return;
-
-    ids.forEach((id) => cachedTimetableLessonsById.set(id, []));
-    (data || []).forEach((lesson) => {
-      const list = cachedTimetableLessonsById.get(lesson.timetable_id);
-      if (list) list.push(lesson);
-    });
-  } catch (err) {
-    console.warn("Background timetable view preload skipped:", err?.message);
-  }
 }
 
 async function handleViewTimetable(timetableId, rowEl = null) {
