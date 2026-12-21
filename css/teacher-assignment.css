@@ -42,6 +42,37 @@ body {
   gap: 25px;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.import-template-btn,
+.import-assignments-btn {
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 15px;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+  height: 48px;
+  justify-content: center;
+  padding: 0 16px;
+  background: #2563eb;
+  color: #ffff;
+}
+
+.import-template-btn:disabled,
+.import-assignments-btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .add-assigns-btn {
   width: auto;
   height: 48px;
@@ -473,13 +504,20 @@ tr {
     width: 100% !important;
   }
 
+  .topbar-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .import-template-btn,
+  .import-assignments-btn,
   .add-assigns-btn {
-    grid-column: 2;
-  background: #2563eb;
-  color: #ffff;
-    flex: 1 !important;
+    flex: 1 1 auto;
     height: 40px !important;
-    padding: 0 16px;
+    padding: 0 14px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -488,6 +526,11 @@ tr {
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
+  }
+
+  .add-assigns-btn {
+    background: #2563eb;
+    color: #ffff;
   }
 
   .toolbar {
@@ -663,3 +706,253 @@ tr {
   .assigns-status-inactive {
     border-radius: 15px;
   }
+
+.assign-import-preview-modal {
+  align-items: center;
+  background: rgb(15 23 42 / 55%);
+  display: none;
+  inset: 0;
+  justify-content: center;
+  padding: 20px;
+  position: fixed;
+  z-index: 1200;
+}
+
+.assign-import-preview-modal.is-open {
+  display: flex;
+}
+
+.assign-import-preview-content {
+  animation: modalShow 0.2s ease;
+  background: #fff;
+  border-radius: 15px;
+  box-shadow: 0 24px 70px rgb(15 23 42 / 25%);
+  display: flex;
+  flex-direction: column;
+  max-height: min(88vh, 920px);
+  max-width: 1320px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.assign-import-preview-header {
+  align-items: flex-start;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 20px 24px;
+}
+
+.assign-import-preview-header h2 {
+  color: #1f2937;
+  font-size: 20px;
+  margin: 0;
+}
+
+.assign-import-preview-header p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+
+.assign-import-preview-header > button {
+  align-items: center;
+  background: #1f2937;
+  border: 0;
+  border-radius: 15px;
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 38px;
+  font-size: 24px;
+  height: 38px;
+  justify-content: center;
+  line-height: 1;
+}
+
+.assign-import-preview-error {
+  background: #fef2f2;
+  border-bottom: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0;
+  padding: 10px 24px;
+}
+
+.assign-import-preview-error[hidden] {
+  display: none;
+}
+
+.assign-import-preview-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.assign-import-preview-table {
+  border-collapse: collapse;
+  min-width: 1120px;
+  width: 100%;
+}
+
+.assign-import-preview-table th,
+.assign-import-preview-table td {
+  border-bottom: 1px solid #e5e7eb;
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.assign-import-preview-table th {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.assign-import-preview-table td {
+  color: #334155;
+  font-size: 13px;
+}
+
+.assign-import-preview-row-num {
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  width: 42px;
+}
+
+.assign-import-preview-input,
+.assign-import-preview-select {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 15px;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13px;
+  height: 36px;
+  padding: 6px 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 100%;
+}
+
+.assign-import-preview-select {
+  min-width: 125px;
+  padding-right: 6px;
+}
+
+.assign-import-preview-select--teacher {
+  min-width: 210px;
+}
+
+.assign-import-preview-select--compact {
+  min-width: 92px;
+}
+
+.assign-import-preview-input--desc {
+  min-width: 150px;
+}
+
+.assign-import-preview-input:focus,
+.assign-import-preview-select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+  outline: none;
+}
+
+.assign-import-preview-input.is-invalid,
+.assign-import-preview-select.is-invalid {
+  background: #fef2f2;
+  border-color: #dc2626;
+}
+
+.assign-import-preview-icon-btn {
+  align-items: center;
+  background: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 15px;
+  color: #ffff;
+  cursor: pointer;
+  display: inline-flex;
+  height: 34px;
+  justify-content: center;
+  transition: background-color 0.15s ease;
+  width: 34px;
+}
+
+.assign-import-preview-icon-btn:hover {
+  background: #b91c1c;
+}
+
+.assign-import-preview-empty {
+  color: #64748b;
+  font-size: 13px;
+  padding: 24px 14px !important;
+  text-align: center !important;
+}
+
+.assign-import-preview-footer {
+  align-items: center;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 16px 24px;
+}
+
+.assign-import-preview-footer-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.assign-import-preview-add-row {
+  align-items: center;
+  background: #15803d;
+  border: 1px solid #86efac;
+  border-radius: 15px;
+  color: #ffff;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.assign-import-preview-add-row:hover:not(:disabled) {
+  background: #166534;
+}
+
+.assign-import-preview-footer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media screen and (max-width: 768px) {
+  .assign-import-preview-modal {
+    padding: 10px;
+  }
+
+  .assign-import-preview-header,
+  .assign-import-preview-footer {
+    padding: 14px 16px;
+  }
+
+  .assign-import-preview-table th,
+  .assign-import-preview-table td {
+    padding: 8px 10px !important;
+    font-size: 12.5px !important;
+  }
+
+  .assign-import-preview-footer-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+}

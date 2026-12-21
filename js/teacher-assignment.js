@@ -268,101 +268,138 @@ async function getCurrentUserSchoolId() {
   return null;
 }
 
-async function loadFormDropdowns() {
-  if (dropdownsLoadingPromise) return dropdownsLoadingPromise;
+async function fetchActiveAssignmentLookups(schoolId = null) {
+  if (!window.supabaseClient) {
+    throw new Error("Supabase client is unavailable");
+  }
+  const activeSchoolId = schoolId || (await getCurrentUserSchoolId());
 
-  dropdownsLoadingPromise = (async () => {
-    try {
-      if (!window.supabaseClient) throw new Error("Supabase client is unavailable");
-      const schoolId = await getCurrentUserSchoolId();
-
-      let teachersQuery = window.supabaseClient
-        .from("teachers")
-        .select(
-          `
+  let teachersQuery = window.supabaseClient
+    .from("teachers")
+    .select(
+      `
       id,
       staff_id,
       is_archived,
       profiles!inner ( id, full_name, role, status, is_archived )
     `,
-        )
-        .eq("profiles.role", "teacher")
-        .eq("profiles.status", "active")
-        .eq("profiles.is_archived", false)
-        .eq("is_archived", false);
+    )
+    .eq("profiles.role", "teacher")
+    .eq("profiles.status", "active")
+    .eq("profiles.is_archived", false)
+    .eq("is_archived", false);
 
-      let subjectsQuery = window.supabaseClient
-        .from("subjects")
-        .select("id, name")
-        .in("status", ["active", "Active"])
-        .eq("is_archived", false);
+  let subjectsQuery = window.supabaseClient
+    .from("subjects")
+    .select("id, name")
+    .in("status", ["active", "Active"])
+    .eq("is_archived", false);
 
-      let classesQuery = window.supabaseClient
-        .from("classes")
-        .select("id, name")
-        .in("status", ["active", "Active"])
-        .eq("is_archived", false);
+  let classesQuery = window.supabaseClient
+    .from("classes")
+    .select("id, name")
+    .in("status", ["active", "Active"])
+    .eq("is_archived", false);
 
-      let yearsQuery = window.supabaseClient
-        .from("academic_years")
-        .select("id, year_label")
-        .in("status", ["active", "Active"]);
+  let yearsQuery = window.supabaseClient
+    .from("academic_years")
+    .select("id, year_label")
+    .in("status", ["active", "Active"]);
 
-      if (schoolId) {
-        teachersQuery = teachersQuery.eq("school_id", schoolId);
-        subjectsQuery = subjectsQuery.eq("school_id", schoolId);
-        classesQuery = classesQuery.eq("school_id", schoolId);
-        yearsQuery = yearsQuery.eq("school_id", schoolId);
-      }
+  if (activeSchoolId) {
+    teachersQuery = teachersQuery.eq("school_id", activeSchoolId);
+    subjectsQuery = subjectsQuery.eq("school_id", activeSchoolId);
+    classesQuery = classesQuery.eq("school_id", activeSchoolId);
+    yearsQuery = yearsQuery.eq("school_id", activeSchoolId);
+  }
 
-      const [teachersRes, subjectsRes, classesRes, yearsRes] = await Promise.all([
-        teachersQuery,
-        subjectsQuery,
-        classesQuery,
-        yearsQuery,
-      ]);
+  const [teachersRes, subjectsRes, classesRes, yearsRes] = await Promise.all([
+    teachersQuery,
+    subjectsQuery,
+    classesQuery,
+    yearsQuery,
+  ]);
 
-    const failedResult = [teachersRes, subjectsRes, classesRes, yearsRes].find(
-      (result) => result.error,
-    );
-    if (failedResult) throw failedResult.error;
+  const failedResult = [teachersRes, subjectsRes, classesRes, yearsRes].find(
+    (result) => result.error,
+  );
+  if (failedResult) throw failedResult.error;
 
-    const formattedTeachers = (teachersRes.data || []).map((t) => ({
+  const naturalCompare = (a, b) =>
+    String(a || "").localeCompare(String(b || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+
+  const teachers = (teachersRes.data || [])
+    .map((t) => ({
       id: t.profiles?.id || t.id,
       full_name: t.profiles?.full_name || "Unknown",
-      staff_id: t.staff_id,
-    }));
+      staff_id: t.staff_id || "",
+    }))
+    .sort((a, b) => naturalCompare(a.full_name, b.full_name));
 
-    populateSelect(
-      "assignTeacherId",
-      formattedTeachers,
-      "id",
-      "full_name",
-      "Select Teacher",
-      "staff_id",
-    );
-    populateSelect(
-      "assignSubjectId",
-      subjectsRes.data,
-      "id",
-      "name",
-      "Select Subject",
-    );
-    populateSelect(
-      "assignClassId",
-      classesRes.data,
-      "id",
-      "name",
-      "Select Class",
-    );
-    populateSelect(
-      "assignAcademicYearId",
-      yearsRes.data,
-      "id",
-      "year_label",
-      "Select Academic Year",
-    );
-    assignmentDropdownsLoaded = true;
+  const subjects = [...(subjectsRes.data || [])].sort((a, b) =>
+    naturalCompare(a.name, b.name),
+  );
+  const classes = [...(classesRes.data || [])].sort((a, b) =>
+    naturalCompare(a.name, b.name),
+  );
+  const years = [...(yearsRes.data || [])].sort((a, b) =>
+    naturalCompare(b.year_label, a.year_label),
+  );
+
+  return {
+    schoolId: activeSchoolId,
+    teachers,
+    subjects,
+    classes,
+    years,
+  };
+}
+
+async function loadFormDropdowns() {
+  if (dropdownsLoadingPromise) return dropdownsLoadingPromise;
+
+  dropdownsLoadingPromise = (async () => {
+    try {
+      const {
+        teachers: formattedTeachers,
+        subjects,
+        classes,
+        years,
+      } = await fetchActiveAssignmentLookups();
+
+      populateSelect(
+        "assignTeacherId",
+        formattedTeachers,
+        "id",
+        "full_name",
+        "Select Teacher",
+        "staff_id",
+      );
+      populateSelect(
+        "assignSubjectId",
+        subjects,
+        "id",
+        "name",
+        "Select Subject",
+      );
+      populateSelect(
+        "assignClassId",
+        classes,
+        "id",
+        "name",
+        "Select Class",
+      );
+      populateSelect(
+        "assignAcademicYearId",
+        years,
+        "id",
+        "year_label",
+        "Select Academic Year",
+      );
+      assignmentDropdownsLoaded = true;
     } catch (err) {
       assignmentDropdownsLoaded = false;
       [
@@ -1162,4 +1199,1111 @@ document.addEventListener("DOMContentLoaded", () => {
   if (nextButton) {
     nextButton.addEventListener("click", () => loadAssignmentsTable({ append: true }));
   }
+
+  initAssignmentBulkImport();
 });
+
+function normalizeAssignmentImportKey(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function parseAssignmentCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const source = String(text || "").replace(/^\uFEFF/, "");
+
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        cell += char;
+      }
+    } else if (char === '"' && cell.length === 0) {
+      quoted = true;
+    } else if (char === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (char === "\n" || char === "\r") {
+      row.push(cell);
+      if (row.some((value) => value.trim())) rows.push(row);
+      row = [];
+      cell = "";
+      if (char === "\r" && source[index + 1] === "\n") index += 1;
+    } else {
+      cell += char;
+    }
+  }
+
+  if (quoted) throw new Error("The CSV has an unclosed quoted value.");
+  row.push(cell);
+  if (row.some((value) => value.trim())) rows.push(row);
+  return rows;
+}
+
+function normalizeAssignmentClassTeacherCell(rawValue) {
+  const cleaned = String(rawValue ?? "").trim().toLowerCase();
+  if (cleaned === "" || cleaned === "no" || cleaned === "false" || cleaned === "0" || cleaned === "n") {
+    return { valid: true, value: "false" };
+  }
+  if (cleaned === "yes" || cleaned === "true" || cleaned === "1" || cleaned === "y") {
+    return { valid: true, value: "true" };
+  }
+  return { valid: false, value: String(rawValue ?? "").trim() };
+}
+
+function normalizeAssignmentStatusCell(rawValue) {
+  const cleaned = String(rawValue ?? "").trim().toLowerCase();
+  if (cleaned === "" || cleaned === "active") {
+    return { valid: true, value: "active" };
+  }
+  if (cleaned === "inactive") {
+    return { valid: true, value: "inactive" };
+  }
+  return { valid: false, value: String(rawValue ?? "").trim() };
+}
+
+function buildAssignmentLookupMaps(lookups = {}) {
+  const teachersById = new Map();
+  const teachersByStaffId = new Map();
+  const teachersByName = new Map();
+  const subjectsById = new Map();
+  const subjectsByName = new Map();
+  const classesById = new Map();
+  const classesByName = new Map();
+  const yearsById = new Map();
+  const yearsByLabel = new Map();
+
+  const pushUnique = (map, rawKey, item) => {
+    const key = normalizeAssignmentImportKey(rawKey);
+    if (!key) return;
+    map.set(key, [...(map.get(key) || []), item]);
+  };
+
+  (lookups.teachers || []).forEach((teacher) => {
+    if (!teacher?.id) return;
+    teachersById.set(String(teacher.id), teacher);
+    pushUnique(teachersByStaffId, teacher.staff_id, teacher);
+    pushUnique(teachersByName, teacher.full_name, teacher);
+  });
+
+  (lookups.subjects || []).forEach((subject) => {
+    if (!subject?.id) return;
+    subjectsById.set(String(subject.id), subject);
+    pushUnique(subjectsByName, subject.name, subject);
+  });
+
+  (lookups.classes || []).forEach((cls) => {
+    if (!cls?.id) return;
+    classesById.set(String(cls.id), cls);
+    pushUnique(classesByName, cls.name, cls);
+  });
+
+  (lookups.years || []).forEach((year) => {
+    if (!year?.id) return;
+    yearsById.set(String(year.id), year);
+    pushUnique(yearsByLabel, year.year_label, year);
+  });
+
+  return {
+    teachersById,
+    teachersByStaffId,
+    teachersByName,
+    subjectsById,
+    subjectsByName,
+    classesById,
+    classesByName,
+    yearsById,
+    yearsByLabel,
+  };
+}
+
+function resolveTeacherCellMatch(staffIdRaw, teacherRaw, maps) {
+  const staffId = String(staffIdRaw || "").trim();
+  const teacherText = String(teacherRaw || "").trim();
+
+  if (staffId) {
+    const byStaff = maps.teachersByStaffId.get(normalizeAssignmentImportKey(staffId)) || [];
+    if (byStaff.length === 1) {
+      return { matchedId: String(byStaff[0].id), label: `${byStaff[0].full_name} (${byStaff[0].staff_id || staffId})` };
+    }
+  }
+
+  if (teacherText) {
+    const parenMatch = teacherText.match(/\(([^()]+)\)\s*$/);
+    if (parenMatch) {
+      const parenCode = parenMatch[1].trim();
+      const byParenCode = maps.teachersByStaffId.get(normalizeAssignmentImportKey(parenCode)) || [];
+      if (byParenCode.length === 1) {
+        return { matchedId: String(byParenCode[0].id), label: teacherText };
+      }
+    }
+
+    const byName = maps.teachersByName.get(normalizeAssignmentImportKey(teacherText)) || [];
+    if (byName.length === 1) {
+      return { matchedId: String(byName[0].id), label: teacherText };
+    }
+
+    const asStaff = maps.teachersByStaffId.get(normalizeAssignmentImportKey(teacherText)) || [];
+    if (asStaff.length === 1) {
+      return { matchedId: String(asStaff[0].id), label: teacherText };
+    }
+  }
+
+  return {
+    matchedId: "",
+    label: [teacherText, staffId].filter(Boolean).join(" / "),
+  };
+}
+
+function resolveSingleNamedLookup(rawValue, map) {
+  const label = String(rawValue || "").trim();
+  if (!label) return { matchedId: "", label: "" };
+  const matches = map.get(normalizeAssignmentImportKey(label)) || [];
+  return {
+    matchedId: matches.length === 1 ? String(matches[0].id) : "",
+    label,
+  };
+}
+
+function buildAssignmentImportRowsFromCsv(headers, dataRows, lookups = {}) {
+  const aliases = new Map([
+    ["staff_id", "staff_id"],
+    ["teacher_staff_id", "staff_id"],
+    ["teacher_id", "staff_id"],
+    ["teacher", "teacher"],
+    ["teacher_name", "teacher"],
+    ["full_name", "teacher"],
+    ["subject", "subject"],
+    ["subject_name", "subject"],
+    ["class", "class"],
+    ["class_name", "class"],
+    ["academic_year", "academic_year"],
+    ["year", "academic_year"],
+    ["year_label", "academic_year"],
+    ["class_teacher", "class_teacher"],
+    ["is_class_teacher", "class_teacher"],
+    ["status", "status"],
+    ["description", "description"],
+    ["notes", "description"],
+  ]);
+
+  const normalizedHeaders = (headers || []).map((h) => {
+    const cleaned = String(h || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    return aliases.get(cleaned) || cleaned;
+  });
+
+  const columnIndex = new Map();
+  normalizedHeaders.forEach((name, idx) => {
+    if (!columnIndex.has(name)) columnIndex.set(name, idx);
+  });
+
+  const missing = ["subject", "class", "academic_year"].filter((col) => !columnIndex.has(col));
+  if (!columnIndex.has("staff_id") && !columnIndex.has("teacher")) {
+    missing.unshift("staff_id or teacher");
+  }
+  if (missing.length) {
+    throw new Error(`Missing CSV columns: ${missing.join(", ")}.`);
+  }
+
+  const maps = buildAssignmentLookupMaps(lookups);
+  const rows = (dataRows || []).map((values) => {
+    const read = (col) => {
+      if (!columnIndex.has(col)) return "";
+      return String(values[columnIndex.get(col)] ?? "").trim();
+    };
+
+    const staffIdRaw = read("staff_id");
+    const teacherRaw = read("teacher");
+    const subjectRaw = read("subject");
+    const classRaw = read("class");
+    const yearRaw = read("academic_year");
+    const classTeacherCell = normalizeAssignmentClassTeacherCell(read("class_teacher"));
+    const statusCell = normalizeAssignmentStatusCell(read("status"));
+    const description = read("description");
+
+    const teacherMatch = resolveTeacherCellMatch(staffIdRaw, teacherRaw, maps);
+    const subjectMatch = resolveSingleNamedLookup(subjectRaw, maps.subjectsByName);
+    const classMatch = resolveSingleNamedLookup(classRaw, maps.classesByName);
+    const yearMatch = resolveSingleNamedLookup(yearRaw, maps.yearsByLabel);
+
+    return {
+      teacherId: teacherMatch.matchedId,
+      teacherUnmatchedLabel: teacherMatch.matchedId ? "" : teacherMatch.label,
+      subjectId: subjectMatch.matchedId,
+      subjectUnmatchedLabel: subjectMatch.matchedId ? "" : subjectMatch.label,
+      classId: classMatch.matchedId,
+      classUnmatchedLabel: classMatch.matchedId ? "" : classMatch.label,
+      academicYearId: yearMatch.matchedId,
+      academicYearUnmatchedLabel: yearMatch.matchedId ? "" : yearMatch.label,
+      classTeacherValue: classTeacherCell.valid ? classTeacherCell.value : "__invalid__",
+      classTeacherInvalidLabel: classTeacherCell.valid ? "" : classTeacherCell.value,
+      statusValue: statusCell.valid ? statusCell.value : "__invalid__",
+      statusInvalidLabel: statusCell.valid ? "" : statusCell.value,
+      description,
+    };
+  });
+
+  if (!rows.length) {
+    throw new Error("No teacher assignment rows were found in the CSV.");
+  }
+  return rows;
+}
+
+function buildAssignmentTemplateData(options = {}) {
+  const { teachers = [], subjects = [], classes = [], years = [] } = options;
+  const headers = [
+    "staff_id",
+    "teacher",
+    "subject",
+    "class",
+    "academic_year",
+    "class_teacher",
+    "status",
+    "description",
+  ];
+
+  const validYears = (years || []).filter((y) => String(y?.year_label || "").trim());
+  const yearLabel = validYears[0]?.year_label ? String(validYears[0].year_label).trim() : "2026/2027";
+
+  const templateClasses = (classes || [])
+    .map((c) => String(c?.name || "").trim())
+    .filter(Boolean);
+  const templateSubjects = (subjects || [])
+    .map((s) => String(s?.name || "").trim())
+    .filter(Boolean);
+  const templateTeachers = (teachers || []).filter(
+    (t) => String(t?.full_name || "").trim() || String(t?.staff_id || "").trim(),
+  );
+
+  const chosenClasses = templateClasses.length ? templateClasses : ["ABC", "Grade 1"];
+  const chosenSubjects = templateSubjects.length ? templateSubjects : ["Mathematics", "English Language"];
+  const chosenTeachers = templateTeachers.length
+    ? templateTeachers
+    : [{ staff_id: "TCH-2601", full_name: "Esther Benson" }];
+
+  const lines = [headers];
+  chosenClasses.forEach((className, index) => {
+    const teacher = chosenTeachers[index % chosenTeachers.length];
+    const subjectName = chosenSubjects[index % chosenSubjects.length];
+    lines.push([
+      teacher.staff_id || "",
+      teacher.full_name || "",
+      subjectName,
+      className,
+      yearLabel,
+      "Yes",
+      "Active",
+      "",
+    ]);
+  });
+
+  const slug = yearLabel.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "");
+  return {
+    lines,
+    yearLabel,
+    rowCount: chosenClasses.length,
+    filename: slug
+      ? `teacher-assignments-template-${slug}.csv`
+      : "teacher-assignments-import-template.csv",
+  };
+}
+
+function validateAndResolveAssignmentImportRows(rows, lookups = {}) {
+  const issues = [];
+  if (!Array.isArray(rows) || rows.length === 0) {
+    issues.push({
+      rowIndex: -1,
+      field: "",
+      message: "Keep at least one teacher assignment row to import.",
+    });
+    return { valid: false, issues, toCreate: [], skippedCount: 0 };
+  }
+
+  const maps = buildAssignmentLookupMaps(lookups);
+  const previewClassSubjectOwner = new Map();
+  const previewClassTeacherOwner = new Map();
+  const dbActiveByClassSubjectYear = new Map();
+  const dbActiveClassTeacher = new Map();
+
+  (lookups.existingAssignments || []).forEach((item) => {
+    if (String(item?.status || "").trim().toLowerCase() !== "active") return;
+    const cId = String(item.class_id || "");
+    const sId = String(item.subject_id || "");
+    const yId = String(item.academic_year_id || "");
+    const tId = String(item.teacher_id || "");
+    if (!cId || !yId || !tId) return;
+    const teacherName =
+      item.profiles?.full_name ||
+      maps.teachersById.get(tId)?.full_name ||
+      "another teacher";
+
+    if (sId) {
+      dbActiveByClassSubjectYear.set(`${cId}:${sId}:${yId}`, {
+        teacherId: tId,
+        teacherName,
+      });
+    }
+    if (item.is_class_teacher) {
+      dbActiveClassTeacher.set(`${cId}:${yId}`, {
+        teacherId: tId,
+        teacherName,
+      });
+    }
+  });
+
+  const resolvedRows = [];
+
+  rows.forEach((row, rowIndex) => {
+    const label = `Row ${rowIndex + 1}`;
+    const teacherId = String(row?.teacherId || "").trim();
+    const subjectId = String(row?.subjectId || "").trim();
+    const classId = String(row?.classId || "").trim();
+    const academicYearId = String(row?.academicYearId || "").trim();
+    const classTeacherRaw = String(row?.classTeacherValue || "").trim().toLowerCase();
+    const statusRaw = String(row?.statusValue || "").trim().toLowerCase();
+
+    const teacherObj = teacherId ? maps.teachersById.get(teacherId) : null;
+    const subjectObj = subjectId ? maps.subjectsById.get(subjectId) : null;
+    const classObj = classId ? maps.classesById.get(classId) : null;
+    const yearObj = academicYearId ? maps.yearsById.get(academicYearId) : null;
+
+    if (!teacherObj) {
+      issues.push({
+        rowIndex,
+        field: "teacherId",
+        message: `${label}: select an active teacher${row?.teacherUnmatchedLabel ? ` ("${row.teacherUnmatchedLabel}" not found)` : ""}.`,
+      });
+    }
+    if (!subjectObj) {
+      issues.push({
+        rowIndex,
+        field: "subjectId",
+        message: `${label}: select an active subject${row?.subjectUnmatchedLabel ? ` ("${row.subjectUnmatchedLabel}" not found)` : ""}.`,
+      });
+    }
+    if (!classObj) {
+      issues.push({
+        rowIndex,
+        field: "classId",
+        message: `${label}: select an active class${row?.classUnmatchedLabel ? ` ("${row.classUnmatchedLabel}" not found)` : ""}.`,
+      });
+    }
+    if (!yearObj) {
+      issues.push({
+        rowIndex,
+        field: "academicYearId",
+        message: `${label}: select an active academic year${row?.academicYearUnmatchedLabel ? ` ("${row.academicYearUnmatchedLabel}" not found)` : ""}.`,
+      });
+    }
+    if (classTeacherRaw !== "true" && classTeacherRaw !== "false") {
+      issues.push({
+        rowIndex,
+        field: "classTeacherValue",
+        message: `${label}: Class Teacher must be Yes or No.`,
+      });
+    }
+    if (statusRaw !== "active" && statusRaw !== "inactive") {
+      issues.push({
+        rowIndex,
+        field: "statusValue",
+        message: `${label}: Status must be Active or Inactive.`,
+      });
+    }
+
+    if (
+      !teacherObj ||
+      !subjectObj ||
+      !classObj ||
+      !yearObj ||
+      (classTeacherRaw !== "true" && classTeacherRaw !== "false") ||
+      (statusRaw !== "active" && statusRaw !== "inactive")
+    ) {
+      return;
+    }
+
+    const isClassTeacher = classTeacherRaw === "true";
+    const status = statusRaw;
+
+    if (status === "active") {
+      const slotKey = `${classObj.id}:${subjectObj.id}:${yearObj.id}`;
+      if (previewClassSubjectOwner.has(slotKey)) {
+        const firstRowNum = previewClassSubjectOwner.get(slotKey) + 1;
+        issues.push({
+          rowIndex,
+          field: "subjectId",
+          message: `${label}: duplicate assignment for "${subjectObj.name}" in "${classObj.name}" (${yearObj.year_label}) — already listed on Row ${firstRowNum}.`,
+        });
+        return;
+      }
+      previewClassSubjectOwner.set(slotKey, rowIndex);
+
+      if (isClassTeacher) {
+        const classYearKey = `${classObj.id}:${yearObj.id}`;
+        if (previewClassTeacherOwner.has(classYearKey)) {
+          const firstRowNum = previewClassTeacherOwner.get(classYearKey) + 1;
+          issues.push({
+            rowIndex,
+            field: "classTeacherValue",
+            message: `${label}: "${classObj.name}" already has Class Teacher = Yes on Row ${firstRowNum} for ${yearObj.year_label}.`,
+          });
+          return;
+        }
+        previewClassTeacherOwner.set(classYearKey, rowIndex);
+      }
+
+      const dbSlot = dbActiveByClassSubjectYear.get(slotKey);
+      if (dbSlot) {
+        if (dbSlot.teacherId === String(teacherObj.id)) {
+          resolvedRows.push({
+            rowIndex,
+            alreadyExists: true,
+            payload: null,
+          });
+          return;
+        }
+        issues.push({
+          rowIndex,
+          field: "teacherId",
+          message: `${label}: ${dbSlot.teacherName} is already assigned to "${subjectObj.name}" in "${classObj.name}" (${yearObj.year_label}).`,
+        });
+        return;
+      }
+
+      if (isClassTeacher) {
+        const existingCt = dbActiveClassTeacher.get(`${classObj.id}:${yearObj.id}`);
+        if (existingCt) {
+          issues.push({
+            rowIndex,
+            field: "classTeacherValue",
+            message: `${label}: "${classObj.name}" already has active class teacher ${existingCt.teacherName} for ${yearObj.year_label}. Change Class Teacher to No.`,
+          });
+          return;
+        }
+      }
+    }
+
+    resolvedRows.push({
+      rowIndex,
+      alreadyExists: false,
+      payload: {
+        teacher_id: String(teacherObj.id),
+        subject_id: String(subjectObj.id),
+        class_id: String(classObj.id),
+        academic_year_id: String(yearObj.id),
+        is_class_teacher: isClassTeacher,
+        status,
+        description: String(row?.description || "").trim() || null,
+      },
+    });
+  });
+
+  if (issues.length) {
+    return { valid: false, issues, toCreate: [], skippedCount: 0 };
+  }
+
+  const toCreate = resolvedRows.filter((item) => !item.alreadyExists).map((item) => item.payload);
+  const skippedCount = resolvedRows.length - toCreate.length;
+
+  if (toCreate.length === 0) {
+    return {
+      valid: false,
+      issues: [
+        {
+          rowIndex: 0,
+          field: "subjectId",
+          message:
+            "Every assignment in this preview already exists in the database. Modify rows or remove duplicates to import new assignments.",
+        },
+      ],
+      toCreate: [],
+      skippedCount,
+    };
+  }
+
+  return {
+    valid: true,
+    issues: [],
+    toCreate,
+    skippedCount,
+  };
+}
+
+async function downloadAssignmentImportTemplate() {
+  const btn = document.getElementById("downloadAssignmentTemplateBtn");
+  const originalHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Preparing...';
+  }
+
+  let templateData = null;
+  let usedFallback = false;
+
+  try {
+    const lookups = await fetchActiveAssignmentLookups();
+    templateData = buildAssignmentTemplateData(lookups);
+  } catch (err) {
+    console.warn("Could not load school lookups for assignment template; using fallback:", err);
+    usedFallback = true;
+    templateData = buildAssignmentTemplateData();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml || '<i class="fa-solid fa-download"></i> Template';
+    }
+  }
+
+  const csv = templateData.lines
+    .map((line) =>
+      line.map((value) => '"' + String(value).replace(/"/g, '""') + '"').join(","),
+    )
+    .join("\r\n");
+  const url = URL.createObjectURL(
+    new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = templateData.filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+
+  if (typeof showToast === "function") {
+    showToast(
+      usedFallback
+        ? "Could not load school records; downloaded a basic CSV template instead."
+        : `Downloaded template for ${templateData.yearLabel} (${templateData.rowCount} class starter row${templateData.rowCount === 1 ? "" : "s"}).`,
+      usedFallback ? "info" : "success",
+    );
+  }
+}
+
+function showAssignmentImportPreview(initialRows, lookups, onConfirmImport) {
+  const modal = document.getElementById("assignmentImportPreviewModal");
+  const summary = document.getElementById("assignmentImportPreviewSummary");
+  const errorBanner = document.getElementById("assignmentImportPreviewError");
+  const body = document.getElementById("assignmentImportPreviewBody");
+  const addRowButton = document.getElementById("addAssignmentPreviewRowBtn");
+  const cancelButton = document.getElementById("cancelAssignmentImportBtn");
+  const closeButton = document.getElementById("closeAssignmentImportPreviewBtn");
+  const confirmButton = document.getElementById("confirmAssignmentImportBtn");
+
+  if (!modal || !summary || !body || !cancelButton || !closeButton || !confirmButton) {
+    return Promise.resolve(null);
+  }
+
+  const editableRows = (initialRows || []).map((row) => ({ ...row }));
+  const defaultYearId = lookups?.years?.[0]?.id ? String(lookups.years[0].id) : "";
+  let removedCount = 0;
+  let isSubmitting = false;
+
+  const teacherOptions = (lookups.teachers || []).map((t) => ({
+    value: String(t.id),
+    label: t.staff_id ? `${t.full_name} (${t.staff_id})` : t.full_name,
+  }));
+  const subjectOptions = (lookups.subjects || []).map((s) => ({
+    value: String(s.id),
+    label: s.name || "Subject",
+  }));
+  const classOptions = (lookups.classes || []).map((c) => ({
+    value: String(c.id),
+    label: c.name || "Class",
+  }));
+  const yearOptions = (lookups.years || []).map((y) => ({
+    value: String(y.id),
+    label: y.year_label || "Academic Year",
+  }));
+
+  const clearValidationError = () => {
+    if (errorBanner) {
+      errorBanner.hidden = true;
+      errorBanner.textContent = "";
+    }
+    body.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+  };
+
+  const showValidationError = (issues) => {
+    clearValidationError();
+    if (!issues?.length) return;
+    if (errorBanner) {
+      const extra =
+        issues.length > 1
+          ? ` (+${issues.length - 1} more issue${issues.length === 2 ? "" : "s"})`
+          : "";
+      errorBanner.textContent = issues[0].message + extra;
+      errorBanner.hidden = false;
+    }
+
+    let firstInvalidEl = null;
+    issues.forEach((issue) => {
+      if (issue.rowIndex < 0 || !issue.field) return;
+      const el = body.querySelector(
+        `[data-row-index="${issue.rowIndex}"][data-field="${issue.field}"]`,
+      );
+      if (el) {
+        el.classList.add("is-invalid");
+        if (!firstInvalidEl) firstInvalidEl = el;
+      }
+    });
+    if (firstInvalidEl) {
+      firstInvalidEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (typeof firstInvalidEl.focus === "function") firstInvalidEl.focus();
+    }
+  };
+
+  const updateSummaryAndConfirmState = () => {
+    const notes = removedCount ? ` ${removedCount} removed from preview.` : "";
+    summary.textContent =
+      `${editableRows.length} assignment row(s).` +
+      notes +
+      " Edit any field below, then click Import Assignments to validate and save.";
+    confirmButton.disabled = isSubmitting || editableRows.length === 0;
+  };
+
+  const buildSelectControl = ({
+    options,
+    value,
+    unmatchedLabel,
+    placeholder,
+    ariaLabel,
+    rowIndex,
+    field,
+    extraClass = "",
+    onChange,
+  }) => {
+    const select = document.createElement("select");
+    select.className = `assign-import-preview-select ${extraClass}`.trim();
+    select.setAttribute("aria-label", ariaLabel);
+    select.dataset.rowIndex = String(rowIndex);
+    select.dataset.field = field;
+
+    if (unmatchedLabel) {
+      select.add(new Option(`${unmatchedLabel} (not found)`, "__unmatched__"));
+    } else if (placeholder) {
+      select.add(new Option(placeholder, ""));
+    }
+
+    options.forEach((opt) => {
+      select.add(new Option(opt.label, opt.value));
+    });
+
+    select.value = unmatchedLabel ? "__unmatched__" : value || "";
+    select.addEventListener("change", () => {
+      select.classList.remove("is-invalid");
+      if (errorBanner) errorBanner.hidden = true;
+      onChange(select.value === "__unmatched__" ? "" : select.value);
+    });
+    return select;
+  };
+
+  const renderPreviewRows = (focusRowIndex = null) => {
+    body.replaceChildren();
+    clearValidationError();
+
+    if (editableRows.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 9;
+      td.className = "assign-import-preview-empty";
+      td.textContent =
+        'No rows left to import. Click "Add Assignment" below or Cancel to choose another CSV.';
+      tr.append(td);
+      body.append(tr);
+      updateSummaryAndConfirmState();
+      return;
+    }
+
+    editableRows.forEach((row, rowIndex) => {
+      const tr = document.createElement("tr");
+
+      const numTd = document.createElement("td");
+      numTd.className = "assign-import-preview-row-num";
+      numTd.textContent = String(rowIndex + 1);
+      tr.append(numTd);
+
+      const teacherTd = document.createElement("td");
+      teacherTd.append(
+        buildSelectControl({
+          options: teacherOptions,
+          value: row.teacherId,
+          unmatchedLabel: row.teacherId ? "" : row.teacherUnmatchedLabel,
+          placeholder: "Select Teacher",
+          ariaLabel: `Row ${rowIndex + 1} teacher`,
+          rowIndex,
+          field: "teacherId",
+          extraClass: "assign-import-preview-select--teacher",
+          onChange: (val) => {
+            row.teacherId = val;
+            if (val) row.teacherUnmatchedLabel = "";
+          },
+        }),
+      );
+      tr.append(teacherTd);
+
+      const subjectTd = document.createElement("td");
+      subjectTd.append(
+        buildSelectControl({
+          options: subjectOptions,
+          value: row.subjectId,
+          unmatchedLabel: row.subjectId ? "" : row.subjectUnmatchedLabel,
+          placeholder: "Select Subject",
+          ariaLabel: `Row ${rowIndex + 1} subject`,
+          rowIndex,
+          field: "subjectId",
+          onChange: (val) => {
+            row.subjectId = val;
+            if (val) row.subjectUnmatchedLabel = "";
+          },
+        }),
+      );
+      tr.append(subjectTd);
+
+      const classTd = document.createElement("td");
+      classTd.append(
+        buildSelectControl({
+          options: classOptions,
+          value: row.classId,
+          unmatchedLabel: row.classId ? "" : row.classUnmatchedLabel,
+          placeholder: "Select Class",
+          ariaLabel: `Row ${rowIndex + 1} class`,
+          rowIndex,
+          field: "classId",
+          onChange: (val) => {
+            row.classId = val;
+            if (val) row.classUnmatchedLabel = "";
+          },
+        }),
+      );
+      tr.append(classTd);
+
+      const yearTd = document.createElement("td");
+      yearTd.append(
+        buildSelectControl({
+          options: yearOptions,
+          value: row.academicYearId,
+          unmatchedLabel: row.academicYearId ? "" : row.academicYearUnmatchedLabel,
+          placeholder: "Select Academic Year",
+          ariaLabel: `Row ${rowIndex + 1} academic year`,
+          rowIndex,
+          field: "academicYearId",
+          onChange: (val) => {
+            row.academicYearId = val;
+            if (val) row.academicYearUnmatchedLabel = "";
+          },
+        }),
+      );
+      tr.append(yearTd);
+
+      const ctTd = document.createElement("td");
+      ctTd.append(
+        buildSelectControl({
+          options: [
+            { value: "false", label: "No" },
+            { value: "true", label: "Yes" },
+          ],
+          value: row.classTeacherValue === "true" || row.classTeacherValue === "false" ? row.classTeacherValue : "",
+          unmatchedLabel: row.classTeacherValue === "__invalid__" ? row.classTeacherInvalidLabel : "",
+          placeholder: "",
+          ariaLabel: `Row ${rowIndex + 1} class teacher`,
+          rowIndex,
+          field: "classTeacherValue",
+          extraClass: "assign-import-preview-select--compact",
+          onChange: (val) => {
+            row.classTeacherValue = val;
+            if (val) row.classTeacherInvalidLabel = "";
+          },
+        }),
+      );
+      tr.append(ctTd);
+
+      const statusTd = document.createElement("td");
+      statusTd.append(
+        buildSelectControl({
+          options: [
+            { value: "active", label: "Active" },
+            { value: "inactive", label: "Inactive" },
+          ],
+          value: row.statusValue === "active" || row.statusValue === "inactive" ? row.statusValue : "",
+          unmatchedLabel: row.statusValue === "__invalid__" ? row.statusInvalidLabel : "",
+          placeholder: "",
+          ariaLabel: `Row ${rowIndex + 1} status`,
+          rowIndex,
+          field: "statusValue",
+          extraClass: "assign-import-preview-select--compact",
+          onChange: (val) => {
+            row.statusValue = val;
+            if (val) row.statusInvalidLabel = "";
+          },
+        }),
+      );
+      tr.append(statusTd);
+
+      const descTd = document.createElement("td");
+      const descInput = document.createElement("input");
+      descInput.type = "text";
+      descInput.className = "assign-import-preview-input assign-import-preview-input--desc";
+      descInput.value = row.description || "";
+      descInput.placeholder = "Optional";
+      descInput.setAttribute("aria-label", `Row ${rowIndex + 1} description`);
+      descInput.dataset.rowIndex = String(rowIndex);
+      descInput.dataset.field = "description";
+      descInput.addEventListener("input", () => {
+        row.description = descInput.value;
+        descInput.classList.remove("is-invalid");
+        if (errorBanner) errorBanner.hidden = true;
+      });
+      descTd.append(descInput);
+      tr.append(descTd);
+
+      const actionTd = document.createElement("td");
+      actionTd.style.textAlign = "right";
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "assign-import-preview-icon-btn";
+      removeBtn.title = "Remove row from import";
+      removeBtn.setAttribute("aria-label", `Remove row ${rowIndex + 1} from import`);
+      removeBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+      removeBtn.addEventListener("click", () => {
+        if (isSubmitting) return;
+        editableRows.splice(rowIndex, 1);
+        removedCount += 1;
+        renderPreviewRows();
+      });
+      actionTd.append(removeBtn);
+      tr.append(actionTd);
+
+      body.append(tr);
+    });
+
+    updateSummaryAndConfirmState();
+
+    if (focusRowIndex !== null) {
+      const target = body.querySelector(`[data-row-index="${focusRowIndex}"][data-field="teacherId"]`);
+      target?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      target?.focus?.();
+    }
+  };
+
+  const lockScroll = () => {
+    if (typeof lockBodyScroll === "function") lockBodyScroll();
+    else document.body.style.overflow = "hidden";
+  };
+  const unlockScroll = () => {
+    if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+    else document.body.style.overflow = "";
+  };
+
+  confirmButton.textContent = "Import Assignments";
+  if (addRowButton) addRowButton.disabled = false;
+  cancelButton.disabled = false;
+  closeButton.disabled = false;
+  renderPreviewRows();
+  modal.classList.add("is-open");
+  modal.setAttribute("aria-hidden", "false");
+  lockScroll();
+
+  return new Promise((resolve) => {
+    let finished = false;
+    let backdropMouseDown = false;
+
+    const finish = (result) => {
+      if (finished) return;
+      finished = true;
+      modal.classList.remove("is-open");
+      modal.setAttribute("aria-hidden", "true");
+      clearValidationError();
+      unlockScroll();
+      resolve(result);
+    };
+
+    const setSubmitting = (submitting) => {
+      isSubmitting = submitting;
+      confirmButton.disabled = submitting || editableRows.length === 0;
+      if (addRowButton) addRowButton.disabled = submitting;
+      cancelButton.disabled = submitting;
+      closeButton.disabled = submitting;
+      confirmButton.innerHTML = submitting
+        ? '<i class="fa-solid fa-spinner fa-spin"></i> Validating & Importing...'
+        : "Import Assignments";
+    };
+
+    if (addRowButton) {
+      addRowButton.onclick = () => {
+        if (isSubmitting) return;
+        const lastRow = editableRows[editableRows.length - 1];
+        editableRows.push({
+          teacherId: "",
+          teacherUnmatchedLabel: "",
+          subjectId: "",
+          subjectUnmatchedLabel: "",
+          classId: lastRow?.classId || "",
+          classUnmatchedLabel: "",
+          academicYearId: lastRow?.academicYearId || defaultYearId,
+          academicYearUnmatchedLabel: "",
+          classTeacherValue: "false",
+          classTeacherInvalidLabel: "",
+          statusValue: "active",
+          statusInvalidLabel: "",
+          description: "",
+        });
+        renderPreviewRows(editableRows.length - 1);
+      };
+    }
+
+    cancelButton.onclick = () => {
+      if (!isSubmitting) finish(null);
+    };
+    closeButton.onclick = () => {
+      if (!isSubmitting) finish(null);
+    };
+
+    confirmButton.onclick = async () => {
+      if (isSubmitting) return;
+      setSubmitting(true);
+      try {
+        const outcome = await onConfirmImport(editableRows);
+        if (outcome?.ok) {
+          finish(outcome.result ?? true);
+          return;
+        }
+        setSubmitting(false);
+        showValidationError(
+          outcome?.issues?.length
+            ? outcome.issues
+            : [{ rowIndex: -1, field: "", message: outcome?.message || "Import validation failed." }],
+        );
+      } catch (err) {
+        setSubmitting(false);
+        const msg =
+          err?.code || err?.status || err?.statusCode
+            ? teacherAssignmentErrorMessage(err, "create")
+            : err?.message || "Could not validate or import these assignments.";
+        showValidationError([{ rowIndex: -1, field: "", message: msg }]);
+      }
+    };
+
+    modal.onmousedown = (event) => {
+      backdropMouseDown = event.target === modal;
+    };
+    modal.onclick = (event) => {
+      if (!isSubmitting && backdropMouseDown && event.target === modal) finish(null);
+      backdropMouseDown = false;
+    };
+    modal.onkeydown = (event) => {
+      if (!isSubmitting && event.key === "Escape") finish(null);
+    };
+
+    confirmButton.focus();
+  });
+}
+
+async function importAssignmentsFromCsv(file) {
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Choose a CSV file smaller than 5 MB.");
+  }
+
+  const parsedRows = parseAssignmentCsv(await file.text());
+  if (parsedRows.length < 2) {
+    throw new Error("The CSV has no assignment rows to import.");
+  }
+
+  const lookups = await fetchActiveAssignmentLookups();
+  if (!lookups.schoolId) {
+    throw new Error("Your school profile could not be found. Contact your school administrator.");
+  }
+
+  const previewRows = buildAssignmentImportRowsFromCsv(
+    parsedRows[0],
+    parsedRows.slice(1),
+    lookups,
+  );
+
+  await showAssignmentImportPreview(previewRows, lookups, async (editedRows) => {
+    const { data: existingAssignments, error: existingErr } = await window.supabaseClient
+      .from("teacher_assignments")
+      .select(
+        "id, teacher_id, subject_id, class_id, academic_year_id, is_class_teacher, status, profiles!teacher_id(full_name)",
+      )
+      .eq("school_id", lookups.schoolId);
+
+    if (existingErr) throw existingErr;
+
+    const resolution = validateAndResolveAssignmentImportRows(editedRows, {
+      ...lookups,
+      existingAssignments: existingAssignments || [],
+    });
+
+    if (!resolution.valid) {
+      return { ok: false, issues: resolution.issues };
+    }
+
+    const payloads = resolution.toCreate.map((item) => ({
+      school_id: lookups.schoolId,
+      ...item,
+    }));
+
+    const chunkSize = 200;
+    let created = 0;
+    for (let offset = 0; offset < payloads.length; offset += chunkSize) {
+      const chunk = payloads.slice(offset, offset + chunkSize);
+      const { error: insertErr } = await window.supabaseClient
+        .from("teacher_assignments")
+        .insert(chunk)
+        .select("id");
+      if (insertErr) throw insertErr;
+      created += chunk.length;
+    }
+
+    await loadAssignmentsTable();
+
+    const skippedNote = resolution.skippedCount
+      ? `; skipped ${resolution.skippedCount} existing`
+      : "";
+    if (typeof showToast === "function") {
+      showToast(
+        `Imported ${created} teacher assignment${created === 1 ? "" : "s"}${skippedNote}.`,
+        "success",
+      );
+    }
+    return { ok: true, result: { created, skipped: resolution.skippedCount } };
+  });
+}
+
+function initAssignmentBulkImport() {
+  const templateBtn = document.getElementById("downloadAssignmentTemplateBtn");
+  const importBtn = document.getElementById("importAssignmentsBtn");
+  const importInput = document.getElementById("assignmentImportFile");
+
+  templateBtn?.addEventListener("click", downloadAssignmentImportTemplate);
+  importBtn?.addEventListener("click", () => importInput?.click());
+  importInput?.addEventListener("change", async () => {
+    const file = importInput.files?.[0];
+    importInput.value = "";
+    if (!file) return;
+
+    importBtn.disabled = true;
+    importBtn.innerHTML =
+      '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Preparing preview...';
+
+    try {
+      await importAssignmentsFromCsv(file);
+    } catch (err) {
+      if (err?.code || err?.status || err?.statusCode) {
+        showTeacherAssignmentError(err, "create");
+      } else if (typeof showToast === "function") {
+        showToast(err?.message || "Could not import this CSV file.", "error");
+      }
+    } finally {
+      importBtn.disabled = false;
+      importBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Import CSV';
+    }
+  });
+}

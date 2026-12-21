@@ -1,0 +1,150 @@
+staff_id,teacher,subject,class,academic_year,class_teacher,status,description
+TCH-2601,Esther Benson,Phonics & Reading,ABC,2026/2027,Yes,Active,Early childhood homeroom & literacy
+TCH-2601,Esther Benson,Numeracy,ABC,2026/2027,No,Active,Early childhood counting & shapes
+TCH-2601,Esther Benson,Creative Arts,ABC,2026/2027,No,Active,Early childhood arts
+TCH-2601,Esther Benson,Physical Education,ABC,2026/2027,No,Active,Early childhood motor skills
+TCH-2602,Martha Tolbert,English Language,Grade 1,2026/2027,Yes,Active,Grade 1 homeroom teacher
+TCH-2602,Martha Tolbert,Phonics & Reading,Grade 1,2026/2027,No,Active,Grade 1 reading
+TCH-2602,Martha Tolbert,Numeracy,Grade 1,2026/2027,No,Active,Grade 1 numeracy
+TCH-2602,Martha Tolbert,Mathematics,Grade 1,2026/2027,No,Active,Grade 1 mathematics
+TCH-2602,Martha Tolbert,General Science,Grade 1,2026/2027,No,Active,Grade 1 science
+TCH-2602,Martha Tolbert,Social Studies,Grade 1,2026/2027,No,Active,Grade 1 social studies
+TCH-2602,Martha Tolbert,Creative Arts,Grade 1,2026/2027,No,Active,Grade 1 creative arts
+TCH-2602,Martha Tolbert,Physical Education,Grade 1,2026/2027,No,Active,Grade 1 PE
+TCH-2603,Grace Flomo,English Language,Grade 2,2026/2027,Yes,Active,Grade 2 homeroom teacher
+TCH-2603,Grace Flomo,Phonics & Reading,Grade 2,2026/2027,No,Active,Grade 2 reading
+TCH-2603,Grace Flomo,Mathematics,Grade 2,2026/2027,No,Active,Grade 2 mathematics
+TCH-2603,Grace Flomo,General Science,Grade 2,2026/2027,No,Active,Grade 2 science
+TCH-2603,Grace Flomo,Social Studies,Grade 2,2026/2027,No,Active,Grade 2 social studies
+TCH-2603,Grace Flomo,Health Science,Grade 2,2026/2027,No,Active,Grade 2 health
+TCH-2603,Grace Flomo,Creative Arts,Grade 2,2026/2027,No,Active,Grade 2 creative arts
+TCH-2603,Grace Flomo,Physical Education,Grade 2,2026/2027,No,Active,Grade 2 PE
+TCH-2604,Joseph Kanneh,Mathematics,Grade 3,2026/2027,Yes,Active,Grade 3 homeroom teacher
+TCH-2604,Joseph Kanneh,English Language,Grade 3,2026/2027,No,Active,Grade 3 English
+TCH-2604,Joseph Kanneh,General Science,Grade 3,2026/2027,No,Active,Grade 3 science
+TCH-2604,Joseph Kanneh,Social Studies,Grade 3,2026/2027,No,Active,Grade 3 social studies
+TCH-2604,Joseph Kanneh,Civics,Grade 3,2026/2027,No,Active,Grade 3 civics
+TCH-2604,Joseph Kanneh,Health Science,Grade 3,2026/2027,No,Active,Grade 3 health
+TCH-2604,Joseph Kanneh,Religious & Moral Education,Grade 3,2026/2027,No,Active,Grade 3 RME
+TCH-2604,Joseph Kanneh,Creative Arts,Grade 3,2026/2027,No,Active,Grade 3 creative arts
+TCH-2604,Joseph Kanneh,Physical Education,Grade 3,2026/2027,No,Active,Grade 3 PE
+TCH-2605,Rebecca Sherman,General Science,Grade 4,2026/2027,Yes,Active,Grade 4 homeroom teacher
+TCH-2605,Rebecca Sherman,Mathematics,Grade 4,2026/2027,No,Active,Grade 4 mathematics
+TCH-2605,Rebecca Sherman,English Language,Grade 4,2026/2027,No,Active,Grade 4 English
+TCH-2605,Rebecca Sherman,Social Studies,Grade 4,2026/2027,No,Active,Grade 4 social studies
+TCH-2605,Rebecca Sherman,Civics,Grade 4,2026/2027,No,Active,Grade 4 civics
+TCH-2605,Rebecca Sherman,Health Science,Grade 4,2026/2027,No,Active,Grade 4 health
+TCH-2605,Rebecca Sherman,Religious & Moral Education,Grade 4,2026/2027,No,Active,Grade 4 RME
+TCH-2605,Rebecca Sherman,Creative Arts,Grade 4,2026/2027,No,Active,Grade 4 creative arts
+TCH-2605,Rebecca Sherman,Physical Education,Grade 4,2026/2027,No,Active,Grade 4 PE
+TCH-2606,Daniel Weah,Social Studies,Grade 5,2026/2027,Yes,Active,Grade 5 homeroom teacher
+TCH-2606,Daniel Weah,Mathematics,Grade 5,2026/2027,No,Active,Grade 5 mathematics
+TCH-2606,Daniel Weah,English Language,Grade 5,2026/2027,No,Active,Grade 5 English
+TCH-2606,Daniel Weah,General Science,Grade 5,2026/2027,No,Active,Grade 5 science
+TCH-2606,Daniel Weah,Civics,Grade 5,2026/2027,No,Active,Grade 5 civics
+TCH-2606,Daniel Weah,Health Science,Grade 5,2026/2027,No,Active,Grade 5 health
+TCH-2606,Daniel Weah,Religious & Moral Education,Grade 5,2026/2027,No,Active,Grade 5 RME
+TCH-2606,Daniel Weah,Creative Arts,Grade 5,2026/2027,No,Active,Grade 5 creative arts
+TCH-2606,Daniel Weah,Physical Education,Grade 5,2026/2027,No,Active,Grade 5 PE
+TCH-2607,Ruth Barclay,English Language,Grade 6,2026/2027,Yes,Active,Grade 6 homeroom teacher
+TCH-2607,Ruth Barclay,Mathematics,Grade 6,2026/2027,No,Active,Grade 6 mathematics
+TCH-2607,Ruth Barclay,General Science,Grade 6,2026/2027,No,Active,Grade 6 science
+TCH-2607,Ruth Barclay,Social Studies,Grade 6,2026/2027,No,Active,Grade 6 social studies
+TCH-2607,Ruth Barclay,Civics,Grade 6,2026/2027,No,Active,Grade 6 civics
+TCH-2607,Ruth Barclay,Health Science,Grade 6,2026/2027,No,Active,Grade 6 health
+TCH-2607,Ruth Barclay,Religious & Moral Education,Grade 6,2026/2027,No,Active,Grade 6 RME
+TCH-2607,Ruth Barclay,Creative Arts,Grade 6,2026/2027,No,Active,Grade 6 creative arts
+TCH-2607,Ruth Barclay,Physical Education,Grade 6,2026/2027,No,Active,Grade 6 PE
+TCH-2613,Emmanuel Pewee,Computer Science / ICT,Grade 7,2026/2027,Yes,Active,Grade 7 class teacher
+TCH-2608,Samuel Konneh,Mathematics,Grade 7,2026/2027,No,Active,Junior high mathematics
+TCH-2607,Ruth Barclay,English Language,Grade 7,2026/2027,No,Active,Junior high English
+TCH-2609,Beatrice Harmon,Literature-in-English,Grade 7,2026/2027,No,Active,Junior high literature
+TCH-2603,Grace Flomo,French,Grade 7,2026/2027,No,Active,Junior high French
+TCH-2610,Moses Zinnah,General Science,Grade 7,2026/2027,No,Active,Junior high science
+TCH-2610,Moses Zinnah,Agricultural Science,Grade 7,2026/2027,No,Active,Junior high agriculture
+TCH-2605,Rebecca Sherman,Health Science,Grade 7,2026/2027,No,Active,Junior high health science
+TCH-2611,Victoria Greaves,Social Studies,Grade 7,2026/2027,No,Active,Junior high social studies
+TCH-2611,Victoria Greaves,Civics,Grade 7,2026/2027,No,Active,Junior high civics
+TCH-2611,Victoria Greaves,History,Grade 7,2026/2027,No,Active,Junior high history
+TCH-2606,Daniel Weah,Geography,Grade 7,2026/2027,No,Active,Junior high geography
+TCH-2606,Daniel Weah,Religious & Moral Education,Grade 7,2026/2027,No,Active,Junior high RME
+TCH-2612,Peter Dolo,Business Studies,Grade 7,2026/2027,No,Active,Junior high business studies
+TCH-2613,Emmanuel Pewee,Physical Education,Grade 7,2026/2027,No,Active,Junior high PE
+TCH-2612,Peter Dolo,Business Studies,Grade 8,2026/2027,Yes,Active,Grade 8 class teacher
+TCH-2608,Samuel Konneh,Mathematics,Grade 8,2026/2027,No,Active,Junior high mathematics
+TCH-2607,Ruth Barclay,English Language,Grade 8,2026/2027,No,Active,Junior high English
+TCH-2609,Beatrice Harmon,Literature-in-English,Grade 8,2026/2027,No,Active,Junior high literature
+TCH-2603,Grace Flomo,French,Grade 8,2026/2027,No,Active,Junior high French
+TCH-2610,Moses Zinnah,General Science,Grade 8,2026/2027,No,Active,Junior high science
+TCH-2610,Moses Zinnah,Agricultural Science,Grade 8,2026/2027,No,Active,Junior high agriculture
+TCH-2605,Rebecca Sherman,Health Science,Grade 8,2026/2027,No,Active,Junior high health science
+TCH-2611,Victoria Greaves,Social Studies,Grade 8,2026/2027,No,Active,Junior high social studies
+TCH-2611,Victoria Greaves,Civics,Grade 8,2026/2027,No,Active,Junior high civics
+TCH-2611,Victoria Greaves,History,Grade 8,2026/2027,No,Active,Junior high history
+TCH-2606,Daniel Weah,Geography,Grade 8,2026/2027,No,Active,Junior high geography
+TCH-2606,Daniel Weah,Religious & Moral Education,Grade 8,2026/2027,No,Active,Junior high RME
+TCH-2613,Emmanuel Pewee,Computer Science / ICT,Grade 8,2026/2027,No,Active,Junior high ICT
+TCH-2613,Emmanuel Pewee,Physical Education,Grade 8,2026/2027,No,Active,Junior high PE
+TCH-2611,Victoria Greaves,Social Studies,Grade 9,2026/2027,Yes,Active,Grade 9 class teacher
+TCH-2608,Samuel Konneh,Mathematics,Grade 9,2026/2027,No,Active,Junior high mathematics
+TCH-2607,Ruth Barclay,English Language,Grade 9,2026/2027,No,Active,Junior high English
+TCH-2609,Beatrice Harmon,Literature-in-English,Grade 9,2026/2027,No,Active,Junior high literature
+TCH-2603,Grace Flomo,French,Grade 9,2026/2027,No,Active,Junior high French
+TCH-2610,Moses Zinnah,General Science,Grade 9,2026/2027,No,Active,Junior high science
+TCH-2610,Moses Zinnah,Agricultural Science,Grade 9,2026/2027,No,Active,Junior high agriculture
+TCH-2605,Rebecca Sherman,Health Science,Grade 9,2026/2027,No,Active,Junior high health science
+TCH-2611,Victoria Greaves,Civics,Grade 9,2026/2027,No,Active,Junior high civics
+TCH-2611,Victoria Greaves,History,Grade 9,2026/2027,No,Active,Junior high history
+TCH-2606,Daniel Weah,Geography,Grade 9,2026/2027,No,Active,Junior high geography
+TCH-2606,Daniel Weah,Religious & Moral Education,Grade 9,2026/2027,No,Active,Junior high RME
+TCH-2612,Peter Dolo,Business Studies,Grade 9,2026/2027,No,Active,Junior high business studies
+TCH-2613,Emmanuel Pewee,Computer Science / ICT,Grade 9,2026/2027,No,Active,Junior high ICT
+TCH-2613,Emmanuel Pewee,Physical Education,Grade 9,2026/2027,No,Active,Junior high PE
+TCH-2610,Moses Zinnah,Biology,Grade 10,2026/2027,Yes,Active,Grade 10 class teacher
+TCH-2608,Samuel Konneh,Mathematics,Grade 10,2026/2027,No,Active,Senior high mathematics
+TCH-2609,Beatrice Harmon,English Language,Grade 10,2026/2027,No,Active,Senior high English
+TCH-2609,Beatrice Harmon,Literature-in-English,Grade 10,2026/2027,No,Active,Senior high literature
+TCH-2603,Grace Flomo,French,Grade 10,2026/2027,No,Active,Senior high French
+TCH-2610,Moses Zinnah,Chemistry,Grade 10,2026/2027,No,Active,Senior high chemistry
+TCH-2610,Moses Zinnah,Physics,Grade 10,2026/2027,No,Active,Senior high physics
+TCH-2605,Rebecca Sherman,Agricultural Science,Grade 10,2026/2027,No,Active,Senior high agriculture
+TCH-2611,Victoria Greaves,History,Grade 10,2026/2027,No,Active,Senior high history
+TCH-2611,Victoria Greaves,Government,Grade 10,2026/2027,No,Active,Senior high government
+TCH-2606,Daniel Weah,Geography,Grade 10,2026/2027,No,Active,Senior high geography
+TCH-2612,Peter Dolo,Economics,Grade 10,2026/2027,No,Active,Senior high economics
+TCH-2612,Peter Dolo,Principles of Accounting,Grade 10,2026/2027,No,Active,Senior high accounting
+TCH-2612,Peter Dolo,Business Studies,Grade 10,2026/2027,No,Active,Senior high business studies
+TCH-2613,Emmanuel Pewee,Computer Science / ICT,Grade 10,2026/2027,No,Active,Senior high ICT
+TCH-2613,Emmanuel Pewee,Physical Education,Grade 10,2026/2027,No,Active,Senior high PE
+TCH-2609,Beatrice Harmon,English Language,Grade 11,2026/2027,Yes,Active,Grade 11 class teacher
+TCH-2608,Samuel Konneh,Mathematics,Grade 11,2026/2027,No,Active,Senior high mathematics
+TCH-2609,Beatrice Harmon,Literature-in-English,Grade 11,2026/2027,No,Active,Senior high literature
+TCH-2603,Grace Flomo,French,Grade 11,2026/2027,No,Active,Senior high French
+TCH-2610,Moses Zinnah,Biology,Grade 11,2026/2027,No,Active,Senior high biology
+TCH-2610,Moses Zinnah,Chemistry,Grade 11,2026/2027,No,Active,Senior high chemistry
+TCH-2610,Moses Zinnah,Physics,Grade 11,2026/2027,No,Active,Senior high physics
+TCH-2605,Rebecca Sherman,Agricultural Science,Grade 11,2026/2027,No,Active,Senior high agriculture
+TCH-2611,Victoria Greaves,History,Grade 11,2026/2027,No,Active,Senior high history
+TCH-2611,Victoria Greaves,Government,Grade 11,2026/2027,No,Active,Senior high government
+TCH-2606,Daniel Weah,Geography,Grade 11,2026/2027,No,Active,Senior high geography
+TCH-2612,Peter Dolo,Economics,Grade 11,2026/2027,No,Active,Senior high economics
+TCH-2612,Peter Dolo,Principles of Accounting,Grade 11,2026/2027,No,Active,Senior high accounting
+TCH-2612,Peter Dolo,Business Studies,Grade 11,2026/2027,No,Active,Senior high business studies
+TCH-2613,Emmanuel Pewee,Computer Science / ICT,Grade 11,2026/2027,No,Active,Senior high ICT
+TCH-2613,Emmanuel Pewee,Physical Education,Grade 11,2026/2027,No,Active,Senior high PE
+TCH-2608,Samuel Konneh,Mathematics,Grade 12,2026/2027,Yes,Active,Grade 12 class teacher
+TCH-2609,Beatrice Harmon,English Language,Grade 12,2026/2027,No,Active,Senior high English
+TCH-2609,Beatrice Harmon,Literature-in-English,Grade 12,2026/2027,No,Active,Senior high literature
+TCH-2603,Grace Flomo,French,Grade 12,2026/2027,No,Active,Senior high French
+TCH-2610,Moses Zinnah,Biology,Grade 12,2026/2027,No,Active,Senior high biology
+TCH-2610,Moses Zinnah,Chemistry,Grade 12,2026/2027,No,Active,Senior high chemistry
+TCH-2610,Moses Zinnah,Physics,Grade 12,2026/2027,No,Active,Senior high physics
+TCH-2605,Rebecca Sherman,Agricultural Science,Grade 12,2026/2027,No,Active,Senior high agriculture
+TCH-2611,Victoria Greaves,History,Grade 12,2026/2027,No,Active,Senior high history
+TCH-2611,Victoria Greaves,Government,Grade 12,2026/2027,No,Active,Senior high government
+TCH-2606,Daniel Weah,Geography,Grade 12,2026/2027,No,Active,Senior high geography
+TCH-2612,Peter Dolo,Economics,Grade 12,2026/2027,No,Active,Senior high economics
+TCH-2612,Peter Dolo,Principles of Accounting,Grade 12,2026/2027,No,Active,Senior high accounting
+TCH-2612,Peter Dolo,Business Studies,Grade 12,2026/2027,No,Active,Senior high business studies
+TCH-2613,Emmanuel Pewee,Computer Science / ICT,Grade 12,2026/2027,No,Active,Senior high ICT
+TCH-2613,Emmanuel Pewee,Physical Education,Grade 12,2026/2027,No,Active,Senior high PE
