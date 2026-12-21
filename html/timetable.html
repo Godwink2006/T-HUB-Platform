@@ -53,6 +53,28 @@
               </button>
 
               <div class="top-right">
+                <input
+                  type="file"
+                  id="timetableImportFile"
+                  accept=".csv,text/csv"
+                  hidden
+                />
+                <button
+                  type="button"
+                  id="downloadTimetableTemplateBtn"
+                  class="import-template-btn"
+                >
+                  <i class="fa-solid fa-download"></i>
+                  Template
+                </button>
+                <button
+                  type="button"
+                  id="importTimetableCsvBtn"
+                  class="import-timetable-btn"
+                >
+                  <i class="fa-solid fa-file-import"></i>
+                  Import CSV
+                </button>
                 <button id="addTimetable" class="add-timetables-btn">
                   <i class="fa-solid fa-plus"></i>
                   Create Timetable
@@ -93,6 +115,80 @@
           </table>
         </section>
       </main>
+    </div>
+
+    <div
+      id="timetableImportPreviewModal"
+      class="timetable-import-preview-modal"
+      aria-hidden="true"
+    >
+      <section
+        class="timetable-import-preview-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="timetableImportPreviewTitle"
+      >
+        <header class="timetable-import-preview-header">
+          <div>
+            <h2 id="timetableImportPreviewTitle">Review Timetable Import</h2>
+            <p id="timetableImportPreviewSummary"></p>
+          </div>
+          <button
+            type="button"
+            id="closeTimetableImportPreviewBtn"
+            aria-label="Close"
+            data-no-auto-icon
+          >
+            &times;
+          </button>
+        </header>
+        <p
+          id="timetableImportPreviewError"
+          class="timetable-import-preview-error"
+          role="alert"
+          hidden
+        ></p>
+        <div class="timetable-import-preview-table-wrap">
+          <table class="timetable-import-preview-table">
+            <thead>
+              <tr>
+                <th>Class *</th>
+                <th>Academic Year *</th>
+                <th>Status</th>
+                <th>Lessons &amp; Breaks</th>
+                <th>Count</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="timetableImportPreviewBody"></tbody>
+          </table>
+        </div>
+        <footer class="timetable-import-preview-footer">
+          <button
+            type="button"
+            id="addTimetablePreviewGroupBtn"
+            class="timetable-import-preview-add-group"
+          >
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Timetable
+          </button>
+          <div class="timetable-import-preview-footer-actions">
+            <button
+              type="button"
+              id="cancelTimetableImportBtn"
+              class="cancel-btn"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              id="confirmTimetableImportBtn"
+              class="save-btn"
+            >
+              Import Timetables
+            </button>
+          </div>
+        </footer>
+      </section>
     </div>
 
     <div id="timetableModal" class="modal-timetable">

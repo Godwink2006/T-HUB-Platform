@@ -83,6 +83,13 @@ const TIMETABLE_ALL_LEVEL_KEYS = new Set([
   "all_classes",
 ]);
 
+const TIMETABLE_SIBLING_LEVEL_FALLBACKS = {
+  senior_primary: ["primary", "junior_primary"],
+  junior_primary: ["primary", "senior_primary"],
+  senior_secondary: ["secondary", "junior_secondary"],
+  junior_secondary: ["secondary", "senior_secondary"],
+};
+
 function normalizeTimetableLevelKey(value) {
   return String(value || "")
     .trim()
@@ -176,7 +183,17 @@ function filterPeriodsForClass(periods, classObj, options = {}) {
   const sorted = sortPeriodsChronologically(periods);
   if (options.showAll) return sorted;
   if (!classObj) return [];
-  return sorted.filter((period) => doesPeriodMatchClass(period, classObj));
+  const strict = sorted.filter((period) => doesPeriodMatchClass(period, classObj));
+  if (strict.length > 0) return strict;
+
+  const fallbacks = TIMETABLE_SIBLING_LEVEL_FALLBACKS[getClassLevelKey(classObj)] || [];
+  for (const fallbackLevel of fallbacks) {
+    const matched = sorted.filter((period) =>
+      doesPeriodMatchClass(period, { ...classObj, name: "", school_level: fallbackLevel }),
+    );
+    if (matched.length > 0) return matched;
+  }
+  return [];
 }
 
 function formatPeriodTimeRange(period) {
@@ -191,6 +208,886 @@ function formatPeriodOptionLabel(period, includeLevel = true) {
   const timeRange = formatPeriodTimeRange(period);
   const levelLabel = formatTimetableLevelLabel(period?.school_level);
   return `${name}${timeRange ? ` (${timeRange})` : ""}${includeLevel && levelLabel ? ` — ${levelLabel}` : ""}`;
+}
+
+const TIMETABLE_WEEKDAYS = Object.freeze([
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+]);
+
+function normalizeTimetableImportKey(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function parseTimetableCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const source = String(text || "").replace(/^\uFEFF/, "");
+
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        cell += char;
+      }
+    } else if (char === '"' && cell.length === 0) {
+      quoted = true;
+    } else if (char === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (char === "\n" || char === "\r") {
+      row.push(cell);
+      if (row.some((value) => value.trim())) rows.push(row);
+      row = [];
+      cell = "";
+      if (char === "\r" && source[index + 1] === "\n") index += 1;
+    } else {
+      cell += char;
+    }
+  }
+
+  if (quoted) throw new Error("The CSV has an unclosed quoted value.");
+  row.push(cell);
+  if (row.some((value) => value.trim())) rows.push(row);
+  return rows;
+}
+
+function normalizeTimetableImportDay(rawValue, isBreak = false) {
+  if (isBreak) return { valid: true, value: "All" };
+  const cleaned = String(rawValue ?? "").trim().toLowerCase();
+  if (!cleaned) return { valid: false, value: "" };
+
+  const aliases = {
+    mon: "Monday",
+    monday: "Monday",
+    tue: "Tuesday",
+    tues: "Tuesday",
+    tuesday: "Tuesday",
+    wed: "Wednesday",
+    wednesday: "Wednesday",
+    thu: "Thursday",
+    thur: "Thursday",
+    thurs: "Thursday",
+    thursday: "Thursday",
+    fri: "Friday",
+    friday: "Friday",
+    all: "All",
+    everyday: "All",
+    daily: "All",
+  };
+
+  if (aliases[cleaned]) {
+    return { valid: true, value: aliases[cleaned] };
+  }
+  return { valid: false, value: String(rawValue ?? "").trim() };
+}
+
+function normalizeTimetableBreakCell(rawValue) {
+  const cleaned = String(rawValue ?? "").trim().toLowerCase();
+  if (!cleaned || cleaned === "no" || cleaned === "false" || cleaned === "0" || cleaned === "n") {
+    return { valid: true, value: false };
+  }
+  if (cleaned === "yes" || cleaned === "true" || cleaned === "1" || cleaned === "y" || cleaned === "break") {
+    return { valid: true, value: true };
+  }
+  return { valid: false, value: false };
+}
+
+function normalizeTimetableImportStatus(rawValue) {
+  const cleaned = String(rawValue ?? "").trim().toLowerCase();
+  if (!cleaned || cleaned === "active") return { valid: true, value: "Active" };
+  if (cleaned === "inactive") return { valid: true, value: "Inactive" };
+  return { valid: false, value: String(rawValue ?? "").trim() };
+}
+
+function extractTimetableTeacherStaffId(teacher) {
+  const details = Array.isArray(teacher?.teachers)
+    ? teacher.teachers[0]
+    : teacher?.teachers;
+  return String(details?.staff_id ?? teacher?.staff_id ?? "").trim();
+}
+
+function buildTimetableImportLookupMaps(lookups = {}) {
+  const classesById = new Map();
+  const classesByName = new Map();
+  const yearsById = new Map();
+  const yearsByLabel = new Map();
+  const periodsById = new Map();
+  const subjectsById = new Map();
+  const subjectsByName = new Map();
+  const teachersById = new Map();
+  const teachersByStaffId = new Map();
+  const teachersByName = new Map();
+
+  const pushUnique = (map, rawKey, item) => {
+    const key = normalizeTimetableImportKey(rawKey);
+    if (!key) return;
+    map.set(key, [...(map.get(key) || []), item]);
+  };
+
+  (lookups.classes || []).forEach((cls) => {
+    if (!cls?.id) return;
+    classesById.set(String(cls.id), cls);
+    pushUnique(classesByName, cls.name, cls);
+  });
+
+  (lookups.years || []).forEach((year) => {
+    if (!year?.id) return;
+    yearsById.set(String(year.id), year);
+    pushUnique(yearsByLabel, year.year_label, year);
+  });
+
+  (lookups.periods || []).forEach((period) => {
+    if (!period?.id) return;
+    periodsById.set(String(period.id), period);
+  });
+
+  (lookups.subjects || []).forEach((subject) => {
+    if (!subject?.id) return;
+    subjectsById.set(String(subject.id), subject);
+    pushUnique(subjectsByName, subject.name, subject);
+  });
+
+  (lookups.teachers || []).forEach((teacher) => {
+    if (!teacher?.id) return;
+    teachersById.set(String(teacher.id), teacher);
+    pushUnique(teachersByStaffId, extractTimetableTeacherStaffId(teacher), teacher);
+    pushUnique(teachersByName, teacher.full_name || teacher.name, teacher);
+  });
+
+  return {
+    classesById,
+    classesByName,
+    yearsById,
+    yearsByLabel,
+    periodsById,
+    subjectsById,
+    subjectsByName,
+    teachersById,
+    teachersByStaffId,
+    teachersByName,
+  };
+}
+
+function getAssignmentsForTimetableClass(teacherAssignments, classId, academicYearId = "") {
+  return (teacherAssignments || []).filter((ta) => {
+    if (String(ta?.class_id || "") !== String(classId || "")) return false;
+    if (academicYearId && ta?.academic_year_id) {
+      return String(ta.academic_year_id) === String(academicYearId);
+    }
+    return true;
+  });
+}
+
+function findMatchingTeacherAssignment(
+  teacherAssignments,
+  classId,
+  subjectId,
+  teacherId,
+  academicYearId = "",
+) {
+  return (teacherAssignments || []).find((ta) => {
+    if (String(ta?.class_id || "") !== String(classId || "")) return false;
+    if (String(ta?.subject_id || "") !== String(subjectId || "")) return false;
+    if (String(ta?.teacher_id || "") !== String(teacherId || "")) return false;
+    if (academicYearId && ta?.academic_year_id) {
+      return String(ta.academic_year_id) === String(academicYearId);
+    }
+    return true;
+  }) || null;
+}
+
+function resolveTimetablePeriodForClass(periodRaw, classObj, periods = []) {
+  const label = String(periodRaw || "").trim();
+  if (!label) return { matchedId: "", label: "" };
+
+  const rawKey = normalizeTimetableImportKey(label);
+  const directById = (periods || []).find((p) => String(p.id) === label);
+  if (directById) return { matchedId: String(directById.id), label };
+
+  const pool = classObj
+    ? filterPeriodsForClass(periods, classObj)
+    : sortPeriodsChronologically(periods);
+  const candidates = pool.length ? pool : sortPeriodsChronologically(periods);
+
+  const matchByFormatted = candidates.filter((p) => {
+    const withLevel = normalizeTimetableImportKey(formatPeriodOptionLabel(p, true));
+    const withoutLevel = normalizeTimetableImportKey(formatPeriodOptionLabel(p, false));
+    return rawKey === withLevel || rawKey === withoutLevel;
+  });
+  if (matchByFormatted.length === 1) {
+    return { matchedId: String(matchByFormatted[0].id), label };
+  }
+
+  const normalizedShorthand = /^p(\d+)$/i.test(label)
+    ? `period ${label.replace(/^p/i, "")}`
+    : /^\d+$/.test(label)
+      ? `period ${label}`
+      : rawKey;
+
+  const byExactName = candidates.filter((p) => {
+    const pKey = normalizeTimetableImportKey(p.name);
+    return pKey === rawKey || pKey === normalizedShorthand;
+  });
+
+  if (byExactName.length === 1) {
+    return { matchedId: String(byExactName[0].id), label };
+  }
+
+  if (byExactName.length > 1 && classObj) {
+    const classNameKey = normalizeTimetableImportKey(classObj.name);
+    const classLevelKey = getClassLevelKey(classObj);
+
+    const exactClass = byExactName.filter(
+      (p) => normalizeTimetableImportKey(p.school_level) === classNameKey,
+    );
+    if (exactClass.length === 1) {
+      return { matchedId: String(exactClass[0].id), label };
+    }
+
+    const exactLevel = byExactName.filter(
+      (p) => normalizeTimetableImportKey(p.school_level) === classLevelKey,
+    );
+    if (exactLevel.length === 1) {
+      return { matchedId: String(exactLevel[0].id), label };
+    }
+  }
+
+  return { matchedId: "", label };
+}
+
+function resolveTimetableTeacherMatch(staffIdRaw, teacherRaw, maps, classId = "", subjectId = "", academicYearId = "", teacherAssignments = []) {
+  const staffId = String(staffIdRaw || "").trim();
+  const teacherText = String(teacherRaw || "").trim();
+
+  if (staffId) {
+    const byStaff = maps.teachersByStaffId.get(normalizeTimetableImportKey(staffId)) || [];
+    if (byStaff.length === 1) {
+      return { matchedId: String(byStaff[0].id), label: `${byStaff[0].full_name} (${staffId})` };
+    }
+  }
+
+  if (teacherText) {
+    const staffMatch = teacherText.match(/(?:Staff ID:\s*|[(])([A-Za-z0-9_-]+)[)]?\s*$/i);
+    if (staffMatch) {
+      const code = staffMatch[1].trim();
+      const byCode = maps.teachersByStaffId.get(normalizeTimetableImportKey(code)) || [];
+      if (byCode.length === 1) {
+        return { matchedId: String(byCode[0].id), label: teacherText };
+      }
+    }
+
+    const byName = maps.teachersByName.get(normalizeTimetableImportKey(teacherText)) || [];
+    if (byName.length === 1) {
+      return { matchedId: String(byName[0].id), label: teacherText };
+    }
+
+    const asStaff = maps.teachersByStaffId.get(normalizeTimetableImportKey(teacherText)) || [];
+    if (asStaff.length === 1) {
+      return { matchedId: String(asStaff[0].id), label: teacherText };
+    }
+  }
+
+  if (!staffId && !teacherText && classId && subjectId) {
+    const classMatches = getAssignmentsForTimetableClass(
+      teacherAssignments,
+      classId,
+      academicYearId,
+    ).filter((ta) => String(ta.subject_id || "") === String(subjectId));
+    if (classMatches.length === 1 && classMatches[0].teacher_id) {
+      return { matchedId: String(classMatches[0].teacher_id), label: "" };
+    }
+  }
+
+  return {
+    matchedId: "",
+    label: [teacherText, staffId].filter(Boolean).join(" / "),
+  };
+}
+
+function buildTimetableImportGroupsFromCsv(headers, dataRows, lookups = {}) {
+  const aliases = new Map([
+    ["class", "class"],
+    ["class_name", "class"],
+    ["academic_year", "academic_year"],
+    ["year", "academic_year"],
+    ["year_label", "academic_year"],
+    ["day", "day"],
+    ["day_of_week", "day"],
+    ["period", "period"],
+    ["period_name", "period"],
+    ["slot", "period"],
+    ["is_break", "is_break"],
+    ["break", "is_break"],
+    ["interval", "is_break"],
+    ["subject", "subject"],
+    ["subject_name", "subject"],
+    ["teacher", "teacher"],
+    ["teacher_name", "teacher"],
+    ["full_name", "teacher"],
+    ["staff_id", "staff_id"],
+    ["teacher_staff_id", "staff_id"],
+    ["status", "status"],
+    ["timetable_status", "status"],
+  ]);
+
+  const normalizedHeaders = (headers || []).map((h) => {
+    const cleaned = String(h || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    return aliases.get(cleaned) || cleaned;
+  });
+
+  const columnIndex = new Map();
+  normalizedHeaders.forEach((name, idx) => {
+    if (!columnIndex.has(name)) columnIndex.set(name, idx);
+  });
+
+  const missing = ["class", "academic_year", "period"].filter(
+    (col) => !columnIndex.has(col),
+  );
+  if (missing.length) {
+    throw new Error(`Missing CSV columns: ${missing.join(", ")}.`);
+  }
+
+  const maps = buildTimetableImportLookupMaps(lookups);
+  const teacherAssignments = lookups.teacherAssignments || [];
+  const groupsMap = new Map();
+
+  (dataRows || []).forEach((values) => {
+    const read = (col) => {
+      if (!columnIndex.has(col)) return "";
+      return String(values[columnIndex.get(col)] ?? "").trim();
+    };
+
+    const classRaw = read("class");
+    const yearRaw = read("academic_year");
+    const statusRaw = read("status") || "Active";
+    const statusCell = normalizeTimetableImportStatus(statusRaw);
+
+    const classMatches = classRaw
+      ? maps.classesByName.get(normalizeTimetableImportKey(classRaw)) || []
+      : [];
+    const classObj = classMatches.length === 1 ? classMatches[0] : null;
+    const classId = classObj ? String(classObj.id) : "";
+
+    const yearMatches = yearRaw
+      ? maps.yearsByLabel.get(normalizeTimetableImportKey(yearRaw)) || []
+      : [];
+    const yearObj = yearMatches.length === 1 ? yearMatches[0] : null;
+    const academicYearId = yearObj ? String(yearObj.id) : "";
+
+    const groupKey = `${normalizeTimetableImportKey(classRaw)}:${normalizeTimetableImportKey(yearRaw)}`;
+    let group = groupsMap.get(groupKey);
+    if (!group) {
+      group = {
+        classId,
+        classUnmatchedLabel: classId ? "" : classRaw,
+        academicYearId,
+        academicYearUnmatchedLabel: academicYearId ? "" : yearRaw,
+        status: statusCell.valid ? statusCell.value : "__invalid__",
+        statusInvalidLabel: statusCell.valid ? "" : statusCell.value,
+        statusesSeen: new Set([statusCell.value]),
+        statusConflict: "",
+        lessons: [],
+      };
+      groupsMap.set(groupKey, group);
+    } else {
+      group.statusesSeen.add(statusCell.value);
+      if (group.statusesSeen.size > 1) {
+        group.statusConflict = [...group.statusesSeen].filter(Boolean).join(", ");
+      }
+    }
+
+    const periodRaw = read("period");
+    const dayRaw = read("day");
+    const subjectRaw = read("subject");
+    const teacherRaw = read("teacher");
+    const staffIdRaw = read("staff_id");
+    const rawBreakCol = read("is_break");
+
+    const breakCell = normalizeTimetableBreakCell(rawBreakCol);
+    const periodMatch = resolveTimetablePeriodForClass(
+      periodRaw,
+      classObj,
+      lookups.periods || [],
+    );
+    const matchedPeriodObj = periodMatch.matchedId
+      ? maps.periodsById.get(periodMatch.matchedId) || null
+      : null;
+
+    const inferredBreak =
+      breakCell.value ||
+      normalizeTimetableImportKey(dayRaw) === "all" ||
+      (!subjectRaw &&
+        !teacherRaw &&
+        !staffIdRaw &&
+        matchedPeriodObj &&
+        /break|recess|lunch|interval/i.test(matchedPeriodObj.name || ""));
+
+    const isBreak = Boolean(inferredBreak);
+    const dayCell = normalizeTimetableImportDay(dayRaw, isBreak);
+
+    let subjectId = "";
+    let subjectUnmatchedLabel = "";
+    let teacherId = "";
+    let teacherUnmatchedLabel = "";
+
+    if (!isBreak) {
+      const subjectMatches = subjectRaw
+        ? maps.subjectsByName.get(normalizeTimetableImportKey(subjectRaw)) || []
+        : [];
+      subjectId = subjectMatches.length === 1 ? String(subjectMatches[0].id) : "";
+      subjectUnmatchedLabel = subjectId ? "" : subjectRaw;
+
+      const teacherMatch = resolveTimetableTeacherMatch(
+        staffIdRaw,
+        teacherRaw,
+        maps,
+        classId,
+        subjectId,
+        academicYearId,
+        teacherAssignments,
+      );
+      teacherId = teacherMatch.matchedId;
+      teacherUnmatchedLabel = teacherId ? "" : teacherMatch.label;
+    }
+
+    group.lessons.push({
+      day: dayCell.valid ? dayCell.value : "__invalid__",
+      dayInvalidLabel: dayCell.valid ? "" : dayCell.value,
+      periodId: periodMatch.matchedId,
+      periodUnmatchedLabel: periodMatch.matchedId ? "" : periodMatch.label,
+      isBreak,
+      subjectId,
+      subjectUnmatchedLabel,
+      teacherId,
+      teacherUnmatchedLabel,
+    });
+  });
+
+  if (!groupsMap.size) {
+    throw new Error("No timetable rows were found in the CSV.");
+  }
+
+  return [...groupsMap.values()].map((group) => ({
+    classId: group.classId,
+    classUnmatchedLabel: group.classUnmatchedLabel,
+    academicYearId: group.academicYearId,
+    academicYearUnmatchedLabel: group.academicYearUnmatchedLabel,
+    status: group.statusConflict ? "__conflict__" : group.status,
+    statusInvalidLabel: group.statusInvalidLabel,
+    statusConflict: group.statusConflict,
+    lessons: group.lessons,
+  }));
+}
+
+function buildTimetableTemplateData(options = {}) {
+  const {
+    classes = [],
+    years = [],
+    periods = [],
+    subjects = [],
+    teachers = [],
+    teacherAssignments = [],
+  } = options;
+  const headers = [
+    "class",
+    "academic_year",
+    "day",
+    "period",
+    "is_break",
+    "subject",
+    "teacher",
+    "status",
+  ];
+
+  const yearLabel = years?.[0]?.year_label
+    ? String(years[0].year_label).trim()
+    : "2026/2027";
+  const yearId = years?.[0]?.id ? String(years[0].id) : "";
+
+  const maps = buildTimetableImportLookupMaps(options);
+  const sortedClasses = [...(classes || [])].sort((a, b) =>
+    String(a?.name || "").localeCompare(String(b?.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    }),
+  );
+
+  const lines = [headers];
+  const assignedClasses = sortedClasses.filter((cls) =>
+    getAssignmentsForTimetableClass(teacherAssignments, cls.id, yearId).length > 0,
+  );
+  const targetClasses = assignedClasses.length
+    ? assignedClasses
+    : sortedClasses.length
+      ? sortedClasses
+      : [{ id: "sample", name: "Grade 12", school_level: "senior_secondary" }];
+
+  targetClasses.forEach((cls) => {
+    const classPeriods = filterPeriodsForClass(periods, cls);
+    const lessonPeriod = classPeriods.find(
+      (p) => !/break|recess|lunch|interval/i.test(p.name || ""),
+    );
+    const breakPeriod = classPeriods.find((p) =>
+      /break|recess|lunch|interval/i.test(p.name || ""),
+    );
+    const classAssignments = getAssignmentsForTimetableClass(
+      teacherAssignments,
+      cls.id,
+      yearId,
+    );
+    const firstAssignment = classAssignments[0] || null;
+    const subObj = firstAssignment
+      ? maps.subjectsById.get(String(firstAssignment.subject_id))
+      : subjects?.[0];
+    const teacherObj = firstAssignment
+      ? maps.teachersById.get(String(firstAssignment.teacher_id))
+      : teachers?.[0];
+
+    lines.push([
+      cls.name || "Grade 12",
+      yearLabel,
+      "Monday",
+      lessonPeriod?.name || "Period 1",
+      "No",
+      subObj?.name || "Mathematics",
+      teacherObj?.full_name || "Samuel Konneh",
+      "Active",
+    ]);
+
+    if (breakPeriod) {
+      lines.push([
+        cls.name || "Grade 12",
+        yearLabel,
+        "All",
+        breakPeriod.name,
+        "Yes",
+        "",
+        "",
+        "Active",
+      ]);
+    }
+  });
+
+  const slug = yearLabel.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "");
+  return {
+    lines,
+    yearLabel,
+    classCount: targetClasses.length,
+    filename: slug
+      ? `timetable-template-${slug}.csv`
+      : "timetable-import-template.csv",
+  };
+}
+
+function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
+  const issues = [];
+  if (!Array.isArray(groups) || groups.length === 0) {
+    issues.push({
+      groupIndex: -1,
+      itemIndex: -1,
+      field: "",
+      message: "Keep at least one timetable to import.",
+    });
+    return { valid: false, issues, toCreate: [], skippedCount: 0 };
+  }
+
+  const maps = buildTimetableImportLookupMaps(lookups);
+  const teacherAssignments = lookups.teacherAssignments || [];
+  const existingTimetableKeys = new Set(
+    (lookups.existingTimetables || []).map(
+      (t) => `${String(t.class_id || "")}:${String(t.academic_year_id || "")}`,
+    ),
+  );
+
+  // Build lookup of existing active lessons in DB: `${academic_year_id}:${day_of_week}:${period_id}:${teacher_id}` -> className
+  const existingTimetableById = new Map(
+    (lookups.existingTimetables || []).map((t) => [String(t.id), t]),
+  );
+  const dbActiveTeacherSlots = new Map();
+  (lookups.existingLessons || []).forEach((lesson) => {
+    if (lesson?.is_break || !lesson?.teacher_id || !lesson?.period_id || !lesson?.day_of_week) {
+      return;
+    }
+    const tt = existingTimetableById.get(String(lesson.timetable_id || ""));
+    if (!tt || String(tt.status || "").trim().toLowerCase() !== "active") {
+      return;
+    }
+    const slotKey = `${tt.academic_year_id}:${lesson.day_of_week}:${lesson.period_id}:${lesson.teacher_id}`;
+    const clsName = maps.classesById.get(String(tt.class_id))?.name || "another class";
+    dbActiveTeacherSlots.set(slotKey, clsName);
+  });
+
+  const seenGroupKeys = new Set();
+  const previewActiveTeacherSlots = new Map();
+  const resolvedGroups = [];
+
+  groups.forEach((group, groupIndex) => {
+    const classId = String(group?.classId || "").trim();
+    const academicYearId = String(group?.academicYearId || "").trim();
+    const statusRaw = String(group?.status || "").trim();
+    const statusLower = statusRaw.toLowerCase();
+
+    const classObj = classId ? maps.classesById.get(classId) : null;
+    const yearObj = academicYearId ? maps.yearsById.get(academicYearId) : null;
+    const groupLabel = classObj?.name || group?.classUnmatchedLabel || `Timetable #${groupIndex + 1}`;
+
+    if (!classObj) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "classId",
+        message: `${groupLabel}: select an active class${group?.classUnmatchedLabel ? ` ("${group.classUnmatchedLabel}" not found)` : ""}.`,
+      });
+    }
+    if (!yearObj) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "academicYearId",
+        message: `${groupLabel}: select an active academic year${group?.academicYearUnmatchedLabel ? ` ("${group.academicYearUnmatchedLabel}" not found)` : ""}.`,
+      });
+    }
+    if (group?.statusConflict) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "status",
+        message: `${groupLabel}: CSV has mixed statuses (${group.statusConflict}). Select Active or Inactive.`,
+      });
+    } else if (statusLower !== "active" && statusLower !== "inactive") {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "status",
+        message: `${groupLabel}: status must be Active or Inactive.`,
+      });
+    }
+
+    if (classObj && yearObj) {
+      const pairKey = `${classObj.id}:${yearObj.id}`;
+      if (seenGroupKeys.has(pairKey)) {
+        issues.push({
+          groupIndex,
+          itemIndex: -1,
+          field: "classId",
+          message: `${groupLabel}: duplicate timetable for "${classObj.name}" (${yearObj.year_label}) in preview.`,
+        });
+        return;
+      }
+      seenGroupKeys.add(pairKey);
+    }
+
+    const lessons = Array.isArray(group?.lessons) ? group.lessons : [];
+    if (lessons.length === 0) {
+      issues.push({
+        groupIndex,
+        itemIndex: -1,
+        field: "lessons",
+        message: `${groupLabel}: add at least one lesson or break row, or remove this timetable.`,
+      });
+    }
+
+    const pairKey = classObj && yearObj ? `${classObj.id}:${yearObj.id}` : "";
+    const alreadyExists = Boolean(pairKey && existingTimetableKeys.has(pairKey));
+    const normalizedStatus = statusLower === "active" ? "Active" : "Inactive";
+    const normalizedLessons = [];
+    const seenClassPeriodDays = new Set();
+    const seenBreakPeriods = new Set();
+    const seenLessonPeriods = new Set();
+
+    lessons.forEach((lesson, itemIndex) => {
+      const isBreak = Boolean(lesson?.isBreak);
+      const dayRaw = isBreak ? "All" : String(lesson?.day || "").trim();
+      const periodId = String(lesson?.periodId || "").trim();
+      const subjectId = isBreak ? "" : String(lesson?.subjectId || "").trim();
+      const teacherId = isBreak ? "" : String(lesson?.teacherId || "").trim();
+
+      const periodObj = periodId ? maps.periodsById.get(periodId) : null;
+      const subjectObj = subjectId ? maps.subjectsById.get(subjectId) : null;
+      const teacherObj = teacherId ? maps.teachersById.get(teacherId) : null;
+
+      if (!periodObj) {
+        issues.push({
+          groupIndex,
+          itemIndex,
+          field: "periodId",
+          message: `${groupLabel} row #${itemIndex + 1}: select a valid active period${lesson?.periodUnmatchedLabel ? ` ("${lesson.periodUnmatchedLabel}" not found)` : ""}.`,
+        });
+      }
+
+      if (!isBreak) {
+        if (!TIMETABLE_WEEKDAYS.includes(dayRaw)) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "day",
+            message: `${groupLabel} row #${itemIndex + 1}: select a valid weekday (Monday–Friday).`,
+          });
+        }
+        if (!subjectObj) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "subjectId",
+            message: `${groupLabel} row #${itemIndex + 1}: select an active subject${lesson?.subjectUnmatchedLabel ? ` ("${lesson.subjectUnmatchedLabel}" not found)` : ""}.`,
+          });
+        }
+        if (!teacherObj) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "teacherId",
+            message: `${groupLabel} row #${itemIndex + 1}: select an active teacher${lesson?.teacherUnmatchedLabel ? ` ("${lesson.teacherUnmatchedLabel}" not found)` : ""}.`,
+          });
+        }
+      }
+
+      if (
+        !periodObj ||
+        (!isBreak && (!TIMETABLE_WEEKDAYS.includes(dayRaw) || !subjectObj || !teacherObj))
+      ) {
+        return;
+      }
+
+      if (isBreak) {
+        if (seenBreakPeriods.has(periodObj.id)) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "periodId",
+            message: `${groupLabel}: duplicate break in "${periodObj.name}".`,
+          });
+          return;
+        }
+        if (seenLessonPeriods.has(periodObj.id)) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "isBreak",
+            message: `${groupLabel}: "${periodObj.name}" cannot be both a break and a regular lesson.`,
+          });
+          return;
+        }
+        seenBreakPeriods.add(periodObj.id);
+      } else {
+        if (seenBreakPeriods.has(periodObj.id)) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "periodId",
+            message: `${groupLabel}: "${periodObj.name}" is already marked as a Break.`,
+          });
+          return;
+        }
+        seenLessonPeriods.add(periodObj.id);
+        const classSlotKey = `${dayRaw}:${periodObj.id}`;
+        if (seenClassPeriodDays.has(classSlotKey)) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "periodId",
+            message: `${groupLabel}: duplicate lesson on ${dayRaw} during "${periodObj.name}".`,
+          });
+          return;
+        }
+        seenClassPeriodDays.add(classSlotKey);
+
+        if (classObj && !findMatchingTeacherAssignment(teacherAssignments, classObj.id, subjectObj.id, teacherObj.id, yearObj?.id || "")) {
+          issues.push({
+            groupIndex,
+            itemIndex,
+            field: "teacherId",
+            message: `${groupLabel}: ${teacherObj.full_name || "Teacher"} is not actively assigned to teach "${subjectObj.name}" for "${classObj.name}".`,
+          });
+          return;
+        }
+
+        if (!alreadyExists && normalizedStatus === "Active" && yearObj) {
+          const teacherSlotKey = `${yearObj.id}:${dayRaw}:${periodObj.id}:${teacherObj.id}`;
+          const dbConflictClass = dbActiveTeacherSlots.get(teacherSlotKey);
+          if (dbConflictClass) {
+            issues.push({
+              groupIndex,
+              itemIndex,
+              field: "teacherId",
+              message: `${groupLabel} (${dayRaw} ${periodObj.name}): teacher conflict — ${teacherObj.full_name || "Teacher"} is already scheduled in ${dbConflictClass}.`,
+            });
+            return;
+          }
+          const previewConflictClass = previewActiveTeacherSlots.get(teacherSlotKey);
+          if (previewConflictClass) {
+            issues.push({
+              groupIndex,
+              itemIndex,
+              field: "teacherId",
+              message: `${groupLabel} (${dayRaw} ${periodObj.name}): teacher conflict — ${teacherObj.full_name || "Teacher"} is also booked for ${previewConflictClass}.`,
+            });
+            return;
+          }
+          previewActiveTeacherSlots.set(teacherSlotKey, classObj?.name || groupLabel);
+        }
+      }
+
+      normalizedLessons.push({
+        day_of_week: isBreak ? "All" : dayRaw,
+        period_id: String(periodObj.id),
+        is_break: isBreak,
+        subject_id: isBreak ? null : String(subjectObj.id),
+        teacher_id: isBreak ? null : String(teacherObj.id),
+      });
+    });
+
+    if (classObj && yearObj && (normalizedStatus === "Active" || normalizedStatus === "Inactive")) {
+      resolvedGroups.push({
+        groupIndex,
+        classObj,
+        yearObj,
+        status: normalizedStatus,
+        lessons: normalizedLessons,
+        alreadyExists,
+      });
+    }
+  });
+
+  if (issues.length) {
+    return { valid: false, issues, toCreate: [], skippedCount: 0 };
+  }
+
+  const toCreate = resolvedGroups.filter((g) => !g.alreadyExists);
+  const skippedCount = resolvedGroups.length - toCreate.length;
+
+  if (toCreate.length === 0) {
+    return {
+      valid: false,
+      issues: resolvedGroups.map((g) => ({
+        groupIndex: g.groupIndex,
+        itemIndex: -1,
+        field: "classId",
+        message:
+          "Every timetable in this preview already exists in the database. Remove existing rows or choose another academic year.",
+      })),
+      toCreate: [],
+      skippedCount,
+    };
+  }
+
+  return {
+    valid: true,
+    issues: [],
+    toCreate,
+    skippedCount,
+  };
 }
 
 const DRAFT_KEY = "draft_timetable_lessons";
@@ -327,7 +1224,7 @@ function clearDraftStorage() {
 
         supabaseClient
           .from("teacher_assignments")
-          .select("id, teacher_id, class_id, subject_id")
+          .select("id, teacher_id, class_id, subject_id, academic_year_id")
           .eq("school_id", state.schoolId)
           .eq("status", "active"),
       ]);
@@ -1511,6 +2408,886 @@ function clearDraftStorage() {
     });
     setupPeriodTimeDisplay("addLessonPeriod", "addLessonTimeDisplay");
     setupPeriodTimeDisplay("editLessonPeriod", "editLessonTimeDisplay");
+
+    getEl("downloadTimetableTemplateBtn")?.addEventListener(
+      "click",
+      downloadTimetableImportTemplate,
+    );
+    const importBtn = getEl("importTimetableCsvBtn");
+    const importFileInput = getEl("timetableImportFile");
+    importBtn?.addEventListener("click", () => importFileInput?.click());
+    importFileInput?.addEventListener("change", async () => {
+      const file = importFileInput.files?.[0];
+      importFileInput.value = "";
+      if (!file) return;
+
+      importBtn.disabled = true;
+      importBtn.innerHTML =
+        '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Preparing preview...';
+      try {
+        await importTimetablesFromCsv(file);
+      } catch (err) {
+        if (err?.code || err?.status || err?.statusCode) {
+          showToast(
+            formatTimetableErrorMessage(err, "Failed to import timetable CSV."),
+            "error",
+          );
+        } else {
+          showToast(err?.message || "Could not import this CSV file.", "error");
+        }
+      } finally {
+        importBtn.disabled = false;
+        importBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Import CSV';
+      }
+    });
+  }
+
+  async function downloadTimetableImportTemplate() {
+    const btn = getEl("downloadTimetableTemplateBtn");
+    const originalHtml = btn ? btn.innerHTML : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML =
+        '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Preparing...';
+    }
+
+    let templateData = null;
+    let usedFallback = false;
+    try {
+      if (!state.schoolId) {
+        await fetchUserProfileAndSchool();
+      }
+      await ensureDropdownDataLoaded();
+      templateData = buildTimetableTemplateData({
+        ...state.lookups,
+        teacherAssignments: state.teacherAssignments,
+      });
+    } catch (err) {
+      console.warn("Could not build smart timetable template; using fallback:", err);
+      usedFallback = true;
+      templateData = buildTimetableTemplateData();
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML =
+          originalHtml || '<i class="fa-solid fa-download"></i> Template';
+      }
+    }
+
+    const csv = templateData.lines
+      .map((line) =>
+        line.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","),
+      )
+      .join("\r\n");
+    const url = URL.createObjectURL(
+      new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = templateData.filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+
+    showToast(
+      usedFallback
+        ? "Could not load school records; downloaded a basic CSV template instead."
+        : `Downloaded timetable template for ${templateData.yearLabel} (${templateData.classCount} class${templateData.classCount === 1 ? "" : "es"}).`,
+      usedFallback ? "info" : "success",
+    );
+  }
+
+  function showTimetableImportPreview(initialGroups, lookups, onConfirmImport) {
+    const modal = getEl("timetableImportPreviewModal");
+    const summary = getEl("timetableImportPreviewSummary");
+    const errorBanner = getEl("timetableImportPreviewError");
+    const body = getEl("timetableImportPreviewBody");
+    const addGroupButton = getEl("addTimetablePreviewGroupBtn");
+    const cancelButton = getEl("cancelTimetableImportBtn");
+    const closeButton = getEl("closeTimetableImportPreviewBtn");
+    const confirmButton = getEl("confirmTimetableImportBtn");
+
+    if (!modal || !summary || !body || !cancelButton || !closeButton || !confirmButton) {
+      return Promise.resolve(null);
+    }
+
+    const naturalCompare = (a, b) =>
+      String(a || "").localeCompare(String(b || ""), undefined, {
+        numeric: true,
+        sensitivity: "base",
+      });
+
+    const sortedClasses = [...(lookups.classes || [])].sort((a, b) =>
+      naturalCompare(a.name, b.name),
+    );
+    const sortedYears = [...(lookups.years || [])].sort((a, b) =>
+      naturalCompare(b.year_label, a.year_label),
+    );
+    const sortedSubjects = [...(lookups.subjects || [])].sort((a, b) =>
+      naturalCompare(a.name, b.name),
+    );
+    const sortedTeachers = [...(lookups.teachers || [])].sort((a, b) =>
+      naturalCompare(a.full_name, b.full_name),
+    );
+    const maps = buildTimetableImportLookupMaps(lookups);
+    const defaultYearId = sortedYears[0]?.id ? String(sortedYears[0].id) : "";
+
+    const editableGroups = (initialGroups || []).map((group) => ({
+      ...group,
+      lessons: (group.lessons || []).map((l) => ({ ...l })),
+    }));
+    let removedCount = 0;
+    let isSubmitting = false;
+
+    const clearValidationError = () => {
+      if (errorBanner) {
+        errorBanner.hidden = true;
+        errorBanner.textContent = "";
+      }
+      body.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+    };
+
+    const showValidationError = (issues) => {
+      clearValidationError();
+      if (!issues?.length) return;
+      if (errorBanner) {
+        const extra =
+          issues.length > 1
+            ? ` (+${issues.length - 1} more issue${issues.length === 2 ? "" : "s"})`
+            : "";
+        errorBanner.textContent = issues[0].message + extra;
+        errorBanner.hidden = false;
+      }
+
+      let firstInvalidEl = null;
+      issues.forEach((issue) => {
+        if (issue.groupIndex < 0 || !issue.field) return;
+        const selector =
+          issue.itemIndex >= 0
+            ? `[data-group-index="${issue.groupIndex}"][data-item-index="${issue.itemIndex}"][data-field="${issue.field}"]`
+            : `[data-group-index="${issue.groupIndex}"][data-field="${issue.field}"]`;
+        const el = body.querySelector(selector);
+        if (el) {
+          el.classList.add("is-invalid");
+          if (!firstInvalidEl) firstInvalidEl = el;
+        }
+      });
+      if (firstInvalidEl) {
+        firstInvalidEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        if (typeof firstInvalidEl.focus === "function") firstInvalidEl.focus();
+      }
+    };
+
+    const updateSummaryAndConfirmState = () => {
+      const totalRows = editableGroups.reduce((sum, g) => sum + g.lessons.length, 0);
+      const notes = removedCount ? ` ${removedCount} removed from preview.` : "";
+      summary.textContent =
+        `${editableGroups.length} timetable(s), ${totalRows} lesson/break row(s).` +
+        notes +
+        " Edit any field below, then click Import Timetables to validate and save.";
+      confirmButton.disabled = isSubmitting || editableGroups.length === 0;
+    };
+
+    const populateSelectElement = (
+      select,
+      options,
+      selectedValue,
+      unmatchedLabel,
+      placeholder,
+    ) => {
+      select.replaceChildren();
+      if (unmatchedLabel) {
+        select.add(new Option(`${unmatchedLabel} (not found)`, "__unmatched__"));
+      } else if (placeholder) {
+        select.add(new Option(placeholder, ""));
+      }
+      options.forEach((opt) => {
+        select.add(new Option(opt.label, opt.value));
+      });
+      select.value = unmatchedLabel ? "__unmatched__" : selectedValue || "";
+    };
+
+    const renderPreviewRows = (focusGroupIndex = null) => {
+      body.replaceChildren();
+      clearValidationError();
+
+      if (editableGroups.length === 0) {
+        const emptyTr = document.createElement("tr");
+        const emptyTd = document.createElement("td");
+        emptyTd.colSpan = 6;
+        emptyTd.className = "timetable-import-preview-empty";
+        emptyTd.textContent =
+          'No timetables left to import. Click "Add Timetable" below or Cancel to choose another CSV.';
+        emptyTr.append(emptyTd);
+        body.append(emptyTr);
+        updateSummaryAndConfirmState();
+        return;
+      }
+
+      editableGroups.forEach((group, groupIndex) => {
+        const tr = document.createElement("tr");
+
+        const classTd = document.createElement("td");
+        const classSelect = document.createElement("select");
+        classSelect.className = "timetable-import-preview-select timetable-import-preview-select--meta";
+        classSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} class`);
+        classSelect.dataset.groupIndex = String(groupIndex);
+        classSelect.dataset.field = "classId";
+        populateSelectElement(
+          classSelect,
+          sortedClasses.map((c) => ({ value: String(c.id), label: c.name })),
+          group.classId,
+          group.classId ? "" : group.classUnmatchedLabel,
+          "Select Class",
+        );
+        classTd.append(classSelect);
+        tr.append(classTd);
+
+        const yearTd = document.createElement("td");
+        const yearSelect = document.createElement("select");
+        yearSelect.className = "timetable-import-preview-select timetable-import-preview-select--meta";
+        yearSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} academic year`);
+        yearSelect.dataset.groupIndex = String(groupIndex);
+        yearSelect.dataset.field = "academicYearId";
+        populateSelectElement(
+          yearSelect,
+          sortedYears.map((y) => ({ value: String(y.id), label: y.year_label })),
+          group.academicYearId,
+          group.academicYearId ? "" : group.academicYearUnmatchedLabel,
+          "Select Year",
+        );
+        yearTd.append(yearSelect);
+        tr.append(yearTd);
+
+        const statusTd = document.createElement("td");
+        const statusSelect = document.createElement("select");
+        statusSelect.className = "timetable-import-preview-select timetable-import-preview-select--meta";
+        statusSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} status`);
+        statusSelect.dataset.groupIndex = String(groupIndex);
+        statusSelect.dataset.field = "status";
+        if (group.statusConflict) {
+          populateSelectElement(
+            statusSelect,
+            [
+              { value: "Active", label: "Active" },
+              { value: "Inactive", label: "Inactive" },
+            ],
+            "__unmatched__",
+            `Mixed (${group.statusConflict})`,
+            "",
+          );
+        } else {
+          populateSelectElement(
+            statusSelect,
+            [
+              { value: "Active", label: "Active" },
+              { value: "Inactive", label: "Inactive" },
+            ],
+            group.status === "Active" || group.status === "Inactive" ? group.status : "__unmatched__",
+            group.status === "__invalid__" ? group.statusInvalidLabel : "",
+            "",
+          );
+        }
+        statusSelect.addEventListener("change", () => {
+          statusSelect.classList.remove("is-invalid");
+          if (errorBanner) errorBanner.hidden = true;
+          group.statusConflict = "";
+          group.statusInvalidLabel = "";
+          group.status = statusSelect.value === "__unmatched__" ? "" : statusSelect.value;
+        });
+        statusTd.append(statusSelect);
+        tr.append(statusTd);
+
+        const lessonsTd = document.createElement("td");
+        const lessonsWrap = document.createElement("div");
+        lessonsWrap.className = "timetable-import-preview-items";
+        lessonsWrap.dataset.groupIndex = String(groupIndex);
+        lessonsWrap.dataset.field = "lessons";
+
+        const countTd = document.createElement("td");
+        countTd.className = "timetable-import-preview-count";
+        const refreshCount = () => {
+          const breakCount = group.lessons.filter((l) => l.isBreak).length;
+          const regularCount = group.lessons.length - breakCount;
+          countTd.textContent = `${regularCount} lesson${regularCount === 1 ? "" : "s"}, ${breakCount} break${breakCount === 1 ? "" : "s"}`;
+        };
+
+        const renderGroupLessons = (focusItemIndex = null) => {
+          lessonsWrap.replaceChildren();
+          const selectedClass = group.classId ? maps.classesById.get(group.classId) || null : null;
+          const filteredPeriods = selectedClass
+            ? filterPeriodsForClass(lookups.periods || [], selectedClass)
+            : sortPeriodsChronologically(lookups.periods || []);
+          const periodList = filteredPeriods.length
+            ? filteredPeriods
+            : sortPeriodsChronologically(lookups.periods || []);
+
+          const classAssignments = group.classId
+            ? getAssignmentsForTimetableClass(
+                lookups.teacherAssignments || [],
+                group.classId,
+                group.academicYearId,
+              )
+            : [];
+          const assignedSubjectIds = new Set(
+            classAssignments.map((ta) => String(ta.subject_id || "")),
+          );
+          const groupSubjects = assignedSubjectIds.size
+            ? sortedSubjects.filter((s) => assignedSubjectIds.has(String(s.id)))
+            : sortedSubjects;
+
+          if (group.lessons.length === 0) {
+            const emptyNote = document.createElement("span");
+            emptyNote.className = "timetable-import-preview-empty-items";
+            emptyNote.textContent = "No lessons yet. Add a lesson/break row below.";
+            lessonsWrap.append(emptyNote);
+          } else {
+            group.lessons.forEach((lesson, itemIndex) => {
+              const itemRow = document.createElement("div");
+              itemRow.className = "timetable-import-preview-item";
+
+              const daySelect = document.createElement("select");
+              daySelect.className = "timetable-import-preview-select";
+              daySelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} day`);
+              daySelect.dataset.groupIndex = String(groupIndex);
+              daySelect.dataset.itemIndex = String(itemIndex);
+              daySelect.dataset.field = "day";
+              if (lesson.isBreak) {
+                populateSelectElement(
+                  daySelect,
+                  [{ value: "All", label: "All (Break)" }],
+                  "All",
+                  "",
+                  "",
+                );
+                daySelect.disabled = true;
+              } else {
+                populateSelectElement(
+                  daySelect,
+                  TIMETABLE_WEEKDAYS.map((d) => ({ value: d, label: d })),
+                  TIMETABLE_WEEKDAYS.includes(lesson.day) ? lesson.day : "",
+                  lesson.day === "__invalid__" ? lesson.dayInvalidLabel : "",
+                  "Select Day",
+                );
+                daySelect.disabled = false;
+              }
+              daySelect.addEventListener("change", () => {
+                daySelect.classList.remove("is-invalid");
+                if (errorBanner) errorBanner.hidden = true;
+                lesson.dayInvalidLabel = "";
+                lesson.day = daySelect.value === "__unmatched__" ? "" : daySelect.value;
+              });
+
+              const periodSelect = document.createElement("select");
+              periodSelect.className = "timetable-import-preview-select";
+              periodSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} period`);
+              periodSelect.dataset.groupIndex = String(groupIndex);
+              periodSelect.dataset.itemIndex = String(itemIndex);
+              periodSelect.dataset.field = "periodId";
+              const periodOptions = [...periodList];
+              if (
+                lesson.periodId &&
+                !periodOptions.some((p) => String(p.id) === String(lesson.periodId))
+              ) {
+                const extraPeriod = maps.periodsById.get(String(lesson.periodId));
+                if (extraPeriod) periodOptions.push(extraPeriod);
+              }
+              populateSelectElement(
+                periodSelect,
+                periodOptions.map((p) => ({
+                  value: String(p.id),
+                  label: formatPeriodOptionLabel(p, true),
+                })),
+                lesson.periodId,
+                lesson.periodId ? "" : lesson.periodUnmatchedLabel,
+                "Select Period",
+              );
+              periodSelect.addEventListener("change", () => {
+                periodSelect.classList.remove("is-invalid");
+                if (errorBanner) errorBanner.hidden = true;
+                lesson.periodUnmatchedLabel = "";
+                lesson.periodId = periodSelect.value === "__unmatched__" ? "" : periodSelect.value;
+              });
+
+              const breakLabel = document.createElement("label");
+              breakLabel.className = "timetable-import-preview-break-label";
+              const breakCheckbox = document.createElement("input");
+              breakCheckbox.type = "checkbox";
+              breakCheckbox.checked = Boolean(lesson.isBreak);
+              breakCheckbox.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} is break`);
+              breakCheckbox.dataset.groupIndex = String(groupIndex);
+              breakCheckbox.dataset.itemIndex = String(itemIndex);
+              breakCheckbox.dataset.field = "isBreak";
+              const breakText = document.createElement("span");
+              breakText.textContent = "Break";
+              breakLabel.append(breakCheckbox, breakText);
+
+              const subjectSelect = document.createElement("select");
+              subjectSelect.className = "timetable-import-preview-select";
+              subjectSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} subject`);
+              subjectSelect.dataset.groupIndex = String(groupIndex);
+              subjectSelect.dataset.itemIndex = String(itemIndex);
+              subjectSelect.dataset.field = "subjectId";
+              const subjectPool = [...groupSubjects];
+              if (
+                lesson.subjectId &&
+                !subjectPool.some((s) => String(s.id) === String(lesson.subjectId))
+              ) {
+                const extraSub = maps.subjectsById.get(String(lesson.subjectId));
+                if (extraSub) subjectPool.push(extraSub);
+              }
+              populateSelectElement(
+                subjectSelect,
+                subjectPool.map((s) => ({ value: String(s.id), label: s.name })),
+                lesson.isBreak ? "" : lesson.subjectId,
+                lesson.isBreak || lesson.subjectId ? "" : lesson.subjectUnmatchedLabel,
+                lesson.isBreak ? "— Break —" : "Select Subject",
+              );
+              subjectSelect.disabled = Boolean(lesson.isBreak);
+
+              const teacherSelect = document.createElement("select");
+              teacherSelect.className = "timetable-import-preview-select";
+              teacherSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} teacher`);
+              teacherSelect.dataset.groupIndex = String(groupIndex);
+              teacherSelect.dataset.itemIndex = String(itemIndex);
+              teacherSelect.dataset.field = "teacherId";
+              const refreshTeacherOptions = () => {
+                const matchingTeacherIds = new Set(
+                  classAssignments
+                    .filter((ta) => !lesson.subjectId || String(ta.subject_id) === String(lesson.subjectId))
+                    .map((ta) => String(ta.teacher_id || "")),
+                );
+                const teacherPool = matchingTeacherIds.size
+                  ? sortedTeachers.filter((t) => matchingTeacherIds.has(String(t.id)))
+                  : sortedTeachers;
+                if (
+                  lesson.teacherId &&
+                  !teacherPool.some((t) => String(t.id) === String(lesson.teacherId))
+                ) {
+                  const extraTeacher = maps.teachersById.get(String(lesson.teacherId));
+                  if (extraTeacher) teacherPool.push(extraTeacher);
+                }
+                populateSelectElement(
+                  teacherSelect,
+                  teacherPool.map((t) => {
+                    const sid = extractTimetableTeacherStaffId(t);
+                    return {
+                      value: String(t.id),
+                      label: sid ? `${t.full_name} (${sid})` : t.full_name || "Teacher",
+                    };
+                  }),
+                  lesson.isBreak ? "" : lesson.teacherId,
+                  lesson.isBreak || lesson.teacherId ? "" : lesson.teacherUnmatchedLabel,
+                  lesson.isBreak ? "— Break —" : "Select Teacher",
+                );
+                teacherSelect.disabled = Boolean(lesson.isBreak);
+              };
+              refreshTeacherOptions();
+
+              subjectSelect.addEventListener("change", () => {
+                subjectSelect.classList.remove("is-invalid");
+                if (errorBanner) errorBanner.hidden = true;
+                lesson.subjectUnmatchedLabel = "";
+                lesson.subjectId = subjectSelect.value === "__unmatched__" ? "" : subjectSelect.value;
+
+                // Auto-select assigned teacher when a single active assignment exists for (class, subject)
+                if (group.classId && lesson.subjectId) {
+                  const matches = classAssignments.filter(
+                    (ta) => String(ta.subject_id) === String(lesson.subjectId),
+                  );
+                  if (matches.length === 1 && matches[0].teacher_id) {
+                    lesson.teacherId = String(matches[0].teacher_id);
+                    lesson.teacherUnmatchedLabel = "";
+                  }
+                }
+                refreshTeacherOptions();
+              });
+
+              teacherSelect.addEventListener("change", () => {
+                teacherSelect.classList.remove("is-invalid");
+                if (errorBanner) errorBanner.hidden = true;
+                lesson.teacherUnmatchedLabel = "";
+                lesson.teacherId = teacherSelect.value === "__unmatched__" ? "" : teacherSelect.value;
+              });
+
+              breakCheckbox.addEventListener("change", () => {
+                if (isSubmitting) return;
+                lesson.isBreak = breakCheckbox.checked;
+                if (lesson.isBreak) {
+                  lesson.day = "All";
+                  lesson.subjectId = "";
+                  lesson.subjectUnmatchedLabel = "";
+                  lesson.teacherId = "";
+                  lesson.teacherUnmatchedLabel = "";
+                } else {
+                  lesson.day = "Monday";
+                }
+                clearValidationError();
+                renderGroupLessons();
+                refreshCount();
+                updateSummaryAndConfirmState();
+              });
+
+              const removeItemBtn = document.createElement("button");
+              removeItemBtn.type = "button";
+              removeItemBtn.className = "timetable-import-preview-icon-btn";
+              removeItemBtn.title = "Remove lesson";
+              removeItemBtn.setAttribute("aria-label", `Remove row ${itemIndex + 1}`);
+              removeItemBtn.innerHTML = '<i class="fa-solid fa-trash-can" aria-hidden="true"></i>';
+              removeItemBtn.addEventListener("click", () => {
+                if (isSubmitting) return;
+                group.lessons.splice(itemIndex, 1);
+                clearValidationError();
+                renderGroupLessons();
+                refreshCount();
+                updateSummaryAndConfirmState();
+              });
+
+              itemRow.append(
+                daySelect,
+                periodSelect,
+                breakLabel,
+                subjectSelect,
+                teacherSelect,
+                removeItemBtn,
+              );
+              lessonsWrap.append(itemRow);
+            });
+          }
+
+          const addLessonRowBtn = document.createElement("button");
+          addLessonRowBtn.type = "button";
+          addLessonRowBtn.className = "timetable-import-preview-add-item";
+          addLessonRowBtn.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add Lesson';
+          addLessonRowBtn.addEventListener("click", () => {
+            if (isSubmitting) return;
+            group.lessons.push({
+              day: "Monday",
+              dayInvalidLabel: "",
+              periodId: "",
+              periodUnmatchedLabel: "",
+              isBreak: false,
+              subjectId: "",
+              subjectUnmatchedLabel: "",
+              teacherId: "",
+              teacherUnmatchedLabel: "",
+            });
+            clearValidationError();
+            renderGroupLessons(group.lessons.length - 1);
+            refreshCount();
+            updateSummaryAndConfirmState();
+          });
+          lessonsWrap.append(addLessonRowBtn);
+
+          if (focusItemIndex !== null) {
+            const focusEl = lessonsWrap.querySelector(
+              `[data-group-index="${groupIndex}"][data-item-index="${focusItemIndex}"][data-field="day"]`,
+            );
+            focusEl?.focus?.();
+          }
+        };
+
+        classSelect.addEventListener("change", () => {
+          classSelect.classList.remove("is-invalid");
+          if (errorBanner) errorBanner.hidden = true;
+          group.classUnmatchedLabel = "";
+          group.classId = classSelect.value === "__unmatched__" ? "" : classSelect.value;
+          renderGroupLessons();
+        });
+
+        yearSelect.addEventListener("change", () => {
+          yearSelect.classList.remove("is-invalid");
+          if (errorBanner) errorBanner.hidden = true;
+          group.academicYearUnmatchedLabel = "";
+          group.academicYearId = yearSelect.value === "__unmatched__" ? "" : yearSelect.value;
+          renderGroupLessons();
+        });
+
+        renderGroupLessons();
+        lessonsTd.append(lessonsWrap);
+        tr.append(lessonsTd);
+
+        refreshCount();
+        tr.append(countTd);
+
+        const actionTd = document.createElement("td");
+        actionTd.style.textAlign = "right";
+        const removeGroupBtn = document.createElement("button");
+        removeGroupBtn.type = "button";
+        removeGroupBtn.className = "timetable-import-preview-icon-btn";
+        removeGroupBtn.title = "Remove timetable from import";
+        removeGroupBtn.setAttribute(
+          "aria-label",
+          `Remove timetable ${groupIndex + 1} from import`,
+        );
+        removeGroupBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        removeGroupBtn.addEventListener("click", () => {
+          if (isSubmitting) return;
+          editableGroups.splice(groupIndex, 1);
+          removedCount += 1;
+          renderPreviewRows();
+        });
+        actionTd.append(removeGroupBtn);
+        tr.append(actionTd);
+
+        body.append(tr);
+      });
+
+      updateSummaryAndConfirmState();
+
+      if (focusGroupIndex !== null) {
+        const target = body.querySelector(
+          `[data-group-index="${focusGroupIndex}"][data-field="classId"]`,
+        );
+        target?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        target?.focus?.();
+      }
+    };
+
+    const lockScroll = () => {
+      if (typeof lockBodyScroll === "function") lockBodyScroll();
+      else document.body.style.overflow = "hidden";
+    };
+    const unlockScroll = () => {
+      if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+      else document.body.style.overflow = "";
+    };
+
+    confirmButton.textContent = "Import Timetables";
+    if (addGroupButton) addGroupButton.disabled = false;
+    cancelButton.disabled = false;
+    closeButton.disabled = false;
+    renderPreviewRows();
+    modal.classList.add("is-open");
+    modal.setAttribute("aria-hidden", "false");
+    lockScroll();
+
+    return new Promise((resolve) => {
+      let finished = false;
+      let backdropMouseDown = false;
+
+      const finish = (result) => {
+        if (finished) return;
+        finished = true;
+        modal.classList.remove("is-open");
+        modal.setAttribute("aria-hidden", "true");
+        clearValidationError();
+        unlockScroll();
+        resolve(result);
+      };
+
+      const setSubmitting = (submitting) => {
+        isSubmitting = submitting;
+        confirmButton.disabled = submitting || editableGroups.length === 0;
+        if (addGroupButton) addGroupButton.disabled = submitting;
+        cancelButton.disabled = submitting;
+        closeButton.disabled = submitting;
+        confirmButton.innerHTML = submitting
+          ? '<i class="fa-solid fa-spinner fa-spin"></i> Validating & Importing...'
+          : "Import Timetables";
+      };
+
+      if (addGroupButton) {
+        addGroupButton.onclick = () => {
+          if (isSubmitting) return;
+          const lastGroup = editableGroups[editableGroups.length - 1];
+          editableGroups.push({
+            classId: "",
+            classUnmatchedLabel: "",
+            academicYearId: lastGroup?.academicYearId || defaultYearId,
+            academicYearUnmatchedLabel: "",
+            status: "Active",
+            statusInvalidLabel: "",
+            statusConflict: "",
+            lessons: [
+              {
+                day: "Monday",
+                dayInvalidLabel: "",
+                periodId: "",
+                periodUnmatchedLabel: "",
+                isBreak: false,
+                subjectId: "",
+                subjectUnmatchedLabel: "",
+                teacherId: "",
+                teacherUnmatchedLabel: "",
+              },
+            ],
+          });
+          renderPreviewRows(editableGroups.length - 1);
+        };
+      }
+
+      cancelButton.onclick = () => {
+        if (!isSubmitting) finish(null);
+      };
+      closeButton.onclick = () => {
+        if (!isSubmitting) finish(null);
+      };
+
+      confirmButton.onclick = async () => {
+        if (isSubmitting) return;
+        setSubmitting(true);
+        try {
+          const outcome = await onConfirmImport(editableGroups);
+          if (outcome?.ok) {
+            finish(outcome.result ?? true);
+            return;
+          }
+          setSubmitting(false);
+          showValidationError(
+            outcome?.issues?.length
+              ? outcome.issues
+              : [
+                  {
+                    groupIndex: -1,
+                    itemIndex: -1,
+                    field: "",
+                    message: outcome?.message || "Import validation failed.",
+                  },
+                ],
+          );
+        } catch (err) {
+          setSubmitting(false);
+          const msg =
+            err?.code || err?.status || err?.statusCode
+              ? formatTimetableErrorMessage(err, "Failed to validate or import timetables.")
+              : err?.message || "Could not validate or import these timetables.";
+          showValidationError([{ groupIndex: -1, itemIndex: -1, field: "", message: msg }]);
+        }
+      };
+
+      modal.onmousedown = (event) => {
+        backdropMouseDown = event.target === modal;
+      };
+      modal.onclick = (event) => {
+        if (!isSubmitting && backdropMouseDown && event.target === modal) finish(null);
+        backdropMouseDown = false;
+      };
+      modal.onkeydown = (event) => {
+        if (!isSubmitting && event.key === "Escape") finish(null);
+      };
+
+      confirmButton.focus();
+    });
+  }
+
+  async function importTimetablesFromCsv(file) {
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("Choose a CSV file smaller than 5 MB.");
+    }
+
+    const parsedRows = parseTimetableCsv(await file.text());
+    if (parsedRows.length < 2) {
+      throw new Error("The CSV has no timetable rows to import.");
+    }
+
+    if (!state.schoolId) {
+      await fetchUserProfileAndSchool();
+    }
+    if (!state.schoolId) {
+      throw new Error("Failed to authenticate school context.");
+    }
+
+    dropdownDataLoaded = false;
+    await ensureDropdownDataLoaded();
+
+    const lookups = {
+      ...state.lookups,
+      teacherAssignments: state.teacherAssignments,
+    };
+    const previewGroups = buildTimetableImportGroupsFromCsv(
+      parsedRows[0],
+      parsedRows.slice(1),
+      lookups,
+    );
+
+    await showTimetableImportPreview(previewGroups, lookups, async (editedGroups) => {
+      const [ttRes, lessonsRes, assignRes] = await Promise.all([
+        supabaseClient
+          .from("timetables")
+          .select("id, class_id, academic_year_id, status")
+          .eq("school_id", state.schoolId),
+        supabaseClient
+          .from("timetable_lessons")
+          .select("id, timetable_id, day_of_week, period_id, teacher_id, is_break")
+          .eq("school_id", state.schoolId),
+        supabaseClient
+          .from("teacher_assignments")
+          .select("id, teacher_id, class_id, subject_id, academic_year_id")
+          .eq("school_id", state.schoolId)
+          .eq("status", "active"),
+      ]);
+
+      const failedLookup = [ttRes, lessonsRes, assignRes].find((r) => r.error);
+      if (failedLookup) throw failedLookup.error;
+
+      const freshAssignments = assignRes.data || state.teacherAssignments;
+      state.teacherAssignments = freshAssignments;
+
+      const resolution = validateAndResolveTimetableImportGroups(editedGroups, {
+        ...state.lookups,
+        teacherAssignments: freshAssignments,
+        existingTimetables: ttRes.data || [],
+        existingLessons: lessonsRes.data || [],
+      });
+
+      if (!resolution.valid) {
+        return { ok: false, issues: resolution.issues };
+      }
+
+      let created = 0;
+      let skipped = resolution.skippedCount;
+      const failures = [];
+
+      for (const item of resolution.toCreate) {
+        const { error } = await supabaseClient.rpc(
+          "save_timetable_with_lessons",
+          {
+            p_timetable_id: null,
+            p_school_id: state.schoolId,
+            p_class_id: item.classObj.id,
+            p_academic_year_id: item.yearObj.id,
+            p_status: item.status,
+            p_lessons: item.lessons,
+          },
+        );
+        if (!error) {
+          created += 1;
+        } else if (
+          String(error.code || "") === "23505" ||
+          String(error.message || "").toLowerCase().includes("duplicate key")
+        ) {
+          skipped += 1;
+        } else {
+          failures.push(
+            `${item.classObj.name} (${item.yearObj.year_label}): ${formatTimetableErrorMessage(error, "Failed to save timetable.")}`,
+          );
+        }
+      }
+
+      if (created === 0 && skipped === 0 && failures.length) {
+        return { ok: false, message: failures[0] };
+      }
+
+      await loadTimetableFilterLookups();
+      await loadTimetables();
+      updateCascadingDropdowns("addLesson");
+
+      if (failures.length) {
+        showToast(
+          `Imported ${created} timetable(s); skipped ${skipped}. ${failures[0]}`,
+          "error",
+        );
+      } else {
+        const skippedNote = skipped ? `; skipped ${skipped} existing` : "";
+        showToast(
+          `Imported ${created} timetable${created === 1 ? "" : "s"}${skippedNote}.`,
+          "success",
+        );
+      }
+      return { ok: true, result: { created, skipped, failures } };
+    });
   }
 
   function formatTimetableErrorMessage(error, fallback = "Something went wrong. Please try again.") {
