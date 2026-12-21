@@ -96,7 +96,10 @@ Deno.serve(async (request) => {
         .update({ status: "revoked", updated_at: new Date().toISOString() })
         .eq("id", link.id).eq("school_id", staff.school_id).eq("status", "active");
       if (updateError) throw updateError;
-      return respond({ success: true, message: "Parent access to this student has been removed." });
+      return respond({
+        success: true,
+        message: "Parent access to this student has been removed and the parent has been notified.",
+      });
     }
 
     return respond({ success: false, message: "Choose a valid action." }, 400);

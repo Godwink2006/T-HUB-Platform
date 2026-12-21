@@ -277,3 +277,86 @@ test("push notification edge function supports library notifications without sig
   assert.equal(customMessage, 'Alice: Overdue reminder for "Clean Code".');
   assert.doesNotMatch(customMessage, /sign in|view it/i);
 });
+
+test("parent_student_links trigger notifies parents on link and unlink with cross-school access", async () => {
+  const migrationSql = await readFile(
+    path.join(
+      projectRoot,
+      "supabase",
+      "migrations",
+      "20261221032343_notify_parent_student_link_changes.sql",
+    ),
+    "utf8",
+  );
+
+  assert.match(migrationSql, /CREATE SCHEMA IF NOT EXISTS private;/);
+  assert.match(
+    migrationSql,
+    /CREATE OR REPLACE FUNCTION private\.notify_parent_student_link_change\(\)[\s\S]*?SECURITY DEFINER[\s\S]*?SET search_path = ''/,
+  );
+  assert.match(
+    migrationSql,
+    /REVOKE ALL ON FUNCTION private\.notify_parent_student_link_change\(\)\s*FROM PUBLIC, anon, authenticated;/,
+  );
+  assert.match(
+    migrationSql,
+    /CREATE TRIGGER parent_student_links_notify_change\s+AFTER INSERT OR UPDATE ON public\.parent_student_links/,
+  );
+  assert.match(migrationSql, /IF TG_OP = 'INSERT' THEN/);
+  assert.match(migrationSql, /v_old_status = 'active' AND v_new_status = 'revoked'/);
+  assert.match(migrationSql, /school\.school_name/);
+  assert.match(migrationSql, /student\.student_id/);
+  assert.match(migrationSql, /'Student Linked to Your Account'/);
+  assert.match(migrationSql, /'Student Access Removed'/);
+  assert.match(migrationSql, /'parent_link'/);
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Only database events create parent link notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
+  );
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Parents can view their own link and reply notifications"[\s\S]*?FOR SELECT/,
+  );
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Parents can update their own link and reply notifications"[\s\S]*?FOR UPDATE[\s\S]*?USING[\s\S]*?WITH CHECK/,
+  );
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Parents can delete their own link and reply notifications"[\s\S]*?FOR DELETE/,
+  );
+  assert.match(
+    migrationSql,
+    /ALTER PUBLICATION supabase_realtime ADD TABLE public\.notifications;/,
+  );
+});
+
+test("push notification edge function routes direct parent notifications to parent dashboard", async () => {
+  const pushFn = await readFile(
+    path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+    "utf8",
+  );
+  const manageLinksFn = await readFile(
+    path.join(projectRoot, "supabase", "functions", "manage-parent-links", "index.ts"),
+    "utf8",
+  );
+
+  assert.match(pushFn, /if \(parentUserIds\.length === 0\)/);
+  assert.match(pushFn, /\.from\("profiles"\)\s*\.select\("role"\)/);
+  assert.match(
+    pushFn,
+    /const isDirectParentNotification =\s*normalizedType === "parent_link" \|\|\s*normalizedType === "parent_message_reply" \|\|\s*recipientRole === "parent";/,
+  );
+  assert.match(
+    pushFn,
+    /const recipientPayload = isDirectParentNotification[\s\S]*?url:\s*"\/html\/parent-dashboard\.html"/,
+  );
+  assert.match(
+    pushFn,
+    /parentUserIdSet\.has\(subscription\.user_id\)\s*\?\s*parentPayload\s*:\s*recipientPayload/,
+  );
+  assert.match(
+    manageLinksFn,
+    /Parent access to this student has been removed and the parent has been notified\./,
+  );
+});

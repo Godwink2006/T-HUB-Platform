@@ -85,6 +85,16 @@ Deno.serve(async (request) => {
   const parentUserIdSet = new Set(parentUserIds);
   const recipientIds = [...new Set([notification.user_id, ...parentUserIds])];
 
+  let recipientRole = "";
+  if (parentUserIds.length === 0) {
+    const { data: recipientProfile } = await adminClient
+      .from("profiles")
+      .select("role")
+      .eq("id", notification.user_id)
+      .maybeSingle();
+    recipientRole = String(recipientProfile?.role || "").trim().toLowerCase();
+  }
+
   let studentName = "your student";
   if (parentUserIds.length) {
     const { data: student, error: studentError } = await adminClient
@@ -153,11 +163,23 @@ Deno.serve(async (request) => {
     url: "/html/notifications.html",
   };
 
+  const isDirectParentNotification =
+    normalizedType === "parent_link" ||
+    normalizedType === "parent_message_reply" ||
+    recipientRole === "parent";
+
+  const recipientPayload = isDirectParentNotification
+    ? {
+        ...studentPayload,
+        url: "/html/parent-dashboard.html",
+      }
+    : studentPayload;
+
   return await deliverPushes(
     subscriptions || [],
     (subscription) => parentUserIdSet.has(subscription.user_id)
       ? parentPayload
-      : studentPayload,
+      : recipientPayload,
   );
 });
 
