@@ -1,3 +1,6 @@
+let periodRowsCache = null;
+let periodRowsRequest = null;
+
 function getPeriodErrorMessage(error, action) {
   const code = String(error?.code || "").toUpperCase();
   const status = Number(error?.status || error?.statusCode || 0);
@@ -107,40 +110,55 @@ async function fetchFilteredPeriods() {
       return;
     }
 
-    let query = supabaseClient.from("periods").select(
-      `
-    id, school_level, name, start_time, end_time, status, created_at, updated_at
-  `,
-    );
-
-    if (levelFilter) query = query.eq("school_level", levelFilter);
-    if (statusFilter === "active") query = query.eq("status", "Active");
-    else if (statusFilter === "inactive")
-      query = query.eq("status", "Inactive");
-
-    if (searchQuery) {
-      query = query.or(
-        `name.ilike.%${searchQuery}%,school_level.ilike.%${searchQuery}%`,
-      );
-    }
-
-    query = query.order("start_time", { ascending: true });
-
-    const { data: periods, error } = await query;
-
-    if (error) {
-      const message = showPeriodError(error, "load");
-      if (tbody)
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
-      return;
-    }
-
-    renderPeriodsTable(periods || []);
+    const periods = await loadPeriodRows();
+    await populatePeriodFilterDropdowns(periods);
+    const normalizedSearch = searchQuery.toLowerCase();
+    renderPeriodsTable(periods.filter((period) => {
+      const matchesLevel = !levelFilter || period.school_level === levelFilter;
+      const matchesStatus =
+        !statusFilter || String(period.status || "").toLowerCase() === statusFilter;
+      const matchesSearch =
+        !normalizedSearch ||
+        String(period.name || "").toLowerCase().includes(normalizedSearch) ||
+        String(period.school_level || "").toLowerCase().includes(normalizedSearch);
+      return matchesLevel && matchesStatus && matchesSearch;
+    }));
   } catch (error) {
     const message = showPeriodError(error, "load");
     if (tbody)
       tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
   }
+}
+
+async function loadPeriodRows() {
+  if (periodRowsCache) return periodRowsCache;
+  if (periodRowsRequest) return periodRowsRequest;
+
+  periodRowsRequest = (async () => {
+    const authContext = await window.getAuthContext();
+    const schoolId = authContext?.profile?.school_id;
+    let query = supabaseClient
+      .from("periods")
+      .select("id, school_level, name, start_time, end_time, status, created_at, updated_at")
+      .order("start_time", { ascending: true });
+    if (schoolId) query = query.eq("school_id", schoolId);
+
+    const { data, error } = await query;
+    if (error) throw error;
+    periodRowsCache = data || [];
+    return periodRowsCache;
+  })();
+
+  try {
+    return await periodRowsRequest;
+  } finally {
+    periodRowsRequest = null;
+  }
+}
+
+function invalidatePeriodRowsCache() {
+  periodRowsCache = null;
+  periodRowsRequest = null;
 }
 
 function formatDateTime(isoString) {
@@ -261,9 +279,7 @@ async function handleSavePeriod(event) {
     closePeriodModal();
 
     if (typeof unLockBodyScroll === "function") unLockBodyScroll();
-    if (typeof populatePeriodFilterDropdowns === "function") {
-      await populatePeriodFilterDropdowns();
-    }
+    invalidatePeriodRowsCache();
     await fetchFilteredPeriods();
   } catch (err) {
     showPeriodError(err, periodId ? "update" : "create");
@@ -329,31 +345,13 @@ function renderPeriodsTable(periods = [], isLoading = false) {
     .join("");
 }
 
-async function populatePeriodFilterDropdowns() {
+async function populatePeriodFilterDropdowns(periodRows = null) {
   const levelSelect = document.getElementById("filterLevelSelect");
   if (!levelSelect) return;
 
   try {
-    const { data, error } = await supabaseClient
-      .from("periods")
-      .select("school_level");
-
-    if (error) {
-      showPeriodError(error, "load");
-      return;
-    }
-    if (!data) return;
-
-    const manualLevels = [
-      "Primary",
-      "Secondary",
-      "High School",
-      "Primary & Secondary",
-      "Secondary & High School",
-      "Primary, Secondary & High School",
-    ];
-
-    const uniqueLevels = [...new Set(data.map((item) => item.school_level))];
+    const data = periodRows || await loadPeriodRows();
+    const uniqueLevels = [...new Set(data.map((item) => item.school_level).filter(Boolean))];
 
     const currentVal = levelSelect.value;
     levelSelect.innerHTML =
@@ -401,7 +399,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   fetchFilteredPeriods();
-  populatePeriodFilterDropdowns();
 
   const closeEditPeriodBtn = document.getElementById("closeEditPeriodModal");
 
@@ -492,9 +489,7 @@ async function handleUpdatePeriod(event) {
       unLockBodyScroll();
     }
 
-    if (typeof populatePeriodFilterDropdowns === "function") {
-      await populatePeriodFilterDropdowns();
-    }
+    invalidatePeriodRowsCache();
 
     await fetchFilteredPeriods();
   } catch (err) {

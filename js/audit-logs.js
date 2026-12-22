@@ -347,10 +347,12 @@ async function loadAuditLogs() {
       return loadAuditLogs();
     }
 
-    await loadAuditDisplayLookups(data || []);
-    if (requestId !== auditLogState.requestId) return;
     renderAuditLogRows(data || []);
     updateAuditPagination(totalCount);
+    void loadAuditDisplayLookups(data || []).then(() => {
+      if (requestId !== auditLogState.requestId) return;
+      renderAuditLogRows(data || []);
+    });
   } catch (error) {
     if (requestId !== auditLogState.requestId) return;
     console.error("Could not load audit logs:", error);

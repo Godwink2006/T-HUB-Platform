@@ -482,6 +482,16 @@ async function showDashboardAccessCheckError(message, requiresSignIn = false) {
   if (typeof showToast === "function") showToast(message, "error");
 }
 
+function startDashboardSubscription(startSubscription, label) {
+  try {
+    Promise.resolve(startSubscription()).catch((error) => {
+      console.warn(`Dashboard ${label} updates are unavailable:`, error);
+    });
+  } catch (error) {
+    console.warn(`Dashboard ${label} updates are unavailable:`, error);
+  }
+}
+
 function settleDashboardWidgetsForAccessIssue() {
   for (const [countId, detailId] of [
     ["totalStudentsCount", "studentSubtext"],
@@ -1105,8 +1115,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const schoolId = profile.school_id;
     window.currentSchoolId = schoolId;
 
-    subscribeToRecentActivities(schoolId, profile.role);
-
     const enrollmentCard = document.getElementById("enrollment-dashboard-card");
     const canViewEnrollmentStats = ["admin", "teacher", "accountant"]
       .includes(profile.role);
@@ -1116,7 +1124,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       loadDashboardStats(schoolId),
     ];
     if (canViewEnrollmentStats) dashboardLoads.push(loadEnrollmentStats("year"));
-    subscribeToNotificationBadge(user.id);
+    startDashboardSubscription(
+      () => subscribeToRecentActivities(schoolId, profile.role),
+      "recent activity",
+    );
+    startDashboardSubscription(
+      () => subscribeToNotificationBadge(user.id),
+      "notification badge",
+    );
     await Promise.allSettled(dashboardLoads);
   } catch (err) {
     console.error("Error loading dashboard data:", err);

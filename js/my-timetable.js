@@ -241,8 +241,18 @@ async function loadStudentClassSchedule(classId, schoolId) {
   }
 
   const [subjectsRes, periodsRes] = await Promise.all([
-    supabaseClient.from("subjects").select("id, name"),
-    supabaseClient.from("periods").select("id, name, start_time, end_time"),
+    subjectIds.length
+      ? supabaseClient
+          .from("subjects")
+          .select("id, name")
+          .in("id", subjectIds)
+      : Promise.resolve({ data: [], error: null }),
+    periodIds.length
+      ? supabaseClient
+          .from("periods")
+          .select("id, name, start_time, end_time")
+          .in("id", periodIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const subjectsMap = new Map((subjectsRes.data || []).map((s) => [s.id, s]));
