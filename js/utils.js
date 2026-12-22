@@ -343,6 +343,8 @@ const APP_PHOTO_VIEWER_SELECTOR = [
   ".book-photo",
   ".view-book-cover",
   ".parent-student-avatar-stack img",
+  "#appHeaderLogo",
+  "#schoolLogoPreview",
   "#profileAvatar",
   "#viewStudentPhoto",
   "#viewTeacherPhoto",
@@ -357,7 +359,10 @@ const APP_PHOTO_VIEWER_SELECTOR = [
 ].join(",");
 
 function initializeAppPhotoViewer() {
-  if (document.documentElement.dataset.photoViewerInitialized === "true") return;
+  if (
+    document.documentElement.dataset.photoViewerInitialized === "true" &&
+    document.querySelector(".app-photo-viewer")
+  ) return;
   document.documentElement.dataset.photoViewerInitialized = "true";
 
   const dialog = document.createElement("dialog");
@@ -438,14 +443,19 @@ function initializeAppPhotoViewer() {
   });
 
   markPhotoImages(document);
-  new MutationObserver((records) => {
-    records.forEach((record) =>
-      record.addedNodes.forEach((node) => {
-        if (node instanceof Element) markPhotoImages(node);
-      }),
-    );
-  }).observe(document.body, { childList: true, subtree: true });
+  if (document.documentElement.dataset.photoViewerObserverInitialized !== "true") {
+    document.documentElement.dataset.photoViewerObserverInitialized = "true";
+    new MutationObserver((records) => {
+      records.forEach((record) =>
+        record.addedNodes.forEach((node) => {
+          if (node instanceof Element) markPhotoImages(node);
+        }),
+      );
+    }).observe(document.body, { childList: true, subtree: true });
+  }
 }
+
+window.initializeAppPhotoViewer = initializeAppPhotoViewer;
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initializeAppPhotoViewer, { once: true });

@@ -432,6 +432,7 @@
       updateActiveLink(targetURL, targetDoc);
       if (push) history.pushState({ spa: true, url: targetURL }, document.title, targetURL);
       await runPageScripts(targetDoc, activeScope);
+      window.initializeAppPhotoViewer?.();
       window.scrollTo(0, 0);
       closeSidebar();
     } catch (error) {
