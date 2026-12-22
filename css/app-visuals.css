@@ -93,6 +93,90 @@
   opacity: 0.7;
 }
 
+.student-photo,
+.teacher-photo,
+.systemUser-photo,
+.app-person-avatar,
+.view-student-photo,
+.view-teacher-photo,
+.finance-student-avatar,
+.audit-image-preview,
+.book-photo,
+.view-book-cover,
+.parent-student-avatar-stack img,
+#profileAvatar,
+#modal-student-photo,
+#studentPhotoPreview,
+#editStudentPhotoPreview,
+#teacherPhotoPreview,
+#editTeacherPhotoPreview,
+#addAvatarPreview,
+#editAvatarPreview,
+#viewBookCover {
+  cursor: zoom-in;
+}
+
+.app-photo-viewer {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  color: #1e293b;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  max-height: 94vh;
+  max-width: min(1100px, 94vw);
+  overflow: hidden;
+  padding: 42px 18px 16px;
+  position: fixed;
+  transform: translate(-50%, -50%);
+  width: max-content;
+}
+
+.app-photo-viewer::backdrop {
+  background: rgba(8, 15, 28, 0.86);
+  backdrop-filter: blur(3px);
+}
+
+.app-photo-viewer-image {
+  display: block;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  max-height: min(78vh, 900px);
+  max-width: min(88vw, 1040px);
+}
+
+.app-photo-viewer-close {
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 15px;
+  color: #1e293b;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 25px;
+  height: 36px;
+  justify-content: center;
+  line-height: 1;
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  width: 36px;
+}
+
+.app-photo-viewer-caption {
+  color: #334155;
+  font-size: 0.9rem;
+  margin: 12px 0 0;
+  text-align: center;
+
+}
+
+.app-photo-viewer-close:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 @media (max-width: 480px) {
   .header-titles {
     align-items: flex-start;

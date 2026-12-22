@@ -331,6 +331,128 @@ window.loadTransferredStudentIdentitySnapshots = async function (studentIds) {
   return snapshots;
 };
 
+const APP_PHOTO_VIEWER_SELECTOR = [
+  ".student-photo",
+  ".teacher-photo",
+  ".systemUser-photo",
+  ".app-person-avatar",
+  ".view-student-photo",
+  ".view-teacher-photo",
+  ".finance-student-avatar",
+  ".audit-image-preview",
+  ".book-photo",
+  ".view-book-cover",
+  ".parent-student-avatar-stack img",
+  "#profileAvatar",
+  "#viewStudentPhoto",
+  "#viewTeacherPhoto",
+  "#modal-student-photo",
+  "#studentPhotoPreview",
+  "#editStudentPhotoPreview",
+  "#teacherPhotoPreview",
+  "#editTeacherPhotoPreview",
+  "#addAvatarPreview",
+  "#editAvatarPreview",
+  "#viewBookCover",
+].join(",");
+
+function initializeAppPhotoViewer() {
+  if (document.documentElement.dataset.photoViewerInitialized === "true") return;
+  document.documentElement.dataset.photoViewerInitialized = "true";
+
+  const dialog = document.createElement("dialog");
+  dialog.className = "app-photo-viewer";
+  dialog.setAttribute("aria-label", "Photo preview");
+  dialog.innerHTML = `
+    <button class="app-photo-viewer-close" type="button" aria-label="Close photo preview" data-no-auto-icon>&times;</button>
+    <div class="app-photo-viewer-image" role="img" aria-label=""></div>
+    <p class="app-photo-viewer-caption"></p>
+  `;
+  document.body.append(dialog);
+
+  const previewImage = dialog.querySelector(".app-photo-viewer-image");
+  const caption = dialog.querySelector(".app-photo-viewer-caption");
+  const closeButton = dialog.querySelector(".app-photo-viewer-close");
+
+  closeButton.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    previewImage.style.backgroundImage = "";
+    previewImage.style.width = "";
+    previewImage.style.height = "";
+    previewImage.setAttribute("aria-label", "");
+    caption.textContent = "";
+  });
+
+  const markPhotoImages = (root) => {
+    if (root instanceof HTMLImageElement && root.matches(APP_PHOTO_VIEWER_SELECTOR)) {
+      root.tabIndex = 0;
+      root.setAttribute("role", "button");
+      if (!root.hasAttribute("aria-label")) {
+        root.setAttribute("aria-label", `View photo${root.alt ? ` of ${root.alt}` : ""}`);
+      }
+    }
+    root.querySelectorAll?.(APP_PHOTO_VIEWER_SELECTOR).forEach((image) => {
+      image.tabIndex = 0;
+      image.setAttribute("role", "button");
+      if (!image.hasAttribute("aria-label")) {
+        image.setAttribute("aria-label", `View photo${image.alt ? ` of ${image.alt}` : ""}`);
+      }
+    });
+  };
+
+  const openImage = (image) => {
+    if (!image || image.hidden || !image.currentSrc && !image.src) return;
+    const imageUrl = image.currentSrc || image.src;
+    const personMeta = image.closest(".app-person-cell")
+      ?.querySelector(".app-person-meta")?.textContent?.trim();
+    const imageCaption = image.alt || image.title || personMeta || "Photo";
+    const maxWidth = Math.min(window.innerWidth * 0.88, 1040);
+    const maxHeight = Math.min(window.innerHeight * 0.78, 900);
+    const sourceWidth = image.naturalWidth || image.clientWidth || 600;
+    const sourceHeight = image.naturalHeight || image.clientHeight || 400;
+    const scale = Math.min(1, maxWidth / sourceWidth, maxHeight / sourceHeight);
+    previewImage.style.width = `${Math.max(1, Math.round(sourceWidth * scale))}px`;
+    previewImage.style.height = `${Math.max(1, Math.round(sourceHeight * scale))}px`;
+    previewImage.style.backgroundImage = `url(${JSON.stringify(imageUrl)})`;
+    previewImage.setAttribute("aria-label", imageCaption);
+    caption.textContent = imageCaption;
+    dialog.showModal();
+  };
+
+  document.addEventListener("click", (event) => {
+    const image = event.target.closest?.(APP_PHOTO_VIEWER_SELECTOR);
+    if (!image) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openImage(image);
+  }, true);
+  document.addEventListener("keydown", (event) => {
+    if ((event.key !== "Enter" && event.key !== " ") ||
+        !event.target.matches?.(APP_PHOTO_VIEWER_SELECTOR)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openImage(event.target);
+  });
+
+  markPhotoImages(document);
+  new MutationObserver((records) => {
+    records.forEach((record) =>
+      record.addedNodes.forEach((node) => {
+        if (node instanceof Element) markPhotoImages(node);
+      }),
+    );
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initializeAppPhotoViewer, { once: true });
+} else {
+  initializeAppPhotoViewer();
+}
+
 window.forceLogout = async function () {
   window.clearAuthContext?.();
   if (window.supabaseClient) {
