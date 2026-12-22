@@ -1112,6 +1112,7 @@ function clearDraftStorage() {
   const state = {
     lessons: [],
     editLessons: [],
+    deletedEditLessonIds: new Set(),
     timetableId: null,
     editingTimetableId: null,
     schoolId: null,
@@ -1619,6 +1620,7 @@ function clearDraftStorage() {
   async function openEditTimetableModal(timetableId) {
     try {
       state.editingTimetableId = timetableId;
+      state.deletedEditLessonIds = new Set();
 
       const [
         ,
@@ -2004,6 +2006,11 @@ function clearDraftStorage() {
       if (index === -1 || !lessonList[index]) return;
 
       if (deleteBtn) {
+        const removedLesson = lessonList[index];
+        const removedLessonId = tr.dataset.id || removedLesson?.id;
+        if (isEditContext && removedLessonId && removedLessonId !== "undefined") {
+          state.deletedEditLessonIds.add(String(removedLessonId));
+        }
         lessonList.splice(index, 1);
         renderFn();
         if (lessonList === state.lessons) {
@@ -2298,13 +2305,19 @@ function clearDraftStorage() {
       const currentLessonsJSON = JSON.stringify(state.editLessons);
       const initialLessonsJSON = JSON.stringify(state.initialEditLessons || []);
       const hasLessonsChanged = currentLessonsJSON !== initialLessonsJSON;
+      const deletedLessonIds = new Set(
+        [...state.deletedEditLessonIds].map((lessonId) => String(lessonId)),
+      );
+      const lessonsToSave = state.editLessons.filter(
+        (lesson) => !deletedLessonIds.has(String(lesson.id)),
+      );
 
       if (!hasStatusChanged && !hasLessonsChanged) {
         showToast("No changes detected.", "info");
         return;
       }
 
-      if (hasLessonsChanged && state.editLessons.length === 0) {
+      if (hasLessonsChanged && lessonsToSave.length === 0) {
         showToast("Please add at least one lesson before updating.", "error");
         return;
       }
@@ -2313,7 +2326,7 @@ function clearDraftStorage() {
         p_timetable_id: state.editingTimetableId,
         p_school_id: state.schoolId,
         p_status: statusVal,
-        p_lessons: state.editLessons.map((l) => ({
+        p_lessons: lessonsToSave.map((l) => ({
           id: l.id && l.id.includes("-") ? l.id : null,
           day_of_week: l.is_break ? "All" : l.day,
           period_id: l.period_id,
@@ -2390,6 +2403,7 @@ function clearDraftStorage() {
 
         state.editLessons = [];
         state.initialEditLessons = [];
+        state.deletedEditLessonIds = new Set();
         state.editingTimetableId = null;
         state.editingTimetableClassId = null;
         state.isEditModalContext = false;

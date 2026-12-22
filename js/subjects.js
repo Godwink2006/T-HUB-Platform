@@ -49,6 +49,9 @@ function getSubjectErrorMessage(error, action, entity = "subject") {
   if (code === "23505") {
     return "A subject with this name already exists.";
   }
+  if (code === "23514" && /only its status can be changed/.test(diagnostic)) {
+    return "This subject is already used by grade, attendance, timetable, or teacher assignment records. Only its status can be changed.";
+  }
   if (
     code === "42501" ||
     status === 403 ||

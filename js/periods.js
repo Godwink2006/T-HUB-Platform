@@ -20,6 +20,9 @@ function getPeriodErrorMessage(error, action) {
   if (code === "23505") {
     return "A period with this name already exists for this school level.";
   }
+  if (code === "23514" && /only its status can be changed/.test(diagnostic)) {
+    return "This period is already used by attendance or timetable records. Only its status can be changed.";
+  }
   if (
     code === "42501" ||
     status === 403 ||
