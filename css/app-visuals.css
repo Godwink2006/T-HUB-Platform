@@ -464,7 +464,7 @@
   }
 
   .modern-view-modal__content {
-    border-radius: 20px 20px 14px 14px;
+    border-radius: 15px 15px 15px 15px;
     max-height: calc(100dvh - 16px);
     max-width: none;
     width: 100%;
