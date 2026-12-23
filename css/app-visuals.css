@@ -430,9 +430,18 @@
   text-align: left;
 }
 
-:is(.view-student-photo, .view-teacher-photo) {
+:is(
+  .view-student-photo,
+  .view-teacher-photo,
+  .view-book-cover,
+  .view-payment-modal .finance-modal-student img
+) {
+  box-sizing: border-box;
   border: 3px solid yellow;
   box-shadow: 0 5px 16px rgb(15 23 42 / 12%);
+}
+
+:is(.view-student-photo, .view-teacher-photo) {
   flex: 0 0 68px;
   height: 68px;
   object-fit: cover;
