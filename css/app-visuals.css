@@ -411,6 +411,129 @@
 }
 
 @media (max-width: 768px) {
+  #gradeModal.modern-view-modal,
+  #viewGradeModal.modern-view-modal {
+    align-items: center;
+    box-sizing: border-box;
+    height: 100vh;
+    height: 100dvh;
+    inset: 0;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 10px;
+    position: fixed;
+    width: 100%;
+  }
+
+  #gradeModal .grade-modal-content {
+    align-self: center;
+    height: auto !important;
+    margin: auto;
+    max-height: calc(100vh - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    max-width: min(520px, calc(100vw - 20px));
+    width: 100%;
+  }
+
+  #gradeModal .grade-modal-body {
+    max-height: calc(100vh - 100px);
+    max-height: calc(100dvh - 100px);
+    overflow-y: auto;
+  }
+
+  #viewGradeModal .view-grade-modal-content {
+    align-self: center;
+    height: calc(100vh - 20px);
+    height: calc(100dvh - 20px);
+    margin: auto;
+    max-height: calc(100vh - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    max-width: min(850px, calc(100vw - 20px));
+    width: 100%;
+  }
+
+  #viewGradeModal .view-grade-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  #viewGradeModal .view-grade-body .details-grid {
+    flex: 0 0 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #editGradeModal.modern-view-modal,
+  #enterGradeModal.modern-view-modal {
+    align-items: center;
+    box-sizing: border-box;
+    height: 100vh;
+    height: 100dvh;
+    inset: 0;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 10px;
+    position: fixed;
+    width: 100%;
+  }
+
+  #editGradeModal .editGrade-modal-content,
+  #enterGradeModal .enterGrade-modal-content {
+    align-self: center;
+    height: calc(100vh - 20px);
+    height: calc(100dvh - 20px);
+    margin: auto;
+    max-height: calc(100vh - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    max-width: min(850px, calc(100vw - 20px));
+    width: 100%;
+  }
+
+  #editGradeModal .editGrade-modal-body,
+  #enterGradeModal .enterGrade-modal-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  #editGradeModal .editGrade-modal-body .details-grid,
+  #enterGradeModal .enterGrade-modal-body .details-grid {
+    flex: 0 0 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 12px;
+  }
+
+  #editGradeModal #editGradeForm,
+  #enterGradeModal #enterGradeForm {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  #editGradeModal .editGrade-table-card,
+  #enterGradeModal .enterGrade-table-card {
+    flex: 1 1 auto;
+    height: clamp(220px, 38vh, 360px);
+    max-height: 50vh;
+    min-height: 220px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  #editGradeModal .editGrade-table-card td.form-group input.edit-score-input,
+  #enterGradeModal .enterGrade-table-card input.student-score-input {
+    box-sizing: border-box;
+    display: block;
+    max-width: 100%;
+    min-width: 88px;
+    width: 100% !important;
+  }
+
   .modern-view-modal :is(
     .grade-table-card,
     .editGrade-table-card,
