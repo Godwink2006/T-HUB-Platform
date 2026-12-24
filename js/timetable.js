@@ -6,6 +6,14 @@ function hideModal(modal) {
   modal.classList.remove("active");
 }
 
+function setTimetableModalFeedback(elementId, message = "", type = "error") {
+  const panel = document.getElementById(elementId);
+  if (!panel) return;
+  panel.textContent = message;
+  panel.classList.toggle("is-info", type === "info");
+  panel.hidden = !message;
+}
+
 let getTimetableLookupsForView = () => ({ periods: [], subjects: [], teachers: [] });
 let ensureTimetableLookupsReady = () => Promise.resolve();
 
@@ -1618,6 +1626,7 @@ function clearDraftStorage() {
     });
   }
   async function openEditTimetableModal(timetableId) {
+    setTimetableModalFeedback("editTimetableFeedback");
     try {
       state.editingTimetableId = timetableId;
       state.deletedEditLessonIds = new Set();
@@ -1694,10 +1703,10 @@ function clearDraftStorage() {
       showModal(getEl("editTimetableModal"));
     } catch (err) {
       console.error("Error opening edit modal:", err);
-      showToast(
-        `Failed: ${err.message || "Could not load timetable details."}`,
-        "error",
-      );
+      const message = `Could not load this timetable for editing: ${err?.message || err?.details || "Unknown database or network error."}`;
+      setTimetableModalFeedback("editTimetableFeedback", message);
+      showToast(message, "error");
+      showModal(getEl("editTimetableModal"));
     }
   }
 
@@ -1835,6 +1844,7 @@ function clearDraftStorage() {
       );
       if (createTrigger) {
         e.preventDefault();
+        setTimetableModalFeedback("createTimetableFeedback");
         state.timetableId = null;
         state.editingTimetableClassId = null;
         state.isEditModalContext = false;
@@ -1853,7 +1863,9 @@ function clearDraftStorage() {
           if (yearSelect && yearSelect.options.length <= 1) {
             yearSelect.innerHTML = `<option value="">Loading years...</option>`;
           }
-          ensureDropdownDataLoaded().catch(() => {});
+          ensureDropdownDataLoaded().catch((err) => {
+            setTimetableModalFeedback("createTimetableFeedback", `Could not load class, year, teacher, subject, or period choices: ${err?.message || err?.details || "Database request failed."}`);
+          });
         }
       }
 
@@ -1883,6 +1895,7 @@ function clearDraftStorage() {
 
     getEl("addLessonBtn")?.addEventListener("click", (e) => {
       e.preventDefault();
+      setTimetableModalFeedback("addLessonFeedback");
       state.isEditModalContext = false;
       resetForm("addLessonForm");
 
@@ -1898,6 +1911,7 @@ function clearDraftStorage() {
 
     getEl("addLessonEditBtn")?.addEventListener("click", (e) => {
       e.preventDefault();
+      setTimetableModalFeedback("addLessonFeedback");
       state.isEditModalContext = true;
       resetForm("addLessonForm");
 
@@ -1944,6 +1958,7 @@ function clearDraftStorage() {
     });
 
     getEl("saveLessonBtn")?.addEventListener("click", () => {
+      setTimetableModalFeedback("addLessonFeedback");
       const lessonData = extractLessonFormData("addLesson");
 
       const isValid = lessonData.is_break
@@ -1956,7 +1971,11 @@ function clearDraftStorage() {
           );
 
       if (!isValid) {
-        showToast("Please fill out all required fields.", "error");
+        const message = lessonData.is_break
+          ? "Choose a period for this break or interval before adding it."
+          : "Complete the day, period, subject, and teacher before adding this lesson.";
+        setTimetableModalFeedback("addLessonFeedback", message);
+        showToast(message, "error");
         return;
       }
 
@@ -2038,11 +2057,14 @@ function clearDraftStorage() {
     }
 
     getEl("updateLessonBtn")?.addEventListener("click", () => {
+      setTimetableModalFeedback("editLessonFeedback");
       if (
         state.editingLessonIndex === null ||
         state.editingLessonIndex === undefined
-      )
+      ) {
+        setTimetableModalFeedback("editLessonFeedback", "No lesson is selected for editing. Close this window and choose a lesson row again.");
         return;
+      }
 
       const updatedData = extractLessonFormData("editLesson");
 
@@ -2056,7 +2078,11 @@ function clearDraftStorage() {
           );
 
       if (!isValid) {
-        showToast("Please fill out all required fields.", "error");
+        const message = updatedData.is_break
+          ? "Choose a period for this break or interval before updating the lesson."
+          : "Complete the day, period, subject, and teacher before updating this lesson.";
+        setTimetableModalFeedback("editLessonFeedback", message);
+        showToast(message, "error");
         return;
       }
 
@@ -2222,21 +2248,37 @@ function clearDraftStorage() {
 
     getEl("timetableForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
+      setTimetableModalFeedback("createTimetableFeedback");
 
       const classId = getEl("timetableClassSelect")?.value;
       const yearId = getEl("timetableYearSelect")?.value;
       const statusVal = getEl("timetableStatusSelect")?.value || "Active";
 
-      if (
-        !state.schoolId ||
-        !classId ||
-        !yearId ||
-        state.lessons.length === 0
-      ) {
-        showToast(
-          "Please complete all required fields and add at least one lesson.",
-          "error",
-        );
+      const missing = [
+        !state.schoolId && "school context",
+        !classId && "class",
+        !yearId && "academic year",
+        state.lessons.length === 0 && "at least one lesson",
+      ].filter(Boolean);
+      if (missing.length) {
+        const message = `Cannot create the timetable yet. Add ${missing.join(", ")}.`;
+        setTimetableModalFeedback("createTimetableFeedback", message);
+        showToast(message, "error");
+        return;
+      }
+
+      const invalidLesson = state.lessons.find((lesson) =>
+        lesson.is_break
+          ? !lesson.period_id
+          : !lesson.day || !lesson.period_id || !lesson.subject_id || !lesson.teacher_id,
+      );
+      if (invalidLesson) {
+        const lessonNumber = state.lessons.indexOf(invalidLesson) + 1;
+        const message = invalidLesson.is_break
+          ? `Lesson ${lessonNumber} is a break or interval without a period. Edit that row and choose a period.`
+          : `Lesson ${lessonNumber}${invalidLesson.day ? ` (${invalidLesson.day})` : ""} is missing its day, period, subject, or teacher. Edit that row before saving.`;
+        setTimetableModalFeedback("createTimetableFeedback", message);
+        showToast(message, "error");
         return;
       }
 
@@ -2281,7 +2323,10 @@ function clearDraftStorage() {
         resetForm("timetableForm");
         await loadTimetables();
       } catch (err) {
-        showToast(formatTimetableErrorMessage(err, "Failed to save timetable."), "error");
+        const message = formatTimetableErrorMessage(err, "Failed to save timetable.");
+        const details = err?.details || err?.hint || err?.message;
+        setTimetableModalFeedback("createTimetableFeedback", details && details !== message ? `${message}\nDatabase detail: ${details}` : message);
+        showToast(message, "error");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -2294,7 +2339,9 @@ function clearDraftStorage() {
       e.preventDefault();
 
       if (!state.editingTimetableId || !state.schoolId) {
-        showToast("Context missing. Cannot update timetable.", "error");
+        const message = "Timetable or school details are missing. Close this form, refresh the page, and try again.";
+        setTimetableModalFeedback("editTimetableFeedback", message);
+        showToast(message, "error");
         return;
       }
 
@@ -2312,13 +2359,32 @@ function clearDraftStorage() {
         (lesson) => !deletedLessonIds.has(String(lesson.id)),
       );
 
+      setTimetableModalFeedback("editTimetableFeedback");
       if (!hasStatusChanged && !hasLessonsChanged) {
+        setTimetableModalFeedback("editTimetableFeedback", "No changes detected. Change the status or edit the lesson list before updating.", "info");
         showToast("No changes detected.", "info");
         return;
       }
 
       if (hasLessonsChanged && lessonsToSave.length === 0) {
-        showToast("Please add at least one lesson before updating.", "error");
+        const message = "Please add at least one lesson before updating the timetable.";
+        setTimetableModalFeedback("editTimetableFeedback", message);
+        showToast(message, "error");
+        return;
+      }
+
+      const invalidLesson = lessonsToSave.find((lesson) =>
+        lesson.is_break
+          ? !lesson.period_id
+          : !lesson.day || !lesson.period_id || !lesson.subject_id || !lesson.teacher_id,
+      );
+      if (invalidLesson) {
+        const lessonNumber = lessonsToSave.indexOf(invalidLesson) + 1;
+        const message = invalidLesson.is_break
+          ? `Lesson ${lessonNumber} is a break or interval without a period. Edit that row and choose a period.`
+          : `Lesson ${lessonNumber}${invalidLesson.day ? ` (${invalidLesson.day})` : ""} is missing its day, period, subject, or teacher. Edit that row before updating.`;
+        setTimetableModalFeedback("editTimetableFeedback", message);
+        showToast(message, "error");
         return;
       }
 
@@ -2374,8 +2440,10 @@ function clearDraftStorage() {
             error.code === "23P02" ||
             customMessage.includes("Teacher Conflict")
           ) {
+            const message = "Teacher conflict: this teacher is already booked for another class during this period. Choose a different teacher or time.";
+            setTimetableModalFeedback("editTimetableFeedback", `${message}\nDatabase detail: ${customMessage}`);
             showToast(
-              "Teacher Conflict: A selected teacher is already booked for another class during this period.",
+              message,
               "error",
             );
             return;
@@ -2385,17 +2453,19 @@ function clearDraftStorage() {
             error.code === "23P03" ||
             customMessage.includes("Invalid lesson")
           ) {
+            const message = "Assignment error: this teacher is not actively assigned to teach this subject for this class. Check the teacher assignment or select a different teacher.";
+            setTimetableModalFeedback("editTimetableFeedback", `${message}\nDatabase detail: ${customMessage}`);
             showToast(
-              "Assignment Error: Teacher is not actively assigned to teach this subject for this class.",
+              message,
               "error",
             );
             return;
           }
 
-          showToast(
-            formatTimetableErrorMessage(error, "Failed to update timetable."),
-            "error",
-          );
+          const message = formatTimetableErrorMessage(error, "Failed to update timetable.");
+          const details = error.details || error.hint || error.message;
+          setTimetableModalFeedback("editTimetableFeedback", details && details !== message ? `${message}\nDatabase detail: ${details}` : message);
+          showToast(message, "error");
           return;
         }
 
@@ -2412,7 +2482,9 @@ function clearDraftStorage() {
         hideModal(getEl("editTimetableModal"));
         await loadTimetables();
       } catch (err) {
-        showToast("Unexpected error while updating timetable.", "error");
+        const message = `Could not update timetable: ${err?.message || err?.details || "Unknown database or network error."}`;
+        setTimetableModalFeedback("editTimetableFeedback", message);
+        showToast(message, "error");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;

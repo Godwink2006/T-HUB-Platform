@@ -311,6 +311,29 @@
   overflow-wrap: anywhere;
 }
 
+.modal-inline-feedback {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 15px;
+  color: #9f1239;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  white-space: pre-line;
+}
+
+.modal-inline-feedback[hidden] {
+  display: none;
+}
+
+.modal-inline-feedback.is-info {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+
 .modern-view-modal__content :is(
   .grade-table-card,
   .studentAttendance-table-card,
@@ -385,6 +408,111 @@
   font-size: 13px;
   padding: 12px 14px;
   vertical-align: middle;
+}
+
+@media (max-width: 768px) {
+  .modern-view-modal :is(
+    .grade-table-card,
+    .editGrade-table-card,
+    .enterGrade-table-card
+  ) {
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    width: 100%;
+  }
+
+  .modern-view-modal :is(
+    .grade-table-card,
+    .editGrade-table-card,
+    .enterGrade-table-card
+  ) table {
+    min-width: 0 !important;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .modern-view-modal :is(
+    .grade-table-card,
+    .editGrade-table-card,
+    .enterGrade-table-card
+  ) th:first-child,
+  .modern-view-modal :is(
+    .grade-table-card,
+    .editGrade-table-card,
+    .enterGrade-table-card
+  ) td:first-child {
+    white-space: normal;
+    width: 55%;
+  }
+
+  .modern-view-modal :is(
+    .grade-table-card,
+    .editGrade-table-card,
+    .enterGrade-table-card
+  ) th:last-child,
+  .modern-view-modal :is(
+    .grade-table-card,
+    .editGrade-table-card,
+    .enterGrade-table-card
+  ) td:last-child {
+    white-space: normal;
+    width: 45%;
+  }
+
+  .modern-view-modal :is(
+    .grade-table-card,
+    .editGrade-table-card,
+    .enterGrade-table-card
+  ) .app-person-cell,
+  .modern-view-modal :is(
+    .grade-table-card,
+    .editGrade-table-card,
+    .enterGrade-table-card
+  ) .app-person-meta {
+    min-width: 0;
+  }
+
+  .modern-view-modal .edit-score-input,
+  .modern-view-modal .student-score-input {
+    box-sizing: border-box;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .modern-view-modal .studentAttendance-table-card {
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    width: 100%;
+  }
+
+  .modern-view-modal .studentAttendance-table-card table {
+    min-width: 0 !important;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .modern-view-modal .studentAttendance-table-card th:first-child,
+  .modern-view-modal .studentAttendance-table-card td:first-child {
+    white-space: normal;
+    width: 55%;
+  }
+
+  .modern-view-modal .studentAttendance-table-card th:last-child,
+  .modern-view-modal .studentAttendance-table-card td:last-child {
+    white-space: normal;
+    width: 45%;
+  }
+
+  .modern-view-modal .studentAttendance-table-card .app-person-cell,
+  .modern-view-modal .studentAttendance-table-card .app-person-meta {
+    min-width: 0;
+  }
+
+  .modern-view-modal .studentAttendance-table-card .app-person-meta > span {
+    overflow-wrap: anywhere;
+  }
 }
 
 :is(

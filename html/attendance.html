@@ -158,15 +158,16 @@
       </main>
     </div>
 
-    <div id="attendanceModal" class="modal-attendance">
-      <div class="attendance-modal-content">
-        <div class="attendance-modal-header">
+    <div id="attendanceModal" class="modal-attendance modern-view-modal">
+      <div class="attendance-modal-content modern-view-modal__content">
+        <div class="attendance-modal-header modern-view-modal__header">
           <h2>Take Attendance</h2>
           <button id="closeAttendanceModal">&times;</button>
         </div>
 
-        <div class="attendance-modal-body">
+        <div class="attendance-modal-body modern-view-modal__body">
           <form id="attendanceForm">
+            <div id="attendanceSetupFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="form-grid">
               <div class="form-group">
                 <label for="attendanceClassSelect">Class *</label>
@@ -183,7 +184,7 @@
               </div>
             </div>
 
-            <div class="attendance-modal-footer">
+            <div class="attendance-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"
@@ -273,17 +274,18 @@
       </div>
     </div>
 
-    <div id="studentAttendanceModal" class="modal-studentAttendance">
-      <div class="studentAttendance-modal-content">
-        <div class="studentAttendance-modal-header">
+    <div id="studentAttendanceModal" class="modal-studentAttendance modern-view-modal">
+      <div class="studentAttendance-modal-content modern-view-modal__content">
+        <div class="studentAttendance-modal-header modern-view-modal__header">
           <h2>Take Attendance</h2>
           <button type="button" id="closeStudentAttendanceModal">
             &times;
           </button>
         </div>
 
-        <div class="studentAttendance-modal-body">
+        <div class="studentAttendance-modal-body modern-view-modal__body">
           <form id="studentAttendanceForm">
+            <div id="studentAttendanceFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="details-grid">
               <div class="details-item">
                 <label>Class</label>
@@ -331,7 +333,7 @@
               </table>
             </section>
 
-            <div class="studentAttendance-modal-footer">
+            <div class="studentAttendance-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"
@@ -349,28 +351,53 @@
       </div>
     </div>
 
-    <div id="editAttendanceModal" class="modal">
-      <div class="edit-draft-modal-content">
-        <div class="modal-header">
+    <div id="editAttendanceModal" class="modal modern-view-modal">
+      <div class="edit-draft-modal-content modern-view-modal__content">
+        <div class="modal-header modern-view-modal__header">
           <h2>Edit Drafted Attendance</h2>
           <button type="button" id="closeEditAttendanceModal" class="close-btn">
             &times;
           </button>
         </div>
 
-        <div class="modal-body">
+        <div class="modal-body modern-view-modal__body">
           <form id="editAttendanceForm">
-            <div class="form-group">
-              <label>Entered By</label>
-              <p id="editAttendanceCreator">Loading...</p>
-            </div>
-
-            <div class="form-group">
-              <label for="editWorkflowStatus"> Workflow Status </label>
-              <select id="editWorkflowStatus" class="form-control">
-                <option value="drafted">Drafted</option>
-                <option value="submitted">Submitted</option>
-              </select>
+            <div class="details-grid">
+              <div class="details-item">
+                <label>Class</label>
+                <p id="editAttendanceClass">Loading...</p>
+              </div>
+              <div class="details-item">
+                <label>Subject</label>
+                <p id="editAttendanceSubject">Loading...</p>
+              </div>
+              <div class="details-item">
+                <label>Academic Year</label>
+                <p id="editAttendanceYear">Loading...</p>
+              </div>
+              <div class="details-item">
+                <label>Semester</label>
+                <p id="editAttendanceTerm">Loading...</p>
+              </div>
+              <div class="details-item">
+                <label>Date</label>
+                <p id="editAttendanceDate">Loading...</p>
+              </div>
+              <div class="details-item">
+                <label>Assessment Period</label>
+                <p id="editAttendanceAssessment">Loading...</p>
+              </div>
+              <div class="details-item">
+                <label>Entered By</label>
+                <p id="editAttendanceCreator">Loading...</p>
+              </div>
+              <div class="details-item">
+                <label for="editWorkflowStatus">Workflow Status</label>
+                <select id="editWorkflowStatus" class="form-control">
+                  <option value="drafted">Drafted</option>
+                  <option value="submitted">Submitted</option>
+                </select>
+              </div>
             </div>
 
             <section class="studentAttendance-table-card">
@@ -385,15 +412,7 @@
               </table>
             </section>
 
-            <div
-              class="modal-footer"
-              style="
-                display: flex;
-                justify-content: flex-end;
-                gap: 10px;
-                margin-top: 15px;
-              "
-            >
+            <div class="view-modal-footer">
               <button
                 type="button"
                 id="cancelEditAttendanceModal"
@@ -405,7 +424,6 @@
                 type="submit"
                 id="saveEditAttendanceBtn"
                 class="save-btn"
-                style="padding: 8px 16px"
               >
                 Update Attendance
               </button>

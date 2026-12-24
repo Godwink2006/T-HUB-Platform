@@ -191,15 +191,16 @@
       </section>
     </div>
 
-    <div id="timetableModal" class="modal-timetable">
-      <div class="timetable-modal-content">
-        <div class="timetable-modal-header">
+    <div id="timetableModal" class="modal-timetable modern-view-modal">
+      <div class="timetable-modal-content modern-view-modal__content">
+        <div class="timetable-modal-header modern-view-modal__header">
           <h2>Create Timetable</h2>
           <button type="button" id="closeTimetableModal">&times;</button>
         </div>
 
-        <div class="timetable-modal-body">
-          <form id="timetableForm">
+        <div class="timetable-modal-body modern-view-modal__body">
+          <form id="timetableForm" novalidate>
+            <div id="createTimetableFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="details-grid">
               <div class="form-group">
                 <label for="timetableClassSelect">Class *</label>
@@ -260,7 +261,7 @@
               <i class="fa-solid fa-plus"></i> Add Lesson
             </button>
 
-            <div class="timetable-modal-footer">
+            <div class="timetable-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"
@@ -277,15 +278,16 @@
       </div>
     </div>
 
-    <div id="lessonModal" class="lesson-modal">
-      <div class="lesson-modal-content">
-        <div class="lesson-modal-header">
+    <div id="lessonModal" class="lesson-modal modern-view-modal">
+      <div class="lesson-modal-content modern-view-modal__content">
+        <div class="lesson-modal-header modern-view-modal__header">
           <h2>Add Lesson</h2>
           <button type="button" id="closeLessonModalHeaderBtn">&times;</button>
         </div>
 
-        <div class="lesson-modal-body">
+        <div class="lesson-modal-body modern-view-modal__body">
           <form id="addLessonForm">
+            <div id="addLessonFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="form-grid">
               <div class="form-group">
                 <label for="addLessonDay">Day *</label>
@@ -332,22 +334,14 @@
               </div>
 
               <div class="form-group">
-                <label
-                  style="
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 0.5rem;
-                    cursor: pointer;
-                    user-select: none;
-                  "
-                >
-                  <input type="checkbox" id="addLessonIsBreak" /> Is Break /
-                  Interval
+                <label class="lesson-break-toggle">
+                  <input type="checkbox" id="addLessonIsBreak" />
+                  <span>Is Break / Interval</span>
                 </label>
               </div>
             </div>
 
-            <div class="lesson-modal-footer">
+            <div class="lesson-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"
@@ -375,6 +369,7 @@
 
         <div class="edit-lesson-modal-body">
           <form id="editLessonForm">
+            <div id="editLessonFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="form-grid">
               <div class="form-group">
                 <label for="editLessonDay">Day *</label>
@@ -421,16 +416,9 @@
               </div>
 
               <div class="form-group">
-                <label
-                  style="
-                    display: flex;
-                    align-items: center;
-                    gap: 0.5rem;
-                    cursor: pointer;
-                  "
-                >
-                  <input type="checkbox" id="editLessonIsBreak" /> Is Break /
-                  Interval
+                <label class="lesson-break-toggle">
+                  <input type="checkbox" id="editLessonIsBreak" />
+                  <span>Is Break / Interval</span>
                 </label>
               </div>
             </div>
@@ -452,24 +440,25 @@
       </div>
     </div>
 
-    <div id="editTimetableModal" class="edit-modal-timetable">
-      <div class="edit-timetable-modal-content">
-        <div class="edit-timetable-modal-header">
+    <div id="editTimetableModal" class="edit-modal-timetable modern-view-modal">
+      <div class="edit-timetable-modal-content modern-view-modal__content">
+        <div class="edit-timetable-modal-header modern-view-modal__header">
           <h2>Edit Timetable</h2>
           <button type="button" id="closeEditTimetableModal">&times;</button>
         </div>
 
-        <div class="edit-timetable-modal-body">
+        <div class="edit-timetable-modal-body modern-view-modal__body">
           <form id="editTimetableForm">
+            <div id="editTimetableFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="details-grid">
               <div class="details-item">
                 <label>Class</label>
-                <span id="editModalClassName" class="read-only-field">--</span>
+                <p id="editModalClassName" class="read-only-field">--</p>
               </div>
 
               <div class="details-item">
                 <label>Academic Year</label>
-                <span id="editModalYearLabel" class="read-only-field">--</span>
+                <p id="editModalYearLabel" class="read-only-field">--</p>
               </div>
 
               <div class="form-group">
@@ -503,7 +492,7 @@
               <i class="fa-solid fa-plus"></i> Add Lesson
             </button>
 
-            <div class="edit-timetable-modal-footer">
+            <div class="edit-timetable-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"

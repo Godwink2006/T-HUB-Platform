@@ -763,8 +763,8 @@ tr {
     flex-direction: column;
     width: 100%;
     max-width: 95% !important;
-    height: auto;
-    max-height: 650px !important;
+    height: min(650px, calc(100dvh - 20px));
+    max-height: calc(100vh - 20px) !important;
     background: #ffffff;
     animation: modalShow 0.25s ease;
     overflow: hidden;
@@ -835,6 +835,12 @@ tr {
     background: #ffffff;
   }
 
+  .view-timetable-modal-footer {
+    position: static;
+    flex-shrink: 0;
+    margin-top: 16px;
+  }
+
   .timetable-table-card,
   .timetables-table-card,
   .edit-timetable-table-card {
@@ -882,6 +888,33 @@ tr {
     flex-shrink: 0;
   }
 
+  .timetable-modal-footer,
+  .edit-timetable-modal-footer,
+  .view-timetable-modal-footer,
+  .lesson-modal-footer,
+  .edit-lesson-modal-footer {
+    position: static;
+    bottom: auto;
+  }
+
+  .form-group .lesson-break-toggle {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    gap: 10px;
+    justify-content: flex-start;
+    margin: 0;
+    white-space: nowrap;
+    width: 100%;
+  }
+
+  .form-group .lesson-break-toggle input[type="checkbox"] {
+    flex: 0 0 auto;
+    height: 18px;
+    margin: 0;
+    width: 18px;
+  }
+
   .cancel-btn,
   .save-btn {
     flex: 1;
@@ -902,6 +935,31 @@ tr {
   .save-btn {
     background: #2563eb;
     color: #ffffff;
+  }
+
+  .modal-timetable.modern-view-modal,
+  .edit-modal-timetable.modern-view-modal,
+  .view-timetable-modal.modern-view-modal,
+  .lesson-modal.modern-view-modal,
+  .edit-lesson-modal.modern-view-modal {
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .modal-timetable .timetable-modal-content,
+  .edit-modal-timetable .edit-timetable-modal-content,
+  .view-timetable-modal .view-timetable-modal-content,
+  .lesson-modal .lesson-modal-content,
+  .edit-lesson-modal .edit-lesson-modal-content {
+    border-radius: 15px !important;
+    height: calc(100vh - 20px);
+    height: calc(100dvh - 20px);
+    margin: 0;
+    max-height: calc(100vh - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    max-width: 100% !important;
+    width: 100%;
   }
 }
 

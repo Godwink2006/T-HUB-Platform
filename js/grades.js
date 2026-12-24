@@ -498,6 +498,7 @@ async function loadAcademicContext() {
 
 async function handleLoadStudents(e) {
   if (e) e.preventDefault();
+  setGradeModalFeedback("gradeSetupFeedback");
 
   const loadBtn = document.getElementById("loadEnterGrade");
   const originalBtnText = loadBtn
@@ -513,7 +514,9 @@ async function handleLoadStudents(e) {
   );
 
   if (!classSelect || !classSelect.value || classSelect.value.trim() === "") {
-    showToast("Please select a Class.", "error");
+    const message = "Select a class before loading students.";
+    setGradeModalFeedback("gradeSetupFeedback", message);
+    showToast(message, "error");
     return;
   }
 
@@ -522,7 +525,9 @@ async function handleLoadStudents(e) {
     !subjectSelect.value ||
     subjectSelect.value.trim() === ""
   ) {
-    showToast("Please select a Subject.", "error");
+    const message = "Select a subject for this class before loading students.";
+    setGradeModalFeedback("gradeSetupFeedback", message);
+    showToast(message, "error");
     return;
   }
 
@@ -531,7 +536,9 @@ async function handleLoadStudents(e) {
     !categorySelect.value ||
     categorySelect.value.trim() === ""
   ) {
-    showToast("Please select an Assessment Category.", "error");
+    const message = "Select an assessment category before loading students.";
+    setGradeModalFeedback("gradeSetupFeedback", message);
+    showToast(message, "error");
     return;
   }
 
@@ -560,6 +567,13 @@ async function handleLoadStudents(e) {
     const assessmentId = selectedAssessment ? selectedAssessment.id : null;
     const assessmentName = selectedAssessment ? selectedAssessment.name : "";
 
+    if (!assessmentId) {
+      const message = "No active assessment period is available for this term. Create or activate an assessment period before entering grades.";
+      setGradeModalFeedback("gradeSetupFeedback", message);
+      showToast(message, "error");
+      return;
+    }
+
     const categoriesList =
       window.activeCategories || window.activeAssessmentCategories || [];
 
@@ -574,10 +588,9 @@ async function handleLoadStudents(e) {
       gradeCreatorMarkup = await getCurrentGradeActorMarkup(client);
     } catch (err) {
       console.error("Error loading grade creator identity:", err);
-      showToast(
-        "Unable to load your profile details. Please try again.",
-        "error",
-      );
+      const message = `Unable to load your profile details: ${err?.message || "Check your connection and sign-in, then try again."}`;
+      setGradeModalFeedback("gradeSetupFeedback", message);
+      showToast(message, "error");
       return;
     }
 
@@ -654,12 +667,15 @@ async function handleLoadStudents(e) {
     const enterGradeModal = document.getElementById("enterGradeModal");
 
     if (setupModal) closeModal(setupModal);
+    setGradeModalFeedback("enterGradeFeedback");
     if (enterGradeModal) openModal(enterGradeModal);
 
     await loadStudentRosterForGrades(classId, finalMaxMarks);
   } catch (err) {
     console.error("Error loading students:", err);
-    showToast("Error loading students: " + (err.message || err), "error");
+    const message = `Could not prepare the grade roster: ${err?.message || err?.details || "Unknown database or network error."}`;
+    setGradeModalFeedback("gradeSetupFeedback", message);
+    showToast(message, "error");
   } finally {
     if (loadBtn) {
       loadBtn.disabled = false;
@@ -670,22 +686,21 @@ async function handleLoadStudents(e) {
 
 async function handleSaveGrades(e) {
   if (e) e.preventDefault();
+  setGradeModalFeedback("enterGradeFeedback");
 
   const saveBtn = document.getElementById("saveGradesBtn");
 
   if (!currentGradeSession) {
-    showToast(
-      "No active grade session found. Please re-load students.",
-      "error",
-    );
+    const message = "No active grade session is available. Close this dialog and load the class roster again.";
+    setGradeModalFeedback("enterGradeFeedback", message);
+    showToast(message, "error");
     return;
   }
 
   if (!currentGradeSession.assessmentId) {
-    showToast(
-      "Active assessment period not found. Please refresh and try again.",
-      "error",
-    );
+    const message = "The active assessment period is missing. Refresh the page or choose an available period, then try again.";
+    setGradeModalFeedback("enterGradeFeedback", message);
+    showToast(message, "error");
     return;
   }
 
@@ -698,7 +713,7 @@ async function handleSaveGrades(e) {
 
   const scoreInputs = document.querySelectorAll(".student-score-input");
   const recordsPayload = [];
-  let maxExceeded = false;
+  const validationErrors = [];
 
   scoreInputs.forEach((input) => {
     const studentId = input.dataset.studentId;
@@ -706,12 +721,20 @@ async function handleSaveGrades(e) {
 
     if (rawVal !== "") {
       const score = Number(rawVal);
+      const studentName =
+        input.closest("tr")?.querySelector(".app-person-meta > span")?.textContent?.trim() || "Student";
 
-      if (
+      if (!Number.isFinite(score)) {
+        validationErrors.push(`${studentName}: enter a valid numeric score.`);
+        input.classList.add("is-invalid");
+      } else if (score < 0) {
+        validationErrors.push(`${studentName}: score cannot be below 0.`);
+        input.classList.add("is-invalid");
+      } else if (
         currentGradeSession.maxMarks !== null &&
         score > currentGradeSession.maxMarks
       ) {
-        maxExceeded = true;
+        validationErrors.push(`${studentName}: score cannot exceed ${currentGradeSession.maxMarks} marks.`);
         input.classList.add("is-invalid");
       } else {
         input.classList.remove("is-invalid");
@@ -724,16 +747,17 @@ async function handleSaveGrades(e) {
     }
   });
 
-  if (maxExceeded) {
-    showToast(
-      `Some scores exceed the maximum limit of ${currentGradeSession.maxMarks} marks.`,
-      "error",
-    );
+  if (validationErrors.length) {
+    const message = `Fix these score errors before saving:\n${validationErrors.slice(0, 5).join("\n")}${validationErrors.length > 5 ? `\n…and ${validationErrors.length - 5} more.` : ""}`;
+    setGradeModalFeedback("enterGradeFeedback", message);
+    showToast(message, "error");
     return;
   }
 
   if (recordsPayload.length === 0) {
-    showToast("Please enter at least one student score before saving.", "info");
+    const message = "Enter a score for at least one student before saving.";
+    setGradeModalFeedback("enterGradeFeedback", message, "info");
+    showToast(message, "info");
     return;
   }
 
@@ -777,12 +801,13 @@ async function handleSaveGrades(e) {
     console.error("Error saving grade session:", err);
 
     if (err.code === "23505" || err.message?.includes("already exists")) {
-      showToast(
-        "A grade session for this Subject, Category, and Period already exists!",
-        "error",
-      );
+      const message = "A grade session already exists for this subject, category, and assessment period. Open the existing record to edit it.";
+      setGradeModalFeedback("enterGradeFeedback", `${message}\nDatabase detail: ${err?.details || err?.message || "Duplicate grade session."}`);
+      showToast(message, "error");
     } else {
-      showToast(`Failed to save grades: ${err.message}`, "error");
+      const message = `Could not save grades: ${err?.message || err?.details || "Unknown database or network error."}${err?.code ? ` (code ${err.code})` : ""}`;
+      setGradeModalFeedback("enterGradeFeedback", message);
+      showToast(message, "error");
     }
   } finally {
     if (saveBtn) {
@@ -816,11 +841,13 @@ async function loadStudentRosterForGrades(classId, maxMarks = null) {
 
     if (studentErr) {
       console.error("Error fetching active students:", studentErr);
+      setGradeModalFeedback("enterGradeFeedback", `Could not load students for this class: ${studentErr.message || studentErr.details || "Database request failed."}`);
       tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding: 16px; color: #dc2626;">Error loading students: ${escapeHTML(studentErr.message)}</td></tr>`;
       return;
     }
 
     if (!activeStudents || activeStudents.length === 0) {
+      setGradeModalFeedback("enterGradeFeedback", "No active students were found for this class. Check the class enrollment before entering grades.");
       tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding: 16px; color: #dc2626;">No active students found for this class in database.</td></tr>`;
       return;
     }
@@ -886,6 +913,7 @@ async function loadStudentRosterForGrades(classId, maxMarks = null) {
     });
   } catch (err) {
     console.error("Roster exception for grades:", err);
+    setGradeModalFeedback("enterGradeFeedback", `Could not load the student roster: ${err?.message || err?.details || "Unknown database or network error."}`);
     tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding: 16px; color: #dc2626;">Failed to load roster.</td></tr>`;
   }
 }
@@ -1763,6 +1791,8 @@ async function handleEditGrades(gradeId) {
   const modal = document.getElementById("editGradeModal");
   if (!modal) return;
 
+  setGradeEditFeedback();
+
   currentEditGradeId = gradeId;
 
   const escapeHtml = (str) =>
@@ -1961,10 +1991,22 @@ async function handleEditGrades(gradeId) {
     }
   } catch (err) {
     console.error("Error opening edit modal:", err);
-    if (typeof showToast === "function")
-      showToast("Failed to load grade for editing", "error");
-    closeModal(modal);
+    const message = `Could not load this grade for editing: ${err?.message || err?.details || "Unknown database or network error."}`;
+    setGradeEditFeedback(message);
+    if (typeof showToast === "function") showToast(message, "error");
   }
+}
+
+function setGradeEditFeedback(message = "", type = "error") {
+  setGradeModalFeedback("editGradeFeedback", message, type);
+}
+
+function setGradeModalFeedback(elementId, message = "", type = "error") {
+  const panel = document.getElementById(elementId);
+  if (!panel) return;
+  panel.textContent = message;
+  panel.classList.toggle("is-info", type === "info");
+  panel.hidden = !message;
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -2110,6 +2152,7 @@ document
   .getElementById("editGradeForm")
   ?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    setGradeEditFeedback();
     if (!currentEditGradeId) return;
 
     const statusSelect = document.getElementById("editModalStatusSelect");
@@ -2121,17 +2164,39 @@ document
     let hasStatusChanged = currentStatus !== initialStatus;
     let hasScoresChanged = false;
 
-    const inputs = document.querySelectorAll(".edit-score-input");
+    const inputs = document.querySelectorAll("#editGradeForm .edit-score-input");
+    const validationErrors = [];
     inputs.forEach((input) => {
       const initialScore = input.dataset.initialValue ?? "";
       const currentScore = input.value.trim();
+
+      if (currentScore !== "") {
+        const score = Number(currentScore);
+        const studentName =
+          input.closest("tr")?.querySelector(".app-person-meta > span")?.textContent?.trim() || "Student";
+        const maximum = input.max === "" ? null : Number(input.max);
+        if (!Number.isFinite(score)) {
+          validationErrors.push(`${studentName}: enter a valid numeric score.`);
+        } else if (score < 0) {
+          validationErrors.push(`${studentName}: score cannot be below 0.`);
+        } else if (maximum !== null && score > maximum) {
+          validationErrors.push(`${studentName}: score cannot exceed ${maximum} marks.`);
+        }
+      }
 
       if (initialScore !== currentScore) {
         hasScoresChanged = true;
       }
     });
 
+    if (validationErrors.length) {
+      const message = `Fix these score errors before updating:\n${validationErrors.slice(0, 5).join("\n")}${validationErrors.length > 5 ? `\n…and ${validationErrors.length - 5} more.` : ""}`;
+      setGradeEditFeedback(message);
+      return;
+    }
+
     if (!hasStatusChanged && !hasScoresChanged) {
+      setGradeEditFeedback("No changes detected. Update a score or workflow status before saving.", "info");
       if (typeof showToast === "function") {
         showToast("No changes detected.", "info");
       }
@@ -2197,6 +2262,7 @@ document
 
     } catch (err) {
       console.error("Error saving updated grades:", err);
+      setGradeEditFeedback(`Could not update grades: ${err?.message || err?.details || "Unknown database or network error."}${err?.code ? ` (code ${err.code})` : ""}`);
       if (typeof showToast === "function") {
         showToast(`Update failed: ${err.message}`, "error");
       }

@@ -148,6 +148,14 @@ async function loadAcademicContext() {
   }
 }
 
+function setAttendanceModalFeedback(elementId, message = "", type = "error") {
+  const panel = document.getElementById(elementId);
+  if (!panel) return;
+  panel.textContent = message;
+  panel.classList.toggle("is-info", type === "info");
+  panel.hidden = !message;
+}
+
 function initAttendanceModalLogic() {
   const classSelect = document.getElementById("attendanceClassSelect");
   const periodSelect = document.getElementById("attendancePeriodSelect");
@@ -160,6 +168,7 @@ function initAttendanceModalLogic() {
   });
 
   loadStudentsBtn?.addEventListener("click", async () => {
+    setAttendanceModalFeedback("attendanceSetupFeedback");
     const classId = classSelect.value;
     const className = classSelect.options[classSelect.selectedIndex]?.text;
     const selectedLessonValue = periodSelect.value;
@@ -171,7 +180,10 @@ function initAttendanceModalLogic() {
     const periodId = selectedLesson?.period_id || selectedLessonValue;
 
     if (!classId || !periodId) {
-      showToast("Please select both Class and Period.", "error");
+      const missing = [!classId && "Class", !periodId && "Period"].filter(Boolean);
+      const message = `Select a ${missing.join(" and ")} before loading students.`;
+      setAttendanceModalFeedback("attendanceSetupFeedback", message);
+      showToast(message, "error");
       return;
     }
 
@@ -266,7 +278,9 @@ function initAttendanceModalLogic() {
       });
     } catch (err) {
       console.error("Error loading students for attendance:", err);
-      showToast(err.message || "Failed to load students.", "error");
+      const message = `Could not load students for this attendance session: ${err?.message || err?.details || "Unknown database or network error."}`;
+      setAttendanceModalFeedback("attendanceSetupFeedback", message);
+      showToast(message, "error");
     } finally {
       loadStudentsBtn.disabled = false;
       loadStudentsBtn.textContent = origBtnText;
@@ -357,23 +371,25 @@ async function populateClassOptions() {
         addBtn.disabled = true;
         addBtn.title = "No active class assignments";
       }
-      showToast(
-        role === "admin"
-          ? "No classes are available for your school."
-          : "You do not have any active class assignments.",
-        "warning",
-      );
+      const message = role === "admin"
+        ? "No classes are available for your school. Add or activate a class before taking attendance."
+        : "You do not have any active class assignments. Ask an administrator to assign you to a class before taking attendance.";
+      setAttendanceModalFeedback("attendanceSetupFeedback", message);
+      showToast(message, "warning");
     } else {
       classSelect.disabled = false;
     }
   } catch (error) {
     currentAttendanceProfile = null;
     console.error("Error fetching attendance classes:", error);
-    showToast(error.message || "Could not load classes for attendance.", "error");
+    const message = `Could not load classes for attendance: ${error?.message || error?.details || "Unknown database or network error."}`;
+    setAttendanceModalFeedback("attendanceSetupFeedback", message);
+    showToast(message, "error");
   }
 }
 
 async function handleClassSelectChange(classId) {
+  setAttendanceModalFeedback("attendanceSetupFeedback");
   const periodSelect = document.getElementById("attendancePeriodSelect");
   if (!periodSelect) return;
 
@@ -434,6 +450,7 @@ async function handleClassSelectChange(classId) {
       } else {
         periodSelect.innerHTML = `<option value="">No active timetable for this class</option>`;
         periodSelect.disabled = true;
+        setAttendanceModalFeedback("attendanceSetupFeedback", "This class has no active timetable for the current academic year. Ask an administrator to set one up before taking attendance.");
       }
       return;
     }
@@ -449,6 +466,7 @@ async function handleClassSelectChange(classId) {
 
     if (lError) {
       console.error("Timetable query error:", lError);
+      setAttendanceModalFeedback("attendanceSetupFeedback", `Could not load today's timetable lessons: ${lError.message || lError.details || "Database request failed."}`);
       if (isAdmin) {
         await loadDefaultPeriods(periodSelect);
       } else {
@@ -467,6 +485,7 @@ async function handleClassSelectChange(classId) {
       } else {
         periodSelect.innerHTML = `<option value="">No active lessons scheduled for today</option>`;
         periodSelect.disabled = true;
+        setAttendanceModalFeedback("attendanceSetupFeedback", "No active lessons are scheduled for this class today. Choose another class or ask an administrator to check the timetable.");
       }
       return;
     }
@@ -529,6 +548,7 @@ async function handleClassSelectChange(classId) {
     periodSelect.disabled = false;
   } catch (err) {
     console.error("Error in handleClassSelectChange:", err);
+    setAttendanceModalFeedback("attendanceSetupFeedback", `Could not load periods for this class: ${err?.message || err?.details || "Unknown database or network error."}`);
     await loadDefaultPeriods(periodSelect);
   }
 }
@@ -578,6 +598,7 @@ async function openStudentAttendanceModal(sessionData) {
   currentAttendanceSession = { ...currentAttendanceSession, ...sessionData };
 
   const modal = document.getElementById("studentAttendanceModal");
+  setAttendanceModalFeedback("studentAttendanceFeedback");
 
   const elClass = document.getElementById("stModalClassName");
   const elSubject = document.getElementById("stModalSubjectName");
@@ -626,11 +647,13 @@ async function loadRosterIntoModal(classId) {
 
     if (studentErr) {
       console.error("Error fetching active students:", studentErr);
+      setAttendanceModalFeedback("studentAttendanceFeedback", `Could not load this class roster: ${studentErr.message || studentErr.details || "Database request failed."}`);
       tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding: 12px; color: #dc2626;">Error loading students: ${escapeHtml(studentErr.message)}</td></tr>`;
       return;
     }
 
     if (!activeStudents || activeStudents.length === 0) {
+      setAttendanceModalFeedback("studentAttendanceFeedback", "No active students were found for this class. Check enrollment or select a different class.");
       tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding: 12px; color: #dc2626;">No active students found for this class.</td></tr>`;
       return;
     }
@@ -682,11 +705,13 @@ async function loadRosterIntoModal(classId) {
     });
   } catch (err) {
     console.error("Roster exception:", err);
+    setAttendanceModalFeedback("studentAttendanceFeedback", `Could not load this class roster: ${err?.message || err?.details || "Unknown database or network error."}`);
     tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding: 12px; color: #dc2626;">Failed to load roster.</td></tr>`;
   }
 }
 
 async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
+  setAttendanceModalFeedback("studentAttendanceFeedback");
   const saveBtn = document.querySelector(
     "#studentAttendanceForm button[type='submit']",
   );
@@ -701,10 +726,18 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
 
   try {
     const activeContext = currentAttendanceSession;
+    if (!activeContext?.classId) {
+      const message = "Attendance class details are missing. Close this dialog and load the class roster again.";
+      setAttendanceModalFeedback("studentAttendanceFeedback", message);
+      showToast(message, "error");
+      return;
+    }
     const user = (await supabaseClient.auth.getUser()).data?.user;
 
     if (!user) {
-      showToast("Session expired. Please log in again.", "error");
+      const message = "Your sign-in session expired. Sign in again, then reopen attendance.";
+      setAttendanceModalFeedback("studentAttendanceFeedback", message);
+      showToast(message, "error");
       return;
     }
 
@@ -727,7 +760,9 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
     }
 
     if (!schoolId) {
-      showToast("Error: Your profile is missing a school_id.", "error");
+      const message = "Your profile is missing a school ID. Contact your school administrator before saving attendance.";
+      setAttendanceModalFeedback("studentAttendanceFeedback", message);
+      showToast(message, "error");
       return;
     }
 
@@ -749,7 +784,9 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
     }
 
     if (!academicYearId) {
-      showToast("Error: No Active academic year found in database.", "error");
+      const message = "No active academic year was found for this school. Activate an academic year before saving attendance.";
+      setAttendanceModalFeedback("studentAttendanceFeedback", message);
+      showToast(message, "error");
       return;
     }
 
@@ -768,7 +805,9 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
     }
 
     if (!termId) {
-      showToast("Error: No Active term found in database.", "error");
+      const message = "No active semester or term was found for this academic year. Activate a term before saving attendance.";
+      setAttendanceModalFeedback("studentAttendanceFeedback", message);
+      showToast(message, "error");
       return;
     }
 
@@ -790,17 +829,27 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
     }
 
     if (!assessmentId) {
-      showToast(
-        "Error: No Active assessment period found in database.",
-        "error",
-      );
+      const message = "No active assessment period was found for this term. Set up an active assessment period before saving attendance.";
+      setAttendanceModalFeedback("studentAttendanceFeedback", message);
+      showToast(message, "error");
       return;
     }
 
     const statusDropdowns = document.querySelectorAll(
-      ".attendance-status-dropdown",
+      "#studentAttendanceForm .attendance-status-dropdown",
     );
     const recordsPayload = [];
+    const invalidStatus = [...statusDropdowns].find(
+      (dropdown) => !["present", "absent"].includes(dropdown.value),
+    );
+    if (invalidStatus) {
+      const studentName =
+        invalidStatus.closest("tr")?.querySelector(".app-person-meta > span")?.textContent?.trim() || "A student";
+      const message = `${studentName} has an invalid attendance status. Choose Present or Absent before saving.`;
+      setAttendanceModalFeedback("studentAttendanceFeedback", message);
+      showToast(message, "error");
+      return;
+    }
 
     statusDropdowns.forEach((dropdown) => {
       const studentId = dropdown.getAttribute("data-student-id");
@@ -815,7 +864,9 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
     });
 
     if (recordsPayload.length === 0) {
-      showToast("No student statuses to save.", "error");
+      const message = "No student attendance statuses are available to save. Reload the class roster and try again.";
+      setAttendanceModalFeedback("studentAttendanceFeedback", message);
+      showToast(message, "error");
       return;
     }
 
@@ -836,7 +887,10 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
       });
 
     if (rpcError) {
-      showToast(formatAttendanceSaveError(rpcError, "save"), "error");
+      const message = formatAttendanceSaveError(rpcError, "save");
+      const details = rpcError.details || rpcError.hint || rpcError.message;
+      setAttendanceModalFeedback("studentAttendanceFeedback", details && details !== message ? `${message}\nDatabase detail: ${details}` : message);
+      showToast(message, "error");
       return;
     }
 
@@ -849,7 +903,9 @@ async function handleSaveAttendance(passedWorkflowStatus = "submitted") {
 
     if (savedId) await refreshAttendanceTableRecord(savedId);
   } catch (err) {
-    showToast(formatAttendanceSaveError(err, "save"), "error");
+    const message = formatAttendanceSaveError(err, "save");
+    setAttendanceModalFeedback("studentAttendanceFeedback", `${message}${err?.details || err?.hint ? `\nDetails: ${err.details || err.hint}` : ""}`);
+    showToast(message, "error");
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
@@ -893,6 +949,8 @@ function formatAttendanceSaveError(error, action = "save") {
 }
 
 function resetAttendanceModal() {
+  setAttendanceModalFeedback("attendanceSetupFeedback");
+  setAttendanceModalFeedback("studentAttendanceFeedback");
   document.getElementById("attendanceForm")?.reset();
   const periodSelect = document.getElementById("attendancePeriodSelect");
   if (periodSelect) periodSelect.disabled = true;
@@ -2578,10 +2636,20 @@ async function openEditAttendanceModal(attendanceId) {
   const tbody = document.getElementById("editAttendanceRosterBody");
   const workflowSelect = document.getElementById("editWorkflowStatus");
   const creatorElement = document.getElementById("editAttendanceCreator");
+  const classElement = document.getElementById("editAttendanceClass");
+  const subjectElement = document.getElementById("editAttendanceSubject");
+  const yearElement = document.getElementById("editAttendanceYear");
+  const termElement = document.getElementById("editAttendanceTerm");
+  const dateElement = document.getElementById("editAttendanceDate");
+  const assessmentElement = document.getElementById("editAttendanceAssessment");
 
   if (!modal || !attendanceId) return;
   currentEditingAttendanceId = attendanceId;
 
+  [classElement, subjectElement, yearElement, termElement, dateElement, assessmentElement]
+    .forEach((element) => {
+      if (element) element.textContent = "Loading...";
+    });
   if (creatorElement) creatorElement.textContent = "Loading...";
   if (tbody) {
     tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding: 12px;">Loading...</td></tr>`;
@@ -2593,7 +2661,16 @@ async function openEditAttendanceModal(attendanceId) {
     const { data: attendance, error: parentErr } = await supabaseClient
       .from("attendance")
       .select(
-        "status, profiles:teacher_id(full_name, photo_url, teachers(staff_id))",
+        `
+        date,
+        status,
+        classes(name),
+        subjects(name),
+        academic_years(year_label),
+        terms(name),
+        assessments(name),
+        profiles:teacher_id(full_name, photo_url, teachers(staff_id))
+      `,
       )
       .eq("id", attendanceId)
       .single();
@@ -2603,6 +2680,13 @@ async function openEditAttendanceModal(attendanceId) {
       closeModal(modal);
       return;
     }
+
+    if (classElement) classElement.textContent = attendance.classes?.name || "N/A";
+    if (subjectElement) subjectElement.textContent = attendance.subjects?.name || "General";
+    if (yearElement) yearElement.textContent = attendance.academic_years?.year_label || "N/A";
+    if (termElement) termElement.textContent = attendance.terms?.name || "N/A";
+    if (dateElement) dateElement.textContent = formatDate(attendance.date);
+    if (assessmentElement) assessmentElement.textContent = attendance.assessments?.name || "General";
 
     if (creatorElement) {
       const creator = attendance.profiles;

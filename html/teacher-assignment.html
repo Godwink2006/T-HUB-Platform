@@ -208,15 +208,16 @@
       </section>
     </div>
 
-    <div id="assignModal" class="modal-assign" style="display: none">
-      <div class="assign-modal-content">
-        <div class="assign-modal-header">
+    <div id="assignModal" class="modal-assign modern-view-modal" style="display: none">
+      <div class="assign-modal-content modern-view-modal__content">
+        <div class="assign-modal-header modern-view-modal__header">
           <h2>Assign Teacher</h2>
           <button id="closeAssignModal" type="button">&times;</button>
         </div>
 
-        <div class="assign-modal-body">
-          <form id="assignForm">
+        <div class="assign-modal-body modern-view-modal__body">
+          <form id="assignForm" novalidate>
+            <div id="assignFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="form-grid">
               <div class="form-group">
                 <label for="assignTeacherId">Teacher *</label>
@@ -281,7 +282,7 @@
               </div>
             </div>
 
-            <div class="assign-modal-footer">
+            <div class="assign-modal-footer view-modal-footer">
               <button type="button" class="cancel-btn" id="cancelAssignModal">
                 Cancel
               </button>
@@ -292,16 +293,25 @@
       </div>
     </div>
 
-    <div id="editAssignModal" class="edit-modal-assign" style="display: none">
-      <div class="edit-assign-modal-content">
-        <div class="edit-assign-modal-header">
+    <div id="editAssignModal" class="edit-modal-assign modern-view-modal" style="display: none">
+      <div class="edit-assign-modal-content modern-view-modal__content">
+        <div class="edit-assign-modal-header modern-view-modal__header">
           <h2>Edit Assign Teacher</h2>
           <button id="closeEditAssignModal" type="button">&times;</button>
         </div>
 
-        <div class="edit-assign-modal-body">
+        <div class="edit-assign-modal-body modern-view-modal__body">
           <form id="editAssignForm">
             <input type="hidden" id="editAssignmentId" />
+
+            <div class="details-grid">
+              <div class="details-item"><label>Teacher</label><p id="editAssignmentTeacher">Loading...</p></div>
+              <div class="details-item"><label>Subject</label><p id="editAssignmentSubject">Loading...</p></div>
+              <div class="details-item"><label>Class</label><p id="editAssignmentClass">Loading...</p></div>
+              <div class="details-item"><label>Academic Year</label><p id="editAssignmentYear">Loading...</p></div>
+            </div>
+
+            <div id="editAssignmentFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
 
             <div class="form-grid">
               <div class="form-group">
@@ -335,7 +345,7 @@
               </div>
             </div>
 
-            <div class="edit-assign-modal-footer">
+            <div class="edit-assign-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"

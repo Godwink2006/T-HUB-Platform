@@ -150,15 +150,16 @@
       </div>
     </main>
 
-    <div id="gradeModal" class="modal-grade">
-      <div class="grade-modal-content">
-        <div class="grade-modal-header">
+    <div id="gradeModal" class="modal-grade modern-view-modal">
+      <div class="grade-modal-content modern-view-modal__content">
+        <div class="grade-modal-header modern-view-modal__header">
           <h2>Enter Grades</h2>
 
           <button id="closeGradeModal">&times;</button>
         </div>
-        <div class="grade-modal-body">
+        <div class="grade-modal-body modern-view-modal__body">
           <form id="gradeForm">
+            <div id="gradeSetupFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="form-grid">
               <div class="form-group">
                 <label>Class *</label>
@@ -177,12 +178,12 @@
               <div class="form-group">
                 <label>Assessment Category *</label>
                 <select id="gradeAssessmentCategorySelect">
-                  <option>Select Assessment</option>
+                  <option value="">Select Assessment</option>
                 </select>
               </div>
             </div>
 
-            <div class="grade-modal-footer">
+            <div class="grade-modal-footer view-modal-footer">
               <button type="button" class="cancel-btn" id="cancelGradeModal">
                 Cancel
               </button>
@@ -264,14 +265,15 @@
       </div>
     </div>
 
-    <div id="editGradeModal" class="modal-editGrade" style="display: none">
-      <div class="editGrade-modal-content">
-        <div class="editGrade-modal-header">
+    <div id="editGradeModal" class="modal-editGrade modern-view-modal" style="display: none">
+      <div class="editGrade-modal-content modern-view-modal__content">
+        <div class="editGrade-modal-header modern-view-modal__header">
           <h2>Edit Grades</h2>
           <button type="button" id="closeEditGradeModal">&times;</button>
         </div>
 
-        <div class="editGrade-modal-body">
+        <div class="editGrade-modal-body modern-view-modal__body">
+          <div id="editGradeFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
           <div class="details-grid">
             <div class="details-item">
               <label>Class</label>
@@ -352,7 +354,7 @@
               </table>
             </section>
 
-            <div class="editGrade-modal-footer">
+            <div class="editGrade-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"
@@ -367,14 +369,15 @@
       </div>
     </div>
 
-    <div id="enterGradeModal" class="modal-enterGrade">
-      <div class="enterGrade-modal-content">
-        <div class="enterGrade-modal-header">
+    <div id="enterGradeModal" class="modal-enterGrade modern-view-modal">
+      <div class="enterGrade-modal-content modern-view-modal__content">
+        <div class="enterGrade-modal-header modern-view-modal__header">
           <h2>Enter Grades</h2>
           <button id="closeEnterGradeModal">&times;</button>
         </div>
 
-        <div class="enterGrade-modal-body">
+        <div class="enterGrade-modal-body modern-view-modal__body">
+          <div id="enterGradeFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
           <div class="details-grid">
             <div class="details-item">
               <label>Academic Year</label>
@@ -440,7 +443,7 @@
               </table>
             </section>
 
-            <div class="enterGrade-modal-footer">
+            <div class="enterGrade-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"

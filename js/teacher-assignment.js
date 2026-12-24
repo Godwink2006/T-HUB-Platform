@@ -420,11 +420,15 @@ async function loadFormDropdowns() {
 async function handleCreateAssignment(e) {
   e.preventDefault();
 
+  setAssignmentCreateFeedback();
+
   const form = e.target;
   const saveBtn = form.querySelector("button[type='submit']");
 
   if (!window.supabaseClient) {
-    showTeacherAssignmentError(new Error("Supabase client is unavailable"), "create");
+    setAssignmentCreateFeedback(
+      showTeacherAssignmentError(new Error("Supabase client is unavailable"), "create"),
+    );
     return;
   }
 
@@ -438,7 +442,15 @@ async function handleCreateAssignment(e) {
   const description = document.getElementById("assignDescription").value.trim();
 
   if (!teacherId || !subjectId || !classId || !academicYearId) {
-    showToast("Please fill out all required fields.", "error");
+    const missing = [
+      !teacherId && "Teacher",
+      !subjectId && "Subject",
+      !classId && "Class",
+      !academicYearId && "Academic Year",
+    ].filter(Boolean);
+    const message = `Choose the required ${missing.join(", ")} ${missing.length === 1 ? "value" : "values"} before saving.`;
+    setAssignmentCreateFeedback(message);
+    showToast(message, "error");
     return;
   }
 
@@ -454,7 +466,9 @@ async function handleCreateAssignment(e) {
     } = await window.supabaseClient.auth.getUser();
     if (authError) throw authError;
     if (!user) {
-      showToast("Your session has expired. Sign in again, then retry.", "error");
+      const message = "Your session has expired. Sign in again, then retry.";
+      setAssignmentCreateFeedback(message);
+      showToast(message, "error");
       return;
     }
 
@@ -465,7 +479,9 @@ async function handleCreateAssignment(e) {
       .maybeSingle();
     if (profileError) throw profileError;
     if (!profile?.school_id) {
-      showToast("Your school profile could not be found. Contact your school administrator.", "error");
+      const message = "Your school profile could not be found. Contact your school administrator.";
+      setAssignmentCreateFeedback(message);
+      showToast(message, "error");
       return;
     }
 
@@ -517,10 +533,9 @@ async function handleCreateAssignment(e) {
         const constraintName = error.details || error.message || "";
 
         if (constraintName.includes("idx_unique_class_teacher_per_class")) {
-          showToast(
-            "This class already has a class teacher for the selected academic year.",
-            "error",
-          );
+          const message = "This class already has a class teacher for the selected academic year. Review that assignment or choose a different class/year.";
+          setAssignmentCreateFeedback(message);
+          showToast(message, "error");
           return;
         }
       }
@@ -531,7 +546,7 @@ async function handleCreateAssignment(e) {
     addAssignmentToCurrentList(newAssignment);
     showToast("Teacher assignment added successfully!", "success");
   } catch (err) {
-    showTeacherAssignmentError(err, "create");
+    setAssignmentCreateFeedback(showTeacherAssignmentError(err, "create"));
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
@@ -549,7 +564,9 @@ async function validateTeacherAssignment({
 }) {
   const client = window.supabaseClient;
   if (!client) {
-    showTeacherAssignmentError(new Error("Supabase client is unavailable"), "create");
+    setAssignmentCreateFeedback(
+      showTeacherAssignmentError(new Error("Supabase client is unavailable"), "create"),
+    );
     return false;
   }
 
@@ -567,17 +584,16 @@ async function validateTeacherAssignment({
   const { data: existing, error } = await query;
 
   if (error) {
-    showTeacherAssignmentError(error, "create");
+    setAssignmentCreateFeedback(showTeacherAssignmentError(error, "create"));
     return false;
   }
 
   if (existing && existing.length > 0) {
     const assignedTeacher =
       existing[0].profiles?.full_name || "Another teacher";
-    showToast(
-      `${assignedTeacher} is already assigned to teach this subject for the selected class and academic year.`,
-      "error",
-    );
+    const message = `${assignedTeacher} is already assigned to teach this subject for the selected class and academic year. Choose another teacher or review the existing assignment.`;
+    setAssignmentCreateFeedback(message);
+    showToast(message, "error");
     return false;
   }
 
@@ -586,6 +602,22 @@ async function validateTeacherAssignment({
 
 let originalEditData = null;
 
+function setAssignmentEditFeedback(message = "", type = "error") {
+  const panel = document.getElementById("editAssignmentFeedback");
+  if (!panel) return;
+  panel.textContent = message;
+  panel.classList.toggle("is-info", type === "info");
+  panel.hidden = !message;
+}
+
+function setAssignmentCreateFeedback(message = "", type = "error") {
+  const panel = document.getElementById("assignFeedback");
+  if (!panel) return;
+  panel.textContent = message;
+  panel.classList.toggle("is-info", type === "info");
+  panel.hidden = !message;
+}
+
 async function openEditModal(assignmentId) {
   const editModal = document.getElementById("editAssignModal");
   if (!editModal || !assignmentId) {
@@ -593,19 +625,42 @@ async function openEditModal(assignmentId) {
     return;
   }
 
+  setAssignmentEditFeedback();
+  ["editAssignmentTeacher", "editAssignmentSubject", "editAssignmentClass", "editAssignmentYear"]
+    .forEach((id) => {
+      const element = document.getElementById(id);
+      if (element) element.textContent = "Loading...";
+    });
+  editModal.style.display = "flex";
+  document.body.style.overflow = "hidden";
+
   try {
     if (!window.supabaseClient) throw new Error("Supabase client is unavailable");
     const { data: assign, error } = await window.supabaseClient
       .from("teacher_assignments")
-      .select("id, is_class_teacher, status, description")
+      .select(`
+        id, is_class_teacher, status, description,
+        profiles!teacher_id ( full_name, teachers ( staff_id ) ),
+        subjects ( name ), classes ( name ), academic_years ( year_label )
+      `)
       .eq("id", assignmentId)
       .maybeSingle();
 
     if (error) throw error;
     if (!assign) {
-      showToast(teacherAssignmentErrorMessage({ code: "PGRST116" }, "view"), "error");
+      const message = teacherAssignmentErrorMessage({ code: "PGRST116" }, "view");
+      setAssignmentEditFeedback(message);
+      showToast(message, "error");
       return;
     }
+
+    const staffId = assign.profiles?.teachers?.staff_id;
+    document.getElementById("editAssignmentTeacher").textContent = staffId
+      ? `${assign.profiles?.full_name || "N/A"} · Staff ID: ${staffId}`
+      : assign.profiles?.full_name || "N/A";
+    document.getElementById("editAssignmentSubject").textContent = assign.subjects?.name || "N/A";
+    document.getElementById("editAssignmentClass").textContent = assign.classes?.name || "N/A";
+    document.getElementById("editAssignmentYear").textContent = assign.academic_years?.year_label || "N/A";
 
     originalEditData = {
       is_class_teacher: assign.is_class_teacher,
@@ -641,10 +696,8 @@ async function openEditModal(assignmentId) {
     if (descriptionTextarea)
       descriptionTextarea.value = assign.description || "";
 
-    editModal.style.display = "flex";
-    document.body.style.overflow = "hidden";
   } catch (err) {
-    showTeacherAssignmentError(err, "view");
+    setAssignmentEditFeedback(showTeacherAssignmentError(err, "view"));
   }
 }
 
@@ -654,9 +707,12 @@ async function handleUpdateAssignment(e) {
   const form = e.target;
   const updateBtn = form.querySelector("button[type='submit']");
   const assignmentId = document.getElementById("editAssignmentId")?.value;
+  setAssignmentEditFeedback();
 
   if (!assignmentId || !originalEditData) {
-    showToast("Assignment details are missing. Close this form, refresh the list, and try again.", "error");
+    const message = "Assignment details are missing. Close this form, refresh the list, and try again.";
+    setAssignmentEditFeedback(message);
+    showToast(message, "error");
     return;
   }
 
@@ -679,7 +735,16 @@ async function handleUpdateAssignment(e) {
     : "";
 
   if (!classTeacherSelect || !statusSelect || !descriptionTextarea) {
-    showToast("The assignment form could not be read. Close it and try again.", "error");
+    const message = "The assignment form could not be read. Close it and try again.";
+    setAssignmentEditFeedback(message);
+    showToast(message, "error");
+    return;
+  }
+
+  if (!['true', 'false'].includes(classTeacherSelect.value) || !['active', 'inactive'].includes(currentStatus)) {
+    const message = "Choose a valid Class Teacher value and assignment status before updating.";
+    setAssignmentEditFeedback(message);
+    showToast(message, "error");
     return;
   }
 
@@ -689,6 +754,7 @@ async function handleUpdateAssignment(e) {
     currentDescription !== originalEditData.description;
 
   if (!hasChanges) {
+    setAssignmentEditFeedback("No changes detected. Change the class teacher setting, status, or description before updating.", "info");
     showToast("No changes detected.", "info");
     return;
   }
@@ -721,7 +787,7 @@ async function handleUpdateAssignment(e) {
     closeModal(document.getElementById("editAssignModal"));
     showToast("Teacher assignment updated successfully!", "success");
   } catch (err) {
-    showTeacherAssignmentError(err, "update");
+    setAssignmentEditFeedback(showTeacherAssignmentError(err, "update"));
   } finally {
     if (updateBtn) {
       updateBtn.disabled = false;
@@ -776,6 +842,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (openBtn) {
     openBtn.addEventListener("click", () => {
+      setAssignmentCreateFeedback();
       openModal(assignModal);
       if (!assignmentDropdownsLoaded) loadFormDropdowns();
     });
