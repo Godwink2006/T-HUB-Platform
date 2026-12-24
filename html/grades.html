@@ -118,6 +118,11 @@
       </section>
 
       <section class="grade-table-card">
+        <div class="bulk-status-toolbar" id="gradesBulkToolbar" hidden>
+          <label class="bulk-select-all"><input type="checkbox" id="selectAllDraftGrades" /> Select visible drafts</label>
+          <span id="gradesBulkSelectionCount" aria-live="polite">0 selected</span>
+          <button type="button" class="bulk-submit-btn" id="submitSelectedGrades">Submit selected</button>
+        </div>
         <div id="gradesTableLoading" class="grades-table-loading" role="status" aria-live="polite" hidden>
           <span class="grades-loading-spinner" aria-hidden="true"></span>
           <span>Loading grade records…</span>
@@ -125,6 +130,7 @@
         <table class="grades-table">
           <thead>
             <tr>
+              <th class="bulk-select-column"><input type="checkbox" id="selectAllDraftGradesHeader" aria-label="Select visible drafted grades" /></th>
               <th>Assessment Category</th>
               <th>Class</th>
               <th>Subject</th>

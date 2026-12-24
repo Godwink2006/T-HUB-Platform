@@ -67,18 +67,26 @@ Deno.serve(async (request) => {
     return json({ skipped: true, reason: "Notification has no recipient or title" });
   }
 
-  // Notifications addressed to a student also reach their active linked parents.
-  // Parent pushes are generic and open the parent dashboard; no parent inbox row
-  // is needed. The database lookup runs here with the service-role client so the
-  // browser never needs permission to enumerate parent links.
-  const { data: parentLinks, error: parentLinksError } = await adminClient
-    .from("parent_student_links")
-    .select("parent_user_id")
-    .eq("student_id", notification.user_id)
-    .eq("status", "active");
-  if (parentLinksError) {
-    console.error("Could not load linked parents:", parentLinksError.message);
-    return json({ error: "Could not load linked parents" }, 500);
+  const normalizedType = String(notification.type || "").trim().toLowerCase();
+  const isBulkStudentSummary = [
+    "attendance_bulk_student_summary",
+    "academic_bulk_student_summary",
+  ].includes(normalizedType);
+
+  // Bulk submissions create their own one-per-parent summary notification.
+  // Skip the usual student-to-parent fan-out for those student notifications.
+  let parentLinks: { parent_user_id: string }[] = [];
+  if (!isBulkStudentSummary) {
+    const { data, error: parentLinksError } = await adminClient
+      .from("parent_student_links")
+      .select("parent_user_id")
+      .eq("student_id", notification.user_id)
+      .eq("status", "active");
+    if (parentLinksError) {
+      console.error("Could not load linked parents:", parentLinksError.message);
+      return json({ error: "Could not load linked parents" }, 500);
+    }
+    parentLinks = data || [];
   }
 
   const parentUserIds = [...new Set((parentLinks || []).map((link) => link.parent_user_id))];
@@ -130,8 +138,10 @@ Deno.serve(async (request) => {
     { category: string; parentTitle: string }
   > = {
     academic: { category: "grade", parentTitle: "Grade Update" },
+    academic_bulk_student_summary: { category: "grade", parentTitle: "Grade Update" },
     enrollment: { category: "enrollment", parentTitle: "Enrollment Update" },
     attendance: { category: "attendance", parentTitle: "Attendance Update" },
+    attendance_bulk_student_summary: { category: "attendance", parentTitle: "Attendance Update" },
     fee: { category: "fees", parentTitle: "Fees Update" },
     fees: { category: "fees", parentTitle: "Fees Update" },
     finance: { category: "fees", parentTitle: "Fees Update" },
@@ -140,7 +150,6 @@ Deno.serve(async (request) => {
     book: { category: "library", parentTitle: "Library Update" },
     books: { category: "library", parentTitle: "Library Update" },
   };
-  const normalizedType = String(notification.type || "").trim().toLowerCase();
   const { category: notificationCategory, parentTitle } =
     NOTIFICATION_TYPE_METADATA[normalizedType] ?? {
       category: "student",

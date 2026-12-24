@@ -17,6 +17,7 @@ let gradesListOffset = 0;
 let gradesListHasMore = false;
 let gradesPageLoading = false;
 let gradesReloadRequested = false;
+const selectedGradeDraftIds = new Set();
 
 function invalidateGradebookCache() {
   gradebookCache.clear();
@@ -953,6 +954,7 @@ function renderGradeCreator(profile) {
 
 async function loadGradesList(appendPage = false) {
   const append = appendPage === true;
+  if (!append) selectedGradeDraftIds.clear();
   const tbody = document.getElementById("gradesTableBody");
   if (!tbody) return;
   const nextButton = document.getElementById("nextGradesPage");
@@ -1070,7 +1072,7 @@ async function loadGradesList(appendPage = false) {
       }
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align: center; color: #888; padding: 20px;">
+          <td colspan="8" style="text-align: center; color: #888; padding: 20px;">
             ${gradesListHasMore ? "No records on this page. Select Next to check older records." : "No grade records found."}
           </td>
         </tr>`;
@@ -1106,7 +1108,7 @@ async function loadGradesList(appendPage = false) {
     if (filteredGrades.length === 0) {
       if (!append || !tbody.querySelector("tr[data-grade-id]")) tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align: center; color: #888; padding: 20px;">
+          <td colspan="8" style="text-align: center; color: #888; padding: 20px;">
             ${gradesListHasMore ? "No matching records on this page. Select Next to check older records." : "No grade records found matching filters."}
           </td>
         </tr>`;
@@ -1148,6 +1150,7 @@ async function loadGradesList(appendPage = false) {
             data-subject-id="${escapeGradeHtml(item.subject_id || "")}"
             data-category-id="${escapeGradeHtml(item.category_id || "")}"
           >
+            <td class="bulk-select-cell">${isDraft ? `<input type="checkbox" class="grade-draft-select" data-grade-id="${escapeGradeHtml(gradeId)}" aria-label="Select drafted grades for ${escapeGradeHtml(categoryName)} in ${escapeGradeHtml(className)}" ${selectedGradeDraftIds.has(String(gradeId)) ? "checked" : ""}>` : ""}</td>
             <td>${escapeGradeHtml(categoryName)}</td>
             <td>${escapeGradeHtml(className)}</td>
             <td>${escapeGradeHtml(subjectName)}</td>
@@ -1165,6 +1168,7 @@ async function loadGradesList(appendPage = false) {
     } else {
       tbody.innerHTML = gradeRowsHtml;
     }
+    syncGradeBulkToolbar();
 
     // The grade rows are useful before the separate student-count query finishes.
     // Let users work with the page while those counts fill in.
@@ -1197,7 +1201,7 @@ async function loadGradesList(appendPage = false) {
     if (!tbody.querySelector("tr[data-grade-id]")) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align: center; color: #b91c1c; padding: 20px;">
+          <td colspan="8" style="text-align: center; color: #b91c1c; padding: 20px;">
             Could not load grade records. Please try again.
           </td>
         </tr>`;
@@ -1967,6 +1971,31 @@ document.addEventListener("DOMContentLoaded", () => {
   const tbody = document.getElementById("gradesTableBody");
   if (!tbody) return;
 
+  const selectAllControls = [
+    document.getElementById("selectAllDraftGrades"),
+    document.getElementById("selectAllDraftGradesHeader"),
+  ].filter(Boolean);
+  tbody.addEventListener("change", (event) => {
+    const checkbox = event.target.closest(".grade-draft-select");
+    if (!checkbox) return;
+    const id = String(checkbox.dataset.gradeId || "");
+    if (checkbox.checked) selectedGradeDraftIds.add(id);
+    else selectedGradeDraftIds.delete(id);
+    syncGradeBulkToolbar();
+  });
+  selectAllControls.forEach((control) => {
+    control.addEventListener("change", () => {
+      document.querySelectorAll(".grade-draft-select").forEach((checkbox) => {
+        const id = String(checkbox.dataset.gradeId || "");
+        checkbox.checked = control.checked;
+        if (control.checked) selectedGradeDraftIds.add(id);
+        else selectedGradeDraftIds.delete(id);
+      });
+      syncGradeBulkToolbar();
+    });
+  });
+  document.getElementById("submitSelectedGrades")?.addEventListener("click", submitSelectedGradeDrafts);
+
   document
     .getElementById("nextGradesPage")
     ?.addEventListener("click", () => loadGradesList(true));
@@ -2001,6 +2030,56 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+
+function syncGradeBulkToolbar() {
+  const toolbar = document.getElementById("gradesBulkToolbar");
+  const count = document.getElementById("gradesBulkSelectionCount");
+  const controls = [
+    document.getElementById("selectAllDraftGrades"),
+    document.getElementById("selectAllDraftGradesHeader"),
+  ];
+  const checkboxes = [...document.querySelectorAll(".grade-draft-select")];
+  const selectedVisible = checkboxes.filter((checkbox) => checkbox.checked).length;
+  if (toolbar) toolbar.hidden = checkboxes.length === 0 && selectedGradeDraftIds.size === 0;
+  if (count) count.textContent = `${selectedGradeDraftIds.size} selected`;
+  controls.forEach((control) => {
+    if (!control) return;
+    control.checked = checkboxes.length > 0 && selectedVisible === checkboxes.length;
+    control.indeterminate = selectedVisible > 0 && selectedVisible < checkboxes.length;
+  });
+}
+
+async function submitSelectedGradeDrafts(event) {
+  const ids = [...selectedGradeDraftIds];
+  if (!ids.length) return;
+  const button = event.currentTarget;
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = "Submitting…";
+  try {
+    const client = window.supabaseClient || supabaseClient;
+    const authContext = await window.getAuthContext();
+    const schoolId = authContext?.profile?.school_id;
+    if (!schoolId) throw new Error("Your account is not linked to a school.");
+    const { data, error } = await client.rpc("bulk_submit_grades", {
+      p_grade_ids: ids,
+    });
+    if (error) throw error;
+    const submittedCount = Number(data?.updated_count || 0);
+    const notifiedCount = Number(data?.notified_student_count || 0);
+    const parentCount = Number(data?.notified_parent_count || 0);
+    showToast(`${submittedCount} grade ${submittedCount === 1 ? "draft" : "drafts"} submitted. Summary notices created for ${notifiedCount} students and ${parentCount} parents.`, "success");
+    invalidateGradebookCache();
+    await loadGradesList();
+  } catch (error) {
+    console.error("Bulk grade submission failed:", error);
+    showToast(`Could not submit grade drafts: ${error.message || "Please try again."}`, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
+    syncGradeBulkToolbar();
+  }
+}
 
 document.addEventListener("DOMContentLoaded", async () => {
   const loadingIndicator = document.getElementById("gradesTableLoading");

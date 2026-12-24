@@ -917,6 +917,7 @@ const attendanceSummaryCache = new Map();
 const attendanceSummaryPendingKeys = new Map();
 const attendanceClassStudentsCache = new Map();
 const attendanceSessionRecordCountCache = new Map();
+const selectedAttendanceDraftIds = new Set();
 let selectedAttendanceStudentId = "";
 let currentAttendanceSummary = null;
 
@@ -933,6 +934,7 @@ async function loadAttendanceTable(options = {}) {
   const tbody = document.getElementById("attendanceTableBody");
   if (!tbody) return;
   const append = options.append === true;
+  if (!append) selectedAttendanceDraftIds.clear();
   const loadMoreButton = document.getElementById("loadMoreAttendance");
   if (attendancePageLoading) {
     if (!append) attendanceReloadRequested = true;
@@ -950,7 +952,7 @@ async function loadAttendanceTable(options = {}) {
   } else {
     attendanceOffset = 0;
     attendanceHasMore = false;
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">Loading attendance records...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 16px;">Loading attendance records...</td></tr>`;
   }
 
   try {
@@ -1015,7 +1017,7 @@ async function loadAttendanceTable(options = {}) {
 
     if (error) {
       console.error("Error loading attendance table:", error);
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#dc2626; padding: 16px;">Error: ${escapeHtml(error.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:#dc2626; padding: 16px;">Error: ${escapeHtml(error.message)}</td></tr>`;
       return;
     }
 
@@ -1036,7 +1038,7 @@ async function loadAttendanceTable(options = {}) {
   } catch (err) {
     if (requestId !== attendanceListRequestId) return;
     console.error("Attendance table exception:", err);
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#dc2626; padding: 16px;">Failed to load attendance logs.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:#dc2626; padding: 16px;">Failed to load attendance logs.</td></tr>`;
   } finally {
     if (requestId === attendanceListRequestId) {
       attendancePageLoading = false;
@@ -1328,7 +1330,83 @@ function setupAttendanceFilterListeners() {
   if (loadMoreButton) {
     loadMoreButton.onclick = () => loadAttendanceTable({ append: true });
   }
+  initAttendanceBulkActions();
   initAttendanceSummaryListeners();
+}
+
+function syncAttendanceBulkToolbar() {
+  const toolbar = document.getElementById("attendanceBulkToolbar");
+  const count = document.getElementById("attendanceBulkSelectionCount");
+  const header = document.getElementById("selectAllDraftAttendanceHeader");
+  const topSelect = document.getElementById("selectAllDraftAttendance");
+  const checkboxes = [...document.querySelectorAll(".attendance-draft-select")];
+  const selectedVisible = checkboxes.filter((checkbox) => checkbox.checked).length;
+  const selectedTotal = selectedAttendanceDraftIds.size;
+  if (toolbar) toolbar.hidden = checkboxes.length === 0 && selectedTotal === 0;
+  if (count) count.textContent = `${selectedTotal} selected`;
+  [header, topSelect].forEach((control) => {
+    if (!control) return;
+    control.checked = checkboxes.length > 0 && selectedVisible === checkboxes.length;
+    control.indeterminate = selectedVisible > 0 && selectedVisible < checkboxes.length;
+  });
+}
+
+let attendanceBulkListenersBound = false;
+function initAttendanceBulkActions() {
+  if (attendanceBulkListenersBound) return;
+  attendanceBulkListenersBound = true;
+  const tbody = document.getElementById("attendanceTableBody");
+  const selectAllControls = [
+    document.getElementById("selectAllDraftAttendance"),
+    document.getElementById("selectAllDraftAttendanceHeader"),
+  ].filter(Boolean);
+  tbody?.addEventListener("change", (event) => {
+    const checkbox = event.target.closest(".attendance-draft-select");
+    if (!checkbox) return;
+    const id = String(checkbox.dataset.attendanceId || "");
+    if (checkbox.checked) selectedAttendanceDraftIds.add(id);
+    else selectedAttendanceDraftIds.delete(id);
+    syncAttendanceBulkToolbar();
+  });
+  selectAllControls.forEach((control) => {
+    control.addEventListener("change", () => {
+      document.querySelectorAll(".attendance-draft-select").forEach((checkbox) => {
+        const id = String(checkbox.dataset.attendanceId || "");
+        checkbox.checked = control.checked;
+        if (control.checked) selectedAttendanceDraftIds.add(id);
+        else selectedAttendanceDraftIds.delete(id);
+      });
+      syncAttendanceBulkToolbar();
+    });
+  });
+  document.getElementById("submitSelectedAttendance")?.addEventListener("click", submitSelectedAttendanceDrafts);
+}
+
+async function submitSelectedAttendanceDrafts(event) {
+  const ids = [...selectedAttendanceDraftIds];
+  if (!ids.length || !attendanceViewerSchoolId) return;
+  const button = event.currentTarget;
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = "Submitting…";
+  try {
+    const { data, error } = await supabaseClient.rpc("bulk_submit_attendance", {
+      p_attendance_ids: ids,
+    });
+    if (error) throw error;
+    const submittedCount = Number(data?.updated_count || 0);
+    const notifiedCount = Number(data?.notified_student_count || 0);
+    const parentCount = Number(data?.notified_parent_count || 0);
+    showToast(`${submittedCount} attendance ${submittedCount === 1 ? "draft" : "drafts"} submitted. Summary notices created for ${notifiedCount} students and ${parentCount} parents.`, "success");
+    await loadAttendanceTable();
+  } catch (error) {
+    console.error("Bulk attendance submission failed:", error);
+    showToast(`Could not submit attendance drafts: ${error.message || "Please try again."}`, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
+    syncAttendanceBulkToolbar();
+  }
 }
 
 function matchesAttendanceFilters(item, filters) {
@@ -1408,6 +1486,7 @@ function createAttendanceTableRow(item, studentCount = 0) {
   row.dataset.termId = termId;
   row.dataset.date = String(item.date || "").split("T")[0];
   row.innerHTML = `
+    <td class="bulk-select-cell">${isDraft ? `<input type="checkbox" class="attendance-draft-select" data-attendance-id="${escapeHtml(item.id)}" aria-label="Select drafted attendance for ${escapeHtml(className)} on ${escapeHtml(formatDate(item.date))}" ${selectedAttendanceDraftIds.has(String(item.id)) ? "checked" : ""}>` : ""}</td>
     <td>${escapeHtml(className)}</td>
     <td>${escapeHtml(subjectName)}</td>
     <td data-year-id="${escapeHtml(yearId)}">${escapeHtml(yearName)}</td>
@@ -1551,7 +1630,8 @@ async function refreshAttendanceTableRecord(attendanceId) {
   }
 
   if (!tbody.querySelector("tr[data-attendance-id]")) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">No attendance records found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 16px;">No attendance records found.</td></tr>`;
+    syncAttendanceBulkToolbar();
   }
 
   invalidateAttendanceSummaryCache();
@@ -2167,7 +2247,8 @@ async function renderFilteredAttendanceTable(attendanceList) {
   if (!tbody) return;
 
   if (!attendanceList || attendanceList.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 16px;">No attendance records found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 16px;">No attendance records found.</td></tr>`;
+    syncAttendanceBulkToolbar();
     return;
   }
 
@@ -2176,6 +2257,7 @@ async function renderFilteredAttendanceTable(attendanceList) {
       createAttendanceTableRow(item, Number.isFinite(item._studentCount) ? item._studentCount : "…"),
     ),
   );
+  syncAttendanceBulkToolbar();
   attachTableActionListeners(tbody);
 
   await ensureAttendanceStudentCounts(attendanceList);
@@ -2183,7 +2265,7 @@ async function renderFilteredAttendanceTable(attendanceList) {
     const row = [...tbody.querySelectorAll("tr[data-attendance-id]")].find(
       (candidate) => candidate.dataset.attendanceId === String(item.id),
     );
-    if (row) row.cells[5].textContent = item._studentCount || 0;
+    if (row) row.cells[6].textContent = item._studentCount || 0;
   });
 }
 
