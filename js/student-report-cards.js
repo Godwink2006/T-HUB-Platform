@@ -236,7 +236,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   assessmentSelect.addEventListener("change", () => {
+    renderRoster();
   });
+
+  function getReportTitle() {
+    return assessmentSelect.value ? "Grade Sheet" : "Report Card";
+  }
 
   function renderRoster() {
     if (!rosterStudents.length) {
@@ -247,6 +252,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       currentPage * PAGE_SIZE,
       (currentPage + 1) * PAGE_SIZE,
     );
+    const reportTitle = getReportTitle();
+    const actionLabel = reportTitle === "Grade Sheet" ? "Print grade sheet" : "Print report card";
     rowsBody.innerHTML = pageStudents.map((student) => {
       const name = student.student_name_snapshot || "Student";
       const code = student.student_code_snapshot || "—";
@@ -256,18 +263,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td>${escapeHTML(code)}</td>
         <td>${escapeHTML(student.classes?.name || "—")}</td>
         <td><span class="status-pill">${escapeHTML(status)}</span></td>
-        <td><button class="row-button" type="button" data-report-student="${escapeHTML(student.student_id)}" data-print="true"><i class="fa-solid fa-print"></i> Print report card</button></td>
+        <td><button class="row-button" type="button" data-report-student="${escapeHTML(student.student_id)}" data-print="true"><i class="fa-solid fa-print"></i> ${actionLabel}</button></td>
       </tr>`;
     }).join("");
   }
 
   async function openReport(student, printAfterLoad) {
     activeStudent = student;
+    const reportTitle = getReportTitle();
     modal.hidden = false;
     document.body.classList.add("report-modal-open");
-    document.getElementById("dialogTitle").textContent = student.student_name_snapshot || "Student Report Card";
+    document.getElementById("dialogTitle").textContent = student.student_name_snapshot || `Student ${reportTitle}`;
     document.getElementById("dialogSubtitle").textContent = "Loading submitted grade and attendance records…";
-    reportContent.innerHTML = '<p class="table-message"><i class="fa-solid fa-spinner fa-spin"></i> Preparing report card…</p>';
+    reportContent.innerHTML = `<p class="table-message"><i class="fa-solid fa-spinner fa-spin"></i> Preparing ${reportTitle.toLowerCase()}…</p>`;
     const yearId = yearSelect.value;
     const filters = {
       yearId,
@@ -301,15 +309,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         yearLabel,
         termLabel,
         assessmentLabel,
+        reportTitle,
       );
       document.getElementById("dialogTitle").textContent =
-        identityResult.data?.student_name_snapshot || student.student_name_snapshot || "Student Report Card";
-      document.getElementById("dialogSubtitle").textContent = `${student.classes?.name || "Class not recorded"} · ${yearLabel}${termLabel ? ` · ${termLabel}` : ""}${assessmentLabel ? ` · ${assessmentLabel}` : ""}`;
+        identityResult.data?.student_name_snapshot || student.student_name_snapshot || `Student ${reportTitle}`;
+      document.getElementById("dialogSubtitle").textContent = `${reportTitle} · ${student.classes?.name || "Class not recorded"} · ${yearLabel}${termLabel ? ` · ${termLabel}` : ""}${assessmentLabel ? ` · ${assessmentLabel}` : ""}`;
       if (printAfterLoad) window.setTimeout(() => window.print(), 100);
     } catch (error) {
-      console.error("Could not prepare student report card:", error);
-      reportContent.innerHTML = `<p class="table-message error-message">Could not load this report card: ${escapeHTML(error.message || "Please try again.")}</p>`;
-      document.getElementById("dialogSubtitle").textContent = "Report card unavailable";
+      console.error(`Could not prepare student ${reportTitle.toLowerCase()}:`, error);
+      reportContent.innerHTML = `<p class="table-message error-message">Could not load this ${reportTitle.toLowerCase()}: ${escapeHTML(error.message || "Please try again.")}</p>`;
+      document.getElementById("dialogSubtitle").textContent = `${reportTitle} unavailable`;
     }
   }
 
@@ -397,7 +406,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
   }
 
-  function renderReport(student, school, gradeRows, attendanceRows, yearLabel, termLabel, assessmentLabel) {
+  function renderReport(student, school, gradeRows, attendanceRows, yearLabel, termLabel, assessmentLabel, reportTitle) {
     const assessments = new Map();
     const subjects = new Map();
     const getTermLabel = (termId) => terms.find((term) => term.id === termId)?.name || "Unassigned term";
@@ -488,8 +497,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
     const presentCount = attendanceStatuses.filter((status) => status === "present").length;
     const absentCount = attendanceStatuses.filter((status) => status === "absent").length;
+    const attendancePercentage = (count) => ((count / attendanceRows.length) * 100).toFixed(1);
     const attendanceHtml = attendanceRows.length
-      ? `<div class="attendance-summary"><div class="attendance-stat"><b>${presentCount}</b><span>Present</span></div><div class="attendance-stat"><b>${absentCount}</b><span>Absent</span></div></div><p class="report-note">Totals count submitted attendance marks for the selected class, term, and academic year.</p>`
+      ? `<div class="attendance-summary"><div class="attendance-stat"><b>${presentCount}</b><span>Present · ${attendancePercentage(presentCount)}%</span></div><div class="attendance-stat"><b>${absentCount}</b><span>Absent · ${attendancePercentage(absentCount)}%</span></div></div><p class="report-note">Percentages are based on all submitted attendance marks for the selected class, term, and academic year.</p>`
       : '<div class="empty-report">No submitted attendance is available for this student in the selected period.</div>';
 
     const address = [school.address, school.city, school.country].filter(Boolean).join(", ");
@@ -497,7 +507,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const logo = school.logo_url ? `<img class="sheet-logo" src="${escapeHTML(school.logo_url)}" alt="School logo" />` : "";
     return `<article>
       <header class="sheet-heading">${logo}<div class="sheet-school"><h2>${escapeHTML(school.school_name || "School")}</h2>${school.school_motto ? `<p>${escapeHTML(school.school_motto)}</p>` : ""}${address ? `<p>${escapeHTML(address)}</p>` : ""}</div></header>
-      <div class="sheet-title"><h3>Student Report Card</h3><p>${escapeHTML(yearLabel)}${termLabel ? ` · ${escapeHTML(termLabel)}` : ""}${assessmentLabel ? ` · Assessment: ${escapeHTML(assessmentLabel)}` : ""}</p></div>
+      <div class="sheet-title"><h3>${escapeHTML(reportTitle)}</h3><p>${escapeHTML(yearLabel)}${termLabel ? ` · ${escapeHTML(termLabel)}` : ""}${assessmentLabel ? ` · Assessment: ${escapeHTML(assessmentLabel)}` : ""}</p></div>
       <section class="student-meta"><div><strong>Student:</strong> ${escapeHTML(student.student_name_snapshot || "Student")}</div><div><strong>Student ID:</strong> ${escapeHTML(student.student_code_snapshot || "—")}</div><div><strong>Class:</strong> ${escapeHTML(className)}</div><div><strong>Enrollment:</strong> ${escapeHTML(student.enrollment_status || "Enrolled")}</div><div><strong>Academic year:</strong> ${escapeHTML(yearLabel)}</div><div><strong>Term:</strong> ${escapeHTML(termLabel || "All terms")}</div></section>
       <h4 class="section-title">Grades</h4>${gradeTable}<h4 class="section-title">Attendance</h4>${attendanceHtml}
       <div class="signature-row"><div class="signature-line">Class teacher</div><div class="signature-line">Principal / school administrator</div></div>

@@ -416,8 +416,9 @@ async function openStudentBookHistoryModal(bookId) {
   const historyContainer = document.getElementById("studentHistoryContent");
   if (historyContainer) {
     historyContainer.innerHTML = `
-      <div style="text-align: center; padding: 2rem; color: #64748b;">
-        <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i> Loading your history...
+      <div class="book-history-loading" role="status">
+        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>Loading your borrowing history…</span>
       </div>
     `;
   }
@@ -485,12 +486,12 @@ async function openStudentBookHistoryModal(bookId) {
 
     historyContainer.innerHTML = `${bookDetails}${history
       .map((record) => `
-     <div class="small-card" style="background: #f8fafc; padding: 1rem; margin-bottom: 0.75rem; border: 0.5px solid rgb(219, 215, 215);">
-        <p style="margin: 0 0 0.5rem 0;"><strong>Borrowed Date:</strong> ${formatDate(record.borrow_date)}</p>
-        <p style="margin: 0 0 0.5rem 0;"><strong>Due Date:</strong> ${formatDate(record.due_date)}</p>
-        <p style="margin: 0 0 0.5rem 0;"><strong>Return Date:</strong> ${record.return_date ? formatDate(record.return_date) : "Not returned yet"}</p>
-        <p style="margin: 0;"><strong>Status:</strong> <span class="status-${escapeHtml(record.status)}">${escapeHtml(record.status)}</span></p>
-      </div>
+     <article class="book-history-record">
+        <div><span>Borrowed</span><strong>${formatDate(record.borrow_date)}</strong></div>
+        <div><span>Due date</span><strong>${formatDate(record.due_date)}</strong></div>
+        <div><span>Returned</span><strong>${record.return_date ? formatDate(record.return_date) : "Not returned yet"}</strong></div>
+        <div class="book-history-record-status"><span>Status</span><span class="status-${escapeHtml(record.status)}">${escapeHtml(record.status)}</span></div>
+      </article>
     `).join("")}`;
   } catch (err) {
     console.error("Error loading student history:", err);

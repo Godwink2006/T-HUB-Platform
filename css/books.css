@@ -496,3 +496,213 @@ body {
     z-index: 100;
   }
 }
+
+/* My Borrowing History dialog */
+#studentHistoryModal {
+  align-items: center;
+  backdrop-filter: blur(6px);
+  background: rgb(15 23 42 / 58%);
+  box-sizing: border-box;
+  inset: 0;
+  overflow: hidden;
+  padding: clamp(12px, 3vw, 28px);
+}
+
+#studentHistoryModal .student-modal-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 28px 80px rgb(15 23 42 / 30%);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  max-height: min(88vh, 820px);
+  max-width: 720px;
+  min-height: 0;
+  overflow: hidden;
+  width: 100%;
+}
+
+@supports (height: 100dvh) {
+  #studentHistoryModal .student-modal-card {
+    max-height: min(88dvh, 820px);
+  }
+}
+
+#studentHistoryModal .student-modal-header {
+  background: linear-gradient(180deg, #fff 0%, #f8fafc 100%);
+  border-bottom: 1px solid #e8edf4;
+  flex: 0 0 auto;
+  gap: 16px;
+  min-height: 76px;
+  padding: 16px 22px;
+}
+
+#studentHistoryModal .student-modal-header h3 {
+  color: #172033;
+  font-size: clamp(18px, 2.5vw, 22px);
+  letter-spacing: -0.025em;
+}
+
+#studentHistoryModal .student-modal-close-btn {
+  align-items: center;
+  background: #1f2937;
+  border: 0;
+  border-radius: 13px;
+  display: inline-flex;
+  flex: 0 0 42px;
+  height: 42px;
+  justify-content: center;
+  padding: 0;
+  width: 42px;
+}
+
+#studentHistoryModal .student-modal-body {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 2.5vw, 24px);
+  -webkit-overflow-scrolling: touch;
+}
+
+#studentHistoryModal .book-history-book {
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 16px;
+  margin: 0 0 14px;
+  padding: 16px;
+}
+
+#studentHistoryModal .book-history-book h4 {
+  color: #172033;
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 0 0 10px;
+}
+
+#studentHistoryModal .book-history-book p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#studentHistoryModal .book-history-borrower {
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 16px;
+  margin-bottom: 20px;
+  padding: 14px;
+}
+
+#studentHistoryModal .book-history-borrower .app-person-meta {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+#studentHistoryModal .book-history-borrower .app-person-meta strong {
+  color: #172033;
+  font-size: 15px;
+}
+
+#studentHistoryModal .book-history-borrower .app-person-meta small {
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+#studentHistoryModal .book-history-section-title {
+  border-bottom: 1px solid #e8edf4;
+  color: #172033;
+  font-size: 16px;
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+}
+
+#studentHistoryModal .book-history-record {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 5%);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 10px;
+  padding: 15px;
+}
+
+#studentHistoryModal .book-history-record > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+#studentHistoryModal .book-history-record > div > span:first-child {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+#studentHistoryModal .book-history-record strong {
+  color: #1e293b;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+#studentHistoryModal .book-history-record .status-borrowed,
+#studentHistoryModal .book-history-record .status-returned {
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 11px;
+  justify-self: start;
+  padding: 5px 10px;
+  text-transform: capitalize;
+}
+
+#studentHistoryModal .empty-state-card {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 16px;
+  margin: 0;
+  max-width: none;
+  padding: 24px 16px;
+}
+
+#studentHistoryModal .empty-icon {
+  color: #94a3b8;
+  font-size: 38px;
+  margin: 0 0 10px;
+}
+
+#studentHistoryModal .empty-state-card p {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.book-history-loading {
+  align-items: center;
+  color: #64748b;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  min-height: 180px;
+}
+
+@media (max-width: 480px) {
+  #studentHistoryModal .student-modal-header {
+    min-height: 68px;
+    padding: 12px 14px;
+  }
+
+  #studentHistoryModal .student-modal-body {
+    padding: 14px;
+  }
+
+  #studentHistoryModal .book-history-record {
+    gap: 10px;
+    padding: 12px;
+  }
+}
