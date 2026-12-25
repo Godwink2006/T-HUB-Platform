@@ -35,11 +35,12 @@
       <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
   <body class="parent-portal parent-invitation-page">
-    <header class="parent-topbar">
-      <a class="parent-brand">
-        <img src="/icons/app-icon-192.png" alt="" />
-        <span>HSMS <small>School Management</small></span>
-      </a>
+    <header class="parent-invitation-page-header">
+      <div class="parent-invitation-header-copy">
+        <p class="parent-eyebrow">Family portal setup</p>
+        <h1>Parent invitations</h1>
+        <p>Invite guardians, save offline contacts, and manage family access.</p>
+      </div>
       <div class="parent-header-actions">
         <button id="refreshParentInvitationsBtn" class="page-refresh-button" type="button" aria-label="Refresh parent invitations" title="Refresh parent invitations">
           <i class="fa-solid fa-rotate" aria-hidden="true"></i>
@@ -50,15 +51,25 @@
       </div>
     </header>
     <main class="parent-main parent-form-main">
-      <section class="parent-welcome">
-        <p class="parent-eyebrow">Family portal setup</p>
-        <h1>Invite a parent</h1>
-        <p>
-          They’ll receive an email to finish setting up their account and view
-          this student.
-        </p>
-      </section>
-      <div class="parent-invite-columns">
+      <div class="parent-invite-actions" aria-label="Add parent information">
+        <button class="parent-add-card" type="button" data-open-parent-action="parentInviteDialog">
+          <span class="parent-add-card-icon"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></span>
+          <span><strong>Invite a parent</strong><small>Send an email invitation to a parent or guardian.</small></span>
+          <i class="fa-solid fa-arrow-right parent-add-card-arrow" aria-hidden="true"></i>
+        </button>
+        <button class="parent-add-card" type="button" data-open-parent-action="offlineParentDialog">
+          <span class="parent-add-card-icon"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span>
+          <span><strong>Add an offline contact</strong><small>Save contact details for families without portal access.</small></span>
+          <i class="fa-solid fa-arrow-right parent-add-card-arrow" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <dialog id="parentInviteDialog" class="parent-action-dialog" aria-labelledby="parentInviteDialogTitle">
+        <section class="parent-action-dialog-card">
+          <header class="parent-action-dialog-header">
+            <div><p class="parent-eyebrow">Family portal setup</p><h2 id="parentInviteDialogTitle">Invite a parent</h2><p>They’ll receive an email to set up their account and view this student.</p></div>
+            <button class="parent-action-close" type="button" data-close-parent-action aria-label="Close invitation form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          </header>
       <form id="parentInviteForm" class="parent-form" novalidate>
         <label for="parentStudentSearch">Search students</label>
         <input
@@ -113,24 +124,32 @@
           role="status"
           aria-live="polite"
         ></div>
-        <button
-          id="sendParentInvite"
-          class="parent-primary-button"
-          type="submit"
-        >
-          <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send
-          invitation
-        </button>
-      </form>
-
-      <form id="offlineParentForm" class="parent-form" aria-labelledby="offlineParentTitle">
-        <div class="section-heading">
-          <div>
-            <p class="parent-eyebrow">No email / smartphone</p>
-            <h2 id="offlineParentTitle">Offline parent contact</h2>
-            <p>Save phone and guardian details for parents who cannot use email or the Parent Portal.</p>
-          </div>
+        <div class="parent-action-form-actions">
+          <button class="parent-modal-cancel" type="button" data-close-parent-action>Cancel</button>
+          <button id="sendParentInvite" class="parent-primary-button" type="submit">
+            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send invitation
+          </button>
         </div>
+      </form>
+        </section>
+      </dialog>
+
+      <dialog id="offlineParentDialog" class="parent-action-dialog" aria-labelledby="offlineParentTitle">
+        <section class="parent-action-dialog-card">
+          <header class="parent-action-dialog-header">
+            <div><p class="parent-eyebrow">No email or smartphone</p><h2 id="offlineParentTitle">Add offline parent contact</h2><p>Save guardian details for families who cannot use the Parent Portal.</p></div>
+            <button class="parent-action-close" type="button" data-close-parent-action aria-label="Close offline contact form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          </header>
+      <form id="offlineParentForm" class="parent-form" aria-labelledby="offlineParentTitle">
+        <label for="offlineParentStudentSearch">Search students</label>
+        <input
+          id="offlineParentStudentSearch"
+          type="search"
+          autocomplete="off"
+          placeholder="Search by student name or ID"
+          aria-describedby="offlineParentStudentSearchHint"
+        />
+        <small id="offlineParentStudentSearchHint" class="parent-form-hint">Type a name or student ID to find the student.</small>
         <label for="offlineParentStudentSelect">Student</label>
         <select id="offlineParentStudentSelect" name="student_id" required>
           <option value="">Loading students…</option>
@@ -186,15 +205,15 @@
           role="status"
           aria-live="polite"
         ></div>
-        <button
-          id="saveOfflineParentBtn"
-          class="parent-primary-button"
-          type="submit"
-        >
-          <i class="fa-solid fa-address-book" aria-hidden="true"></i> Save contact
-        </button>
+        <div class="parent-action-form-actions">
+          <button class="parent-modal-cancel" type="button" data-close-parent-action>Cancel</button>
+          <button id="saveOfflineParentBtn" class="parent-primary-button" type="submit">
+            <i class="fa-solid fa-address-book" aria-hidden="true"></i> Save contact
+          </button>
+        </div>
       </form>
-      </div>
+        </section>
+      </dialog>
 
       <div class="parent-invite-columns parent-invite-lists-row">
       <section class="parent-form parent-linked-parents" aria-labelledby="linkedParentsTitle">

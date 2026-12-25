@@ -12,6 +12,7 @@ document.addEventListener("DOMContentLoaded", initializeParentInvitations);
 
 async function initializeParentInvitations() {
   setupParentUnlinkDialog();
+  setupParentActionDialogs();
 
   const client = window.supabaseClient;
   const form = document.getElementById("parentInviteForm");
@@ -43,6 +44,7 @@ async function initializeParentInvitations() {
       document.getElementById("parentInviteMessage").textContent =
         "Only active administrators and accountants can invite parents.";
       form.hidden = true;
+      document.querySelector(".parent-invite-actions")?.setAttribute("hidden", "");
       return;
     }
 
@@ -60,7 +62,11 @@ async function initializeParentInvitations() {
     }
 
     const offlineSelect = document.getElementById("offlineParentStudentSelect");
-    if (offlineSelect) renderParentInviteStudentOptions(offlineSelect, "");
+    const offlineSearch = document.getElementById("offlineParentStudentSearch");
+    if (offlineSelect) renderParentInviteStudentOptions(offlineSelect, offlineSearch?.value || "");
+    offlineSearch?.addEventListener("input", () => {
+      if (offlineSelect) renderParentInviteStudentOptions(offlineSelect, offlineSearch.value);
+    });
     search.addEventListener("input", () =>
       renderParentInviteStudentOptions(select, search.value),
     );
@@ -114,6 +120,24 @@ async function initializeParentInvitations() {
   form.addEventListener("submit", sendParentInvitation);
 }
 
+function setupParentActionDialogs() {
+  document.querySelectorAll("[data-open-parent-action]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const dialog = document.getElementById(button.dataset.openParentAction);
+      if (dialog && !dialog.open) dialog.showModal();
+    });
+  });
+
+  document.querySelectorAll(".parent-action-dialog").forEach((dialog) => {
+    dialog.querySelectorAll("[data-close-parent-action]").forEach((button) => {
+      button.addEventListener("click", () => dialog.close());
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  });
+}
+
 function cacheParentInvitationData() {
   if (!parentInvitationsCacheKey) return;
   window.PageDataCache?.set(parentInvitationsCacheKey, {
@@ -145,7 +169,12 @@ async function loadParentInviteStudents({ silent = false } = {}) {
       document.getElementById("parentStudentSearch")?.value || "",
     );
     const offlineSelect = document.getElementById("offlineParentStudentSelect");
-    if (offlineSelect) renderParentInviteStudentOptions(offlineSelect, "");
+    if (offlineSelect) {
+      renderParentInviteStudentOptions(
+        offlineSelect,
+        document.getElementById("offlineParentStudentSearch")?.value || "",
+      );
+    }
     cacheParentInvitationData();
   } catch (error) {
     console.error("Could not refresh invite-parent students:", error);
