@@ -1070,3 +1070,120 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   font-weight: 600;
   color: #334155;
 }
+
+.dashboard-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 16px;
+  box-shadow: none;
+}
+
+.dashboard-cards .dashboard-card {
+  --metric-color: #2563eb;
+  --metric-tint: #dbeafe;
+  --metric-progress: 0%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #fff 55%, var(--metric-tint) 180%);
+  box-shadow: 0 5px 18px rgb(15 23 42 / 6%);
+}
+
+#teacher-dashboard-card {
+  --metric-color: #7c3aed;
+  --metric-tint: #ede9fe;
+}
+
+#class-dashboard-card {
+  --metric-color: #0891b2;
+  --metric-tint: #cffafe;
+}
+
+#attendance-dashboard-card {
+  --metric-color: #059669;
+  --metric-tint: #d1fae5;
+}
+
+.dashboard-cards .dashboard-card h4 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dashboard-cards .dashboard-card h4 i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: var(--metric-tint);
+  color: var(--metric-color);
+  font-size: 19px;
+}
+
+.dashboard-cards .dashboard-card h2 {
+  margin-top: 4px;
+  color: #0f172a;
+  font-size: clamp(26px, 2.3vw, 36px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+}
+
+.dashboard-cards .dashboard-card p {
+  margin: 5px 0 0 !important;
+  font-size: 12px !important;
+  line-height: 1.5;
+}
+
+.dashboard-metric-track {
+  height: 5px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--metric-tint);
+}
+
+.dashboard-metric-track span {
+  display: block;
+  width: var(--metric-progress);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--metric-color);
+}
+
+@media (max-width: 768px) {
+  .dashboard-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .dashboard-cards .dashboard-card {
+    padding: 14px;
+    border-radius: 15px;
+  }
+
+  .dashboard-cards .dashboard-card h4 {
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .dashboard-cards .dashboard-card h4 i {
+    width: 36px;
+    height: 36px;
+    border-radius: 15px;
+    font-size: 16px;
+  }
+
+  .dashboard-cards .dashboard-card h2 {
+    font-size: 25px;
+  }
+}

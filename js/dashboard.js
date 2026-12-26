@@ -889,6 +889,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 });
 
+function setDashboardMetricProgress(cardId, value) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  const percentage = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
+  card.style.setProperty("--metric-progress", `${percentage}%`);
+}
+
 async function loadDashboardStats(schoolId) {
   try {
     const dashboardMarker = document.getElementById("totalStudentsCount");
@@ -966,6 +973,7 @@ async function loadDashboardStats(schoolId) {
       document.getElementById("totalStudentsCount").textContent = totalStudents;
       document.getElementById("studentSubtext").textContent =
         `${activeStudents} Active / ${totalStudents} Total`;
+      setDashboardMetricProgress("student-dashboard-card", totalStudents ? activeStudents / totalStudents * 100 : 0);
     }
 
     if (teacherError) {
@@ -983,6 +991,7 @@ async function loadDashboardStats(schoolId) {
       document.getElementById("totalTeachersCount").textContent = totalTeachers;
       document.getElementById("teacherSubtext").textContent =
         `${activeTeachers} Active / ${totalTeachers} Total`;
+      setDashboardMetricProgress("teacher-dashboard-card", totalTeachers ? activeTeachers / totalTeachers * 100 : 0);
     }
 
     if (classError) {
@@ -1000,6 +1009,7 @@ async function loadDashboardStats(schoolId) {
       document.getElementById("totalClassesCount").textContent = totalClasses;
       document.getElementById("classSubtext").textContent =
         `${activeClasses} Active / ${totalClasses} Total`;
+      setDashboardMetricProgress("class-dashboard-card", totalClasses ? activeClasses / totalClasses * 100 : 0);
     }
 
     if (attError) {
@@ -1027,6 +1037,7 @@ async function loadDashboardStats(schoolId) {
         const percentage = Math.round(
           (presentCount / submittedRecords.length) * 100,
         );
+        setDashboardMetricProgress("attendance-dashboard-card", percentage);
         document.getElementById("attendanceCount").textContent =
           `${percentage}%`;
 
@@ -1053,6 +1064,7 @@ async function loadDashboardStats(schoolId) {
         subtextEl.style.fontWeight = "600";
       } else {
 
+        setDashboardMetricProgress("attendance-dashboard-card", 0);
         document.getElementById("attendanceCount").textContent = "0%";
         const subtextEl = document.getElementById("attendanceSubtext");
         subtextEl.textContent = "No submitted records";
@@ -1061,6 +1073,7 @@ async function loadDashboardStats(schoolId) {
       }
     } else {
 
+      setDashboardMetricProgress("attendance-dashboard-card", 0);
       document.getElementById("attendanceCount").textContent = "0%";
       const subtextEl = document.getElementById("attendanceSubtext");
       subtextEl.textContent = "No records today";
