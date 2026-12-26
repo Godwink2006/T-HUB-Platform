@@ -2,9 +2,13 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-const configuredSecretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
-const serviceRoleKey = Deno.env.get("SERVICE_ROLE_KEY") ??
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? configuredSecretKeys.default;
+const configuredSecretKeys = JSON.parse(
+  Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}",
+);
+const serviceRoleKey =
+  Deno.env.get("SERVICE_ROLE_KEY") ??
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+  configuredSecretKeys.default;
 const webhookSecret = Deno.env.get("PUSH_WEBHOOK_SECRET")!;
 const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY")!;
 const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY")!;
@@ -40,7 +44,10 @@ function json(body: unknown, status = 200) {
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "POST required" }, 405);
-  if (!webhookSecret || request.headers.get("x-webhook-secret") !== webhookSecret) {
+  if (
+    !webhookSecret ||
+    request.headers.get("x-webhook-secret") !== webhookSecret
+  ) {
     return json({ error: "Unauthorized" }, 401);
   }
   if (!vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
@@ -64,10 +71,15 @@ Deno.serve(async (request) => {
   if (event.table !== "notifications") return json({ skipped: true });
   const notification = event.record;
   if (!notification?.user_id || !notification.title) {
-    return json({ skipped: true, reason: "Notification has no recipient or title" });
+    return json({
+      skipped: true,
+      reason: "Notification has no recipient or title",
+    });
   }
 
-  const normalizedType = String(notification.type || "").trim().toLowerCase();
+  const normalizedType = String(notification.type || "")
+    .trim()
+    .toLowerCase();
   const isBulkStudentSummary = [
     "attendance_bulk_student_summary",
     "academic_bulk_student_summary",
@@ -89,7 +101,9 @@ Deno.serve(async (request) => {
     parentLinks = data || [];
   }
 
-  const parentUserIds = [...new Set((parentLinks || []).map((link) => link.parent_user_id))];
+  const parentUserIds = [
+    ...new Set((parentLinks || []).map((link) => link.parent_user_id)),
+  ];
   const parentUserIdSet = new Set(parentUserIds);
   const recipientIds = [...new Set([notification.user_id, ...parentUserIds])];
 
@@ -100,7 +114,9 @@ Deno.serve(async (request) => {
       .select("role")
       .eq("id", notification.user_id)
       .maybeSingle();
-    recipientRole = String(recipientProfile?.role || "").trim().toLowerCase();
+    recipientRole = String(recipientProfile?.role || "")
+      .trim()
+      .toLowerCase();
   }
 
   let studentName = "your student";
@@ -111,14 +127,16 @@ Deno.serve(async (request) => {
       .eq("id", notification.user_id)
       .maybeSingle();
     if (studentError) {
-      console.warn("Could not load student name for parent push:", studentError.message);
+      console.warn(
+        "Could not load student name for parent push:",
+        studentError.message,
+      );
     } else {
       const profile = Array.isArray(student?.profiles)
         ? student.profiles[0]
         : student?.profiles;
-      const fullName = typeof profile?.full_name === "string"
-        ? profile.full_name.trim()
-        : "";
+      const fullName =
+        typeof profile?.full_name === "string" ? profile.full_name.trim() : "";
       if (fullName) studentName = fullName;
     }
   }
@@ -138,10 +156,16 @@ Deno.serve(async (request) => {
     { category: string; parentTitle: string }
   > = {
     academic: { category: "grade", parentTitle: "Grade Update" },
-    academic_bulk_student_summary: { category: "grade", parentTitle: "Grade Update" },
+    academic_bulk_student_summary: {
+      category: "grade",
+      parentTitle: "Grade Update",
+    },
     enrollment: { category: "enrollment", parentTitle: "Enrollment Update" },
     attendance: { category: "attendance", parentTitle: "Attendance Update" },
-    attendance_bulk_student_summary: { category: "attendance", parentTitle: "Attendance Update" },
+    attendance_bulk_student_summary: {
+      category: "attendance",
+      parentTitle: "Attendance Update",
+    },
     fee: { category: "fees", parentTitle: "Fees Update" },
     fees: { category: "fees", parentTitle: "Fees Update" },
     finance: { category: "fees", parentTitle: "Fees Update" },
@@ -149,6 +173,14 @@ Deno.serve(async (request) => {
     library: { category: "library", parentTitle: "Library Update" },
     book: { category: "library", parentTitle: "Library Update" },
     books: { category: "library", parentTitle: "Library Update" },
+    report_card: {
+      category: "report_card",
+      parentTitle: "Report Card Available",
+    },
+    grade_sheet: {
+      category: "grade_sheet",
+      parentTitle: "Grade Sheet Available",
+    },
   };
   const { category: notificationCategory, parentTitle } =
     NOTIFICATION_TYPE_METADATA[normalizedType] ?? {
@@ -157,13 +189,22 @@ Deno.serve(async (request) => {
     };
   const parentPayload = {
     title: parentTitle,
-    body: notificationCategory === "enrollment"
-      ? notification.message || `There is an enrollment update for ${studentName}.`
-      : notificationCategory === "library"
-      ? buildParentLibraryBody(studentName, notification.message)
-      : notificationCategory === "student"
-        ? `There is a new update for ${studentName}. Sign in to T-HUB to view it.`
-        : `There is a new ${notificationCategory} update for ${studentName}. Sign in to T-HUB to view it.`,
+    body:
+      notificationCategory === "enrollment"
+        ? notification.message ||
+          `There is an enrollment update for ${studentName}.`
+        : notificationCategory === "library"
+          ? buildParentLibraryBody(studentName, notification.message)
+          : notificationCategory === "report_card" ||
+              notificationCategory === "grade_sheet"
+            ? buildParentReportBody(
+                studentName,
+                notificationCategory,
+                notification.message,
+              )
+            : notificationCategory === "student"
+              ? `There is a new update for ${studentName}. Sign in to T-HUB to view it.`
+              : `There is a new ${notificationCategory} update for ${studentName}. Sign in to T-HUB to view it.`,
     url: "/html/parent-dashboard.html",
   };
   const studentPayload = {
@@ -184,9 +225,8 @@ Deno.serve(async (request) => {
       }
     : studentPayload;
 
-  return await deliverPushes(
-    subscriptions || [],
-    (subscription) => parentUserIdSet.has(subscription.user_id)
+  return await deliverPushes(subscriptions || [], (subscription) =>
+    parentUserIdSet.has(subscription.user_id)
       ? parentPayload
       : recipientPayload,
   );
@@ -194,7 +234,10 @@ Deno.serve(async (request) => {
 
 async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
   if (!announcement?.school_id || !announcement.title) {
-    return json({ skipped: true, reason: "Announcement has no school or title" });
+    return json({
+      skipped: true,
+      reason: "Announcement has no school or title",
+    });
   }
   if (
     announcement.expiry_date &&
@@ -216,13 +259,20 @@ async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
   const everyone = audiences.has("all") || audiences.has("everyone");
   const audienceRoles = new Set<string>();
   if (everyone) {
-    ["admin", "teacher", "receptionist", "accountant", "librarian", "student"]
-      .forEach((role) => audienceRoles.add(role));
+    [
+      "admin",
+      "teacher",
+      "receptionist",
+      "accountant",
+      "librarian",
+      "student",
+    ].forEach((role) => audienceRoles.add(role));
   } else {
-    ["teacher", "receptionist", "accountant", "librarian", "student"]
-      .forEach((role) => {
+    ["teacher", "receptionist", "accountant", "librarian", "student"].forEach(
+      (role) => {
         if (audiences.has(role)) audienceRoles.add(role);
-      });
+      },
+    );
   }
 
   // Parents can see announcements aimed at parents or students in the portal.
@@ -258,11 +308,13 @@ async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
       console.error("Could not load announcement parent links:", error.message);
       return json({ error: "Could not load announcement parent links" }, 500);
     }
-    const linkedParentIds = [...new Set(
-      (links || [])
-        .map((link) => link.parent_user_id)
-        .filter((id) => id && id !== announcement.created_by),
-    )];
+    const linkedParentIds = [
+      ...new Set(
+        (links || [])
+          .map((link) => link.parent_user_id)
+          .filter((id) => id && id !== announcement.created_by),
+      ),
+    ];
     if (linkedParentIds.length) {
       const { data: activeParents, error: parentsError } = await adminClient
         .from("profiles")
@@ -271,8 +323,14 @@ async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
         .eq("role", "parent")
         .eq("status", "active");
       if (parentsError) {
-        console.error("Could not verify active announcement parents:", parentsError.message);
-        return json({ error: "Could not verify active announcement parents" }, 500);
+        console.error(
+          "Could not verify active announcement parents:",
+          parentsError.message,
+        );
+        return json(
+          { error: "Could not verify active announcement parents" },
+          500,
+        );
       }
       (activeParents || []).forEach((parent) => {
         parentUserIds.add(parent.id);
@@ -287,8 +345,14 @@ async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
     .select("id, user_id, endpoint, p256dh, auth_key")
     .in("user_id", [...recipientIds]);
   if (error) {
-    console.error("Could not load announcement push subscriptions:", error.message);
-    return json({ error: "Could not load announcement push subscriptions" }, 500);
+    console.error(
+      "Could not load announcement push subscriptions:",
+      error.message,
+    );
+    return json(
+      { error: "Could not load announcement push subscriptions" },
+      500,
+    );
   }
 
   let schoolName = "";
@@ -299,42 +363,54 @@ async function sendAnnouncementPush(announcement: PushWebhook["record"]) {
       .eq("id", announcement.school_id)
       .maybeSingle();
     if (schoolError) {
-      console.warn("Could not load school name for announcement push:", schoolError.message);
+      console.warn(
+        "Could not load school name for announcement push:",
+        schoolError.message,
+      );
     } else if (typeof school?.school_name === "string") {
       schoolName = school.school_name.trim();
     }
   }
 
   const urgency = String(announcement.status || "").toLowerCase();
-  const baseTitle = urgency === "urgent"
-    ? "Urgent Announcement"
-    : urgency === "important"
-      ? "Important Announcement"
-      : "School Announcement";
+  const baseTitle =
+    urgency === "urgent"
+      ? "Urgent Announcement"
+      : urgency === "important"
+        ? "Important Announcement"
+        : "School Announcement";
   const title = schoolName ? `${schoolName} — ${baseTitle}` : baseTitle;
-  const messagePreview = String(announcement.message || "").trim().replace(/\s+/g, " ");
+  const messagePreview = String(announcement.message || "")
+    .trim()
+    .replace(/\s+/g, " ");
   const rawBody = messagePreview
     ? `${announcement.title}: ${messagePreview}`
     : announcement.title;
-  const body = (schoolName ? `${schoolName} • ${rawBody}` : rawBody).slice(0, 180);
+  const body = (schoolName ? `${schoolName} • ${rawBody}` : rawBody).slice(
+    0,
+    180,
+  );
 
   return await deliverPushes(subscriptions || [], (subscription) => {
     const isParent = parentUserIds.has(subscription.user_id);
     return {
       title,
       body,
-      url: isParent
-        ? "/html/parent-dashboard.html"
-        : "/html/dashboard.html",
+      url: isParent ? "/html/parent-dashboard.html" : "/html/dashboard.html",
     };
   });
 }
 
-async function sendPrivateFeeReminderPush(announcement: NonNullable<PushWebhook["record"]>) {
+async function sendPrivateFeeReminderPush(
+  announcement: NonNullable<PushWebhook["record"]>,
+) {
   const parentUserId = announcement.target_parent_user_id;
   const studentId = announcement.target_student_id;
   if (!parentUserId || !studentId || !announcement.school_id) {
-    return json({ skipped: true, reason: "Private reminder target is incomplete" });
+    return json({
+      skipped: true,
+      reason: "Private reminder target is incomplete",
+    });
   }
 
   const [linkResult, parentResult, studentResult] = await Promise.all([
@@ -362,12 +438,19 @@ async function sendPrivateFeeReminderPush(announcement: NonNullable<PushWebhook[
       .maybeSingle(),
   ]);
   if (linkResult.error || parentResult.error || studentResult.error) {
-    console.error("Could not verify private fee reminder recipient:",
-      linkResult.error?.message || parentResult.error?.message || studentResult.error?.message);
+    console.error(
+      "Could not verify private fee reminder recipient:",
+      linkResult.error?.message ||
+        parentResult.error?.message ||
+        studentResult.error?.message,
+    );
     return json({ error: "Could not verify private reminder recipient" }, 500);
   }
   if (!linkResult.data || !parentResult.data || !studentResult.data) {
-    return json({ skipped: true, reason: "Private reminder recipient is no longer eligible" });
+    return json({
+      skipped: true,
+      reason: "Private reminder recipient is no longer eligible",
+    });
   }
 
   const { data: subscriptions, error } = await adminClient
@@ -375,8 +458,14 @@ async function sendPrivateFeeReminderPush(announcement: NonNullable<PushWebhook[
     .select("id, user_id, endpoint, p256dh, auth_key")
     .eq("user_id", parentUserId);
   if (error) {
-    console.error("Could not load private reminder push subscription:", error.message);
-    return json({ error: "Could not load private reminder push subscription" }, 500);
+    console.error(
+      "Could not load private reminder push subscription:",
+      error.message,
+    );
+    return json(
+      { error: "Could not load private reminder push subscription" },
+      500,
+    );
   }
 
   let schoolName = "";
@@ -386,7 +475,10 @@ async function sendPrivateFeeReminderPush(announcement: NonNullable<PushWebhook[
     .eq("id", announcement.school_id)
     .maybeSingle();
   if (schoolError) {
-    console.warn("Could not load school name for private fee reminder:", schoolError.message);
+    console.warn(
+      "Could not load school name for private fee reminder:",
+      schoolError.message,
+    );
   } else if (typeof school?.school_name === "string") {
     schoolName = school.school_name.trim();
   }
@@ -394,9 +486,10 @@ async function sendPrivateFeeReminderPush(announcement: NonNullable<PushWebhook[
   const profile = Array.isArray(studentResult.data.profiles)
     ? studentResult.data.profiles[0]
     : studentResult.data.profiles;
-  const studentName = typeof profile?.full_name === "string" && profile.full_name.trim()
-    ? profile.full_name.trim()
-    : "your student";
+  const studentName =
+    typeof profile?.full_name === "string" && profile.full_name.trim()
+      ? profile.full_name.trim()
+      : "your student";
   const title = schoolName ? `${schoolName} — Fee Reminder` : "Fee Reminder";
   return await deliverPushes(subscriptions || [], () => ({
     title,
@@ -445,31 +538,41 @@ async function deliverPushes(
     vapidKeys,
   });
 
-  const results = await Promise.all(subscriptions.map(async (subscription) => {
-    try {
-      const subscriber = applicationServer.subscribe({
-        endpoint: subscription.endpoint,
-        keys: { p256dh: subscription.p256dh, auth: subscription.auth_key },
-      });
-      await subscriber.pushTextMessage(
-        JSON.stringify(payloadFor(subscription)),
-        { ttl: 60 * 60 },
-      );
-      return { id: subscription.id, sent: true };
-    } catch (pushError) {
-      const expired = pushError instanceof webpush.PushMessageError && pushError.isGone();
-      if (expired) {
-        const { error } = await adminClient
-          .from("push_subscriptions")
-          .delete()
-          .eq("id", subscription.id);
-        if (error) console.error("Could not remove expired push subscription:", error.message);
-        return { id: subscription.id, sent: false, expired: true };
+  const results = await Promise.all(
+    subscriptions.map(async (subscription) => {
+      try {
+        const subscriber = applicationServer.subscribe({
+          endpoint: subscription.endpoint,
+          keys: { p256dh: subscription.p256dh, auth: subscription.auth_key },
+        });
+        await subscriber.pushTextMessage(
+          JSON.stringify(payloadFor(subscription)),
+          { ttl: 60 * 60 },
+        );
+        return { id: subscription.id, sent: true };
+      } catch (pushError) {
+        const expired =
+          pushError instanceof webpush.PushMessageError && pushError.isGone();
+        if (expired) {
+          const { error } = await adminClient
+            .from("push_subscriptions")
+            .delete()
+            .eq("id", subscription.id);
+          if (error)
+            console.error(
+              "Could not remove expired push subscription:",
+              error.message,
+            );
+          return { id: subscription.id, sent: false, expired: true };
+        }
+        console.error(
+          "Push delivery failed:",
+          pushError instanceof Error ? pushError.message : "unknown error",
+        );
+        return { id: subscription.id, sent: false, expired: false };
       }
-      console.error("Push delivery failed:", pushError instanceof Error ? pushError.message : "unknown error");
-      return { id: subscription.id, sent: false, expired: false };
-    }
-  }));
+    }),
+  );
 
   return json({
     sent: results.filter((result) => result.sent).length,
@@ -478,7 +581,9 @@ async function deliverPushes(
 }
 
 function buildParentLibraryBody(studentName: string, message?: string): string {
-  const cleanMessage = String(message || "").trim().replace(/\s+/g, " ");
+  const cleanMessage = String(message || "")
+    .trim()
+    .replace(/\s+/g, " ");
   if (!cleanMessage) {
     return `There is a new library update for ${studentName}.`;
   }
@@ -517,6 +622,25 @@ function buildParentLibraryBody(studentName: string, message?: string): string {
   return `${studentName}: ${withoutPrompt}`;
 }
 
+function buildParentReportBody(
+  studentName: string,
+  category: string,
+  message?: string,
+): string {
+  const reportLabel =
+    category === "grade_sheet" ? "grade sheet" : "report card";
+  const cleanMessage = String(message || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  const periodMatch = cleanMessage.match(
+    /^Your (?:Report Card|Grade Sheet) for (.+?) is now available\.?$/i,
+  );
+  if (periodMatch?.[1]) {
+    return `${studentName}'s ${reportLabel} for ${periodMatch[1].trim()} is available in T-HUB.`;
+  }
+  return `${studentName}'s new ${reportLabel} is available in T-HUB.`;
+}
+
 function base64UrlToBytes(value: string): Uint8Array {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
   const binary = atob((value + padding).replace(/-/g, "+").replace(/_/g, "/"));
@@ -525,6 +649,9 @@ function base64UrlToBytes(value: string): Uint8Array {
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = "";
-  bytes.forEach((byte) => binary += String.fromCharCode(byte));
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  bytes.forEach((byte) => (binary += String.fromCharCode(byte)));
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
 }

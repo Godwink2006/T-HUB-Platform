@@ -58,7 +58,7 @@ body {
   .filters {
     grid-template-columns: repeat(2, 1fr) !important;
   }
-  
+
   /* Make sure search or full-width elements span across both columns */
   .report-search-field {
     grid-column: 1 / -1 !important;
@@ -93,8 +93,10 @@ body {
 
 .roster-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 18px 20px;
   border-bottom: 0.5px solid #e9edf4;
 }
@@ -461,20 +463,20 @@ td {
   }
 }
 
-  .back-link,
-  .filters,
-  .filters select,
-  .filters input,
-  .roster-card,
-  .secondary-button,
-  .pagination button,
-  .primary-button,
-  .icon-button,
-  .row-button,
-  .status-pill,
-  .report-dialog {
-    border-radius: 15px;
-  }
+.back-link,
+.filters,
+.filters select,
+.filters input,
+.roster-card,
+.secondary-button,
+.pagination button,
+.primary-button,
+.icon-button,
+.row-button,
+.status-pill,
+.report-dialog {
+  border-radius: 15px;
+}
 
 @media (max-width: 480px) {
   .filters {
@@ -487,24 +489,22 @@ td {
   .attendance-summary {
     grid-template-columns: 1fr 1fr;
   }
-
-
 }
 
-  .back-link,
-  .filters,
-  .filters select,
-  .filters input,
-  .roster-card,
-  .secondary-button,
-  .pagination button,
-  .primary-button,
-  .icon-button,
-  .row-button,
-  .status-pill,
-  .report-dialog {
-    border-radius: 15px;
-  }
+.back-link,
+.filters,
+.filters select,
+.filters input,
+.roster-card,
+.secondary-button,
+.pagination button,
+.primary-button,
+.icon-button,
+.row-button,
+.status-pill,
+.report-dialog {
+  border-radius: 15px;
+}
 
 @media print {
   @page {
@@ -558,4 +558,133 @@ td {
   .grade-table {
     font-size: 10px;
   }
+}
+.report-send-message {
+  margin: 12px 20px;
+  padding: 10px 14px;
+  border-radius: 15px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 14px;
+}
+
+.report-send-message[hidden] {
+  display: none !important;
+}
+
+.dialog-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.report-history-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 20px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.report-history-picker select {
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 15px;
+  background: white;
+  color: #1e293b;
+}
+
+.report-history-picker[hidden] {
+  display: none !important;
+}
+
+.roster-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.roster-actions .primary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.roster-send-message {
+  margin: 12px 20px 0;
+}
+
+.roster-send-message.is-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.roster-send-message.is-success,
+.report-send-message.is-success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.report-send-message.is-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+th.select-col,
+td.select-col {
+  width: 44px;
+  text-align: center;
+}
+
+.select-col input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.status-pill.is-sent {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-pill.is-unsent {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.confirm-send-dialog {
+  border: 0;
+  border-radius: 15px;
+  padding: 22px 24px;
+  width: min(100% - 32px, 440px);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  color: #172033;
+}
+
+.confirm-send-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.confirm-send-form h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.confirm-send-form p {
+  margin: 0 0 18px;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.confirm-send-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-send-actions button {
+  border-radius: 15px;
 }

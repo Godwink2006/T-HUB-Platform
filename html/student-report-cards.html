@@ -33,7 +33,7 @@
           </p>
 
           <a class="back-link" href="reports.html"
-            ><i class="fa-solid fa-arrow-left"></i>  Back</a
+            ><i class="fa-solid fa-arrow-left"></i> Back</a
           >
         </div>
       </header>
@@ -76,24 +76,50 @@
               Choose a school year to load enrolled students.
             </p>
           </div>
-          <button id="refreshRoster" class="secondary-button" type="button">
-            <i class="fa-solid fa-rotate"></i> Refresh
-          </button>
+          <div class="roster-actions">
+            <button
+              id="sendSelectedReports"
+              class="primary-button"
+              type="button"
+              disabled
+            >
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send
+              selected (0)
+            </button>
+            <button id="refreshRoster" class="secondary-button" type="button">
+              <i class="fa-solid fa-rotate"></i> Refresh
+            </button>
+          </div>
         </div>
+        <p
+          id="bulkSendMessage"
+          class="report-send-message roster-send-message"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
+                <th class="select-col">
+                  <input
+                    id="selectAllStudents"
+                    type="checkbox"
+                    aria-label="Select visible students"
+                  />
+                </th>
                 <th>Student</th>
                 <th>Student ID</th>
                 <th>Class</th>
                 <th>Enrollment Status</th>
+                <th>Sent Status</th>
                 <th>Report</th>
               </tr>
             </thead>
             <tbody id="studentRows">
               <tr>
-                <td colspan="5" class="table-message">
+                <td colspan="7" class="table-message">
                   Choose a school year to load students.
                 </td>
               </tr>
@@ -122,6 +148,15 @@
             <p id="dialogSubtitle"></p>
           </div>
           <div class="dialog-actions">
+            <button
+              id="sendReport"
+              class="primary-button"
+              type="button"
+              disabled
+            >
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send
+              report
+            </button>
             <button id="printReport" class="primary-button" type="button">
               <i class="fa-solid fa-print"></i> Print</button
             ><button
@@ -134,16 +169,61 @@
             </button>
           </div>
         </header>
+        <p
+          id="reportSendMessage"
+          class="report-send-message no-print"
+          role="status"
+          hidden
+        ></p>
+        <label
+          id="reportHistoryPicker"
+          class="report-history-picker no-print"
+          hidden
+        >
+          Sent report
+          <select id="reportHistorySelect"></select>
+        </label>
         <div id="reportContent" class="print-sheet">
           <p class="table-message">Select a student to build their report.</p>
         </div>
       </section>
     </div>
 
+    <dialog
+      id="confirmSendDialog"
+      class="confirm-send-dialog"
+      aria-labelledby="confirmSendTitle"
+      aria-describedby="confirmSendMessage"
+    >
+      <form method="dialog" class="confirm-send-form">
+        <h3 id="confirmSendTitle">Send student report?</h3>
+        <p id="confirmSendMessage"></p>
+        <div class="confirm-send-actions">
+          <button
+            id="cancelConfirmSend"
+            type="submit"
+            value="cancel"
+            class="secondary-button"
+          >
+            Cancel
+          </button>
+          <button
+            id="acceptConfirmSend"
+            type="submit"
+            value="confirm"
+            class="primary-button"
+          >
+            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send now
+          </button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/reports-common.js"></script>
+    <script src="/js/student-report-snapshot.js"></script>
     <script src="/js/student-report-cards.js"></script>
   </body>
 </html>

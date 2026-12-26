@@ -28,7 +28,12 @@ async function initializeAuditLogsPage() {
     return;
   }
 
-  if (String(profile.role || "").trim().toLowerCase() !== "admin" || !profile.school_id) {
+  if (
+    String(profile.role || "")
+      .trim()
+      .toLowerCase() !== "admin" ||
+    !profile.school_id
+  ) {
     window.location.replace("/html/dashboard.html?error=access_denied");
     return;
   }
@@ -677,6 +682,7 @@ function auditModuleLabel(module) {
     transfers: "Transfers",
     timetable: "Timetable",
     billing: "Billing",
+    reports: "Reports",
   };
   const value = String(module || "").trim();
   return canonicalLabels[value.toLowerCase()] || value || "—";

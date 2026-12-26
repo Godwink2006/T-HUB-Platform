@@ -360,3 +360,44 @@ test("push notification edge function routes direct parent notifications to pare
     /Parent access to this student has been removed and the parent has been notified\./,
   );
 });
+
+test("push notification edge function builds non-score parent pushes for sent report cards and grade sheets", async () => {
+  const pushFn = await readFile(
+    path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+    "utf8",
+  );
+
+  assert.match(pushFn, /report_card:\s*\{\s*category:\s*"report_card",\s*parentTitle:\s*"Report Card Available"\s*\}/);
+  assert.match(pushFn, /grade_sheet:\s*\{\s*category:\s*"grade_sheet",\s*parentTitle:\s*"Grade Sheet Available"\s*\}/);
+
+  const helperTs = pushFn.match(
+    /function buildParentReportBody\([\s\S]*?\n\}/,
+  )?.[0];
+  assert.ok(helperTs, "buildParentReportBody helper exists");
+  const helperJs = helperTs
+    .replace("function buildParentReportBody(", "function buildParentReportBody(")
+    .replace("studentName: string,", "studentName,")
+    .replace("category: string,", "category,")
+    .replace("message?: string,", "message,")
+    .replace("): string {", ") {");
+
+  const context = vm.createContext({});
+  vm.runInContext(
+    `${helperJs}\nglobalThis.buildParentReportBody = buildParentReportBody;`,
+    context,
+  );
+
+  const reportCardBody = context.buildParentReportBody(
+    "Alice",
+    "report_card",
+    "Your Report Card for 2026/2027 · 1st Semester (Version 1) is now available.",
+  );
+  assert.equal(
+    reportCardBody,
+    "Alice's report card for 2026/2027 · 1st Semester (Version 1) is available in T-HUB.",
+  );
+  assert.doesNotMatch(reportCardBody, /sign in|view it|score|%/i);
+
+  const gradeSheetFallback = context.buildParentReportBody("Alice", "grade_sheet", "");
+  assert.equal(gradeSheetFallback, "Alice's new grade sheet is available in T-HUB.");
+});
