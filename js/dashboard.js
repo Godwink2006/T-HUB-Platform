@@ -120,7 +120,6 @@ function renderSchoolInsights(data) {
   if (data.capacity) {
     capacity.append(
       insightHeadline(String(data.capacity.available), "available seats", "fa-chair"),
-      insightMetric("Classes with capacity set", String(data.capacity.classes)),
       insightElement("small", data.term || "Selected semester"),
     );
   } else capacity.append(insightElement("small", "No semester available for capacity."));

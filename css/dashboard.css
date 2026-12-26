@@ -1294,6 +1294,7 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content,
 }
 .insights-grid > .insight-card {
   grid-column: span 6;
+  overflow: visible;
 }
 .insights-grid > .insight-card:has(#insightGrades),
 .insights-grid > .insight-card:has(#insightAttendance) {
@@ -1365,6 +1366,27 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content,
   background: var(--tint);
   color: var(--accent);
   text-decoration: none;
+}
+.insight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  min-width: 0;
+}
+.insight-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  min-height: 40px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.insight-actions a i {
+  flex-shrink: 0;
 }
 .insight-card a:hover {
   text-decoration: underline;
@@ -1474,6 +1496,22 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content,
   container-type: inline-size;
 }
 
+@media screen and (max-width: 768px) {
+  /* Keep only the navigation button floating above scrolling cards. */
+  .dashboard-container > .menu-toggle {
+    position: fixed;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: 15px;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    z-index: 998;
+  }
+  .dashboard-container .dashboard-main-content {
+    min-width: 0;
+  }
+}
+
 @container (max-width: 850px) {
   .insights-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1500,6 +1538,12 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content,
   .insights-grid > .insight-card:has(#insightPerformance) {
     grid-column: span 1;
     padding: 16px;
+  }
+  .insight-actions {
+    gap: 8px;
+  }
+  .insight-actions a {
+    padding: 9px 12px;
   }
 }
 
