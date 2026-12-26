@@ -82,6 +82,18 @@ test("student report publishing migration secures table access, notifications, a
   assert.match(migrationSql, /ALTER PUBLICATION supabase_realtime ADD TABLE public\.student_report_cards;/);
 });
 
+test("student report cards foreign key index migration covers class, academic year, term, and sent_by", () => {
+  const indexSql = readFileSync(
+    new URL("../supabase/migrations/20261226190500_index_student_report_cards_foreign_keys.sql", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(indexSql, /CREATE INDEX IF NOT EXISTS student_report_cards_class_id_idx\s+ON public\.student_report_cards \(class_id\);/);
+  assert.match(indexSql, /CREATE INDEX IF NOT EXISTS student_report_cards_academic_year_id_idx\s+ON public\.student_report_cards \(academic_year_id\);/);
+  assert.match(indexSql, /CREATE INDEX IF NOT EXISTS student_report_cards_term_id_idx\s+ON public\.student_report_cards \(term_id\);/);
+  assert.match(indexSql, /CREATE INDEX IF NOT EXISTS student_report_cards_sent_by_idx\s+ON public\.student_report_cards \(sent_by\);/);
+});
+
 test("student report cards UI uses styled dialog confirmation and supports bulk sending", () => {
   const html = readFileSync(new URL("../html/student-report-cards.html", import.meta.url), "utf8");
   const js = readFileSync(new URL("../js/student-report-cards.js", import.meta.url), "utf8");
