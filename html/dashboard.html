@@ -277,6 +277,21 @@
           </div>
         </section>
 
+        <section id="schoolInsights" class="school-insights" hidden aria-labelledby="schoolInsightsTitle">
+          <div class="insights-heading">
+            <div><p class="insights-eyebrow">School overview</p><h2 id="schoolInsightsTitle">School insights</h2></div>
+            <span id="insightsYear" class="insights-year">Active academic year</span>
+          </div>
+          <p id="insightsMessage" class="insights-message" role="status">Loading school insights…</p>
+          <div class="insights-grid">
+            <article class="insight-card" data-insight="academic"><div class="insight-title"><i class="fa-solid fa-list-check" aria-hidden="true"></i><h3>Pending submissions</h3></div><div id="insightPending" class="insight-content"></div><a href="grades.html">View grades <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a> <a href="attendance.html">Attendance <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+            <article class="insight-card" data-insight="academic"><div class="insight-title"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><h3>Academic performance</h3></div><div id="insightPerformance" class="insight-content"></div><a href="student-report-cards.html">View student reports <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+            <article class="insight-card" data-insight="academic"><div class="insight-title"><i class="fa-solid fa-users" aria-hidden="true"></i><h3>Class capacity</h3></div><div id="insightCapacity" class="insight-content"></div><a href="classes.html">View classes <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+            <article class="insight-card" data-insight="academic"><div class="insight-title"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><h3>Grade leaders</h3></div><div id="insightGrades" class="insight-content"></div><small>Submitted grades · active year</small></article>
+            <article class="insight-card" data-insight="academic"><div class="insight-title"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><h3>Attendance leaders</h3></div><div id="insightAttendance" class="insight-content"></div><small>Submitted attendance marks · active year</small></article>
+          </div>
+        </section>
+
         <section class="dashboard-grid">
           <div class="dashboard-activity-card">
             <div class="dashboard-card-header">

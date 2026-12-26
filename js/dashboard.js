@@ -11,6 +11,164 @@ let announcementDeleteFocusReturn = null;
 let dashboardAvailabilityCheck = null;
 const DASHBOARD_SEPARATE_APP_ROLES = new Set(["student", "parent", "librarian"]);
 
+function insightElement(tag, text, className = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function insightMetric(label, value) {
+  const row = insightElement("div", "", "insight-row");
+  row.append(insightElement("span", label), insightElement("strong", value));
+  return row;
+}
+
+function insightHeadline(value, label, icon) {
+  const block = insightElement("div", "", "insight-headline");
+  const text = insightElement("div", "", "insight-headline-text");
+  text.append(insightElement("strong", value), insightElement("span", label));
+  const symbol = document.createElement("i");
+  symbol.className = `fa-solid ${icon} insight-headline-icon`;
+  symbol.setAttribute("aria-hidden", "true");
+  block.append(text, symbol);
+  return block;
+}
+
+function insightBar(label, percentage) {
+  const row = insightElement("div", "", "insight-bar-row");
+  row.append(insightMetric(label, `${Number(percentage).toFixed(1)}%`));
+  const track = insightElement("div", "", "insight-bar-track");
+  const fill = document.createElement("span");
+  fill.style.width = `${Math.max(0, Math.min(100, Number(percentage) || 0))}%`;
+  track.setAttribute("aria-hidden", "true");
+  track.append(fill);
+  row.append(track);
+  return row;
+}
+
+function renderInsightRank(container, high, low, unit) {
+  for (const [label, record] of [["Highest", high], ["Lowest", low]]) {
+    const row = insightElement("div", "", `insight-rank ${label === "Highest" ? "rank-high" : "rank-low"}`);
+    const top = insightElement("div", "", "insight-rank-top");
+    top.append(insightElement("span", label, "insight-rank-label"));
+    if (record) {
+      const initials = String(record.name || "Student").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+      const person = insightElement("div", "", "insight-person");
+      const identity = insightElement("div", "", "insight-identity");
+      identity.append(insightElement("strong", record.name || "Student"),
+        insightElement("small", `${record.student_code || "Student"} · ${record.marks} ${unit}`));
+      const avatar = insightElement("span", initials, "insight-avatar");
+      if (record.photo_url) {
+        const photo = document.createElement("img");
+        photo.alt = "";
+        photo.loading = "lazy";
+        photo.decoding = "async";
+        photo.addEventListener("load", () => avatar.classList.add("has-photo"));
+        photo.addEventListener("error", () => photo.remove());
+        photo.src = record.photo_url;
+        avatar.append(photo);
+      }
+      person.append(avatar, identity);
+      top.append(insightElement("b", `${Number(record.percentage).toFixed(1)}%`, "insight-rank-score"));
+      row.append(top, person);
+      const track = insightElement("div", "", "insight-bar-track");
+      const fill = document.createElement("span");
+      fill.style.width = `${Math.max(0, Math.min(100, Number(record.percentage) || 0))}%`;
+      track.setAttribute("aria-hidden", "true");
+      track.append(fill);
+      row.append(track);
+    } else {
+      row.append(top, insightElement("small", "No submitted records"));
+    }
+    container.append(row);
+  }
+}
+
+function renderSchoolInsights(data) {
+  const byId = (id) => document.getElementById(id);
+  const pending = byId("insightPending");
+  pending.replaceChildren(
+    insightHeadline(String(Number(data.pending_grades || 0) + Number(data.pending_attendance || 0)), "sessions awaiting submission", "fa-clipboard-list"),
+    insightMetric("Draft grade sessions", String(data.pending_grades ?? 0)),
+    insightMetric("Draft attendance sessions", String(data.pending_attendance ?? 0)),
+  );
+  const performance = byId("insightPerformance");
+  performance.replaceChildren();
+  const rows = data.performance || [];
+  if (!rows.length) {
+    performance.append(insightElement("small", "No submitted grades for this year."));
+  } else {
+    const terms = [...new Set(rows.map((row) => row.term_name || "Unspecified semester"))];
+    const select = document.createElement("select");
+    select.className = "insight-select";
+    select.setAttribute("aria-label", "Academic performance semester");
+    for (const term of terms) select.add(new Option(term, term));
+    const list = insightElement("div", "", "insight-performance-list");
+    const update = () => {
+      const matching = rows.filter((row) => (row.term_name || "Unspecified semester") === select.value);
+      list.replaceChildren(...matching.map((row) =>
+        insightBar(row.class_name || "Class not recorded", row.percentage)));
+    };
+    select.addEventListener("change", update);
+    performance.append(select, list);
+    update();
+  }
+  const capacity = byId("insightCapacity");
+  capacity.replaceChildren();
+  if (data.capacity) {
+    capacity.append(
+      insightHeadline(String(data.capacity.available), "available seats", "fa-chair"),
+      insightMetric("Classes with capacity set", String(data.capacity.classes)),
+      insightElement("small", data.term || "Selected semester"),
+    );
+  } else capacity.append(insightElement("small", "No semester available for capacity."));
+  for (const [id, high, low, unit] of [
+    ["insightGrades", data.grades_high, data.grades_low, "assessments"],
+    ["insightAttendance", data.attendance_high, data.attendance_low, "marks"],
+  ]) {
+    const container = byId(id);
+    container.replaceChildren();
+    renderInsightRank(container, high, low, unit);
+  }
+}
+
+async function loadSchoolInsights(schoolId, role) {
+  const section = document.getElementById("schoolInsights");
+  const message = document.getElementById("insightsMessage");
+  const normalizedRole = String(role || "").toLowerCase();
+  const academic = normalizedRole === "admin";
+  if (!section || !academic) return;
+  section.hidden = false;
+  section.querySelectorAll("[data-insight]").forEach((card) => {
+    card.hidden = card.dataset.insight !== "academic";
+  });
+  try {
+    const yearResult = await window.supabaseClient.from("academic_years")
+      .select("id,year_label").eq("school_id", schoolId).ilike("status", "active")
+      .limit(1).maybeSingle();
+    if (yearResult.error) throw yearResult.error;
+    if (!yearResult.data) {
+      message.textContent = "No active academic year has been set.";
+      section.querySelector(".insights-grid").hidden = true;
+      return;
+    }
+    document.getElementById("insightsYear").textContent = yearResult.data.year_label || "Active academic year";
+    const { data, error } = await window.supabaseClient.rpc("get_dashboard_school_insights", {
+      p_school_id: schoolId,
+      p_academic_year_id: yearResult.data.id,
+      p_include_finance: false,
+    });
+    if (error) throw error;
+    renderSchoolInsights(data || {});
+    message.hidden = true;
+  } catch (error) {
+    console.error("Could not load school insights:", error);
+    message.textContent = "School insights are unavailable. Please try again later.";
+    section.querySelector(".insights-grid").hidden = true;
+  }
+}
+
 const dateRangeModal = document.getElementById("dateRangeModal");
 const closeDateModal = document.getElementById("closeDateModal");
 const cancelDateModal = document.getElementById("cancelDateModal");
@@ -1135,6 +1293,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const dashboardLoads = [
       loadDashboardRecentActivities(schoolId),
       loadDashboardStats(schoolId),
+      loadSchoolInsights(schoolId, profile.role),
     ];
     if (canViewEnrollmentStats) dashboardLoads.push(loadEnrollmentStats("year"));
     startDashboardSubscription(

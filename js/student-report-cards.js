@@ -26,6 +26,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let rosterStudents = [];
   let allRosterStudents = [];
   let assessmentRequestVersion = 0;
+  let reportPreviewVersion = 0;
+  let activeReportSnapshot = null;
 
   if (!schoolId) {
     showRosterMessage("Your user profile is not linked to a school.", true);
@@ -72,7 +74,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   modal.addEventListener("click", (event) => {
     if (event.target.hasAttribute("data-close-report")) closeReport();
   });
-  document.getElementById("printReport").addEventListener("click", () => window.print());
+  const printButton = document.getElementById("printReport");
+  printButton.addEventListener("click", () => {
+    if (activeReportSnapshot) window.print();
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !modal.hidden) closeReport();
   });
@@ -269,6 +274,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function openReport(student, printAfterLoad) {
+    const previewVersion = ++reportPreviewVersion;
+    activeReportSnapshot = null;
+    printButton.disabled = true;
     activeStudent = student;
     const reportTitle = getReportTitle();
     modal.hidden = false;
@@ -291,7 +299,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         loadStudentAttendance(filters),
         loadStudentIdentity(student),
       ]);
-      if (activeStudent?.student_id !== student.student_id) return;
+      if (previewVersion !== reportPreviewVersion || activeStudent?.student_id !== student.student_id) return;
       if (schoolResult.error) throw schoolResult.error;
       if (gradesResult.error) throw gradesResult.error;
       if (attendanceResult.error) throw attendanceResult.error;
@@ -301,8 +309,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const assessmentLabel = assessmentSelect.value
         ? assessmentSelect.options[assessmentSelect.selectedIndex]?.text
         : null;
-      reportContent.innerHTML = renderReport(
-        { ...student, ...(identityResult.data || {}) },
+      const identity = { ...student, ...(identityResult.data || {}) };
+      const report = renderReport(
+        identity,
         schoolResult.data || {},
         gradesResult.data || [],
         attendanceResult.data || [],
@@ -311,11 +320,28 @@ document.addEventListener("DOMContentLoaded", async () => {
         assessmentLabel,
         reportTitle,
       );
+      activeReportSnapshot = {
+        school_id: schoolId,
+        student_id: student.student_id,
+        class_id: student.class_id,
+        academic_year_id: yearId,
+        term_id: filters.termId || null,
+        assessment_selection: filters.assessmentId || null,
+        report_type: reportTitle === "Grade Sheet" ? "grade_sheet" : "report_card",
+        enrollment_status: student.enrollment_status || "Enrolled",
+        generated_at: new Date().toISOString(),
+        report_data: report.data,
+      };
+      reportContent.innerHTML = report.html;
+      printButton.disabled = false;
       document.getElementById("dialogTitle").textContent =
         identityResult.data?.student_name_snapshot || student.student_name_snapshot || `Student ${reportTitle}`;
       document.getElementById("dialogSubtitle").textContent = `${reportTitle} · ${student.classes?.name || "Class not recorded"} · ${yearLabel}${termLabel ? ` · ${termLabel}` : ""}${assessmentLabel ? ` · ${assessmentLabel}` : ""}`;
       if (printAfterLoad) window.setTimeout(() => window.print(), 100);
     } catch (error) {
+      if (previewVersion !== reportPreviewVersion) return;
+      activeReportSnapshot = null;
+      printButton.disabled = true;
       console.error(`Could not prepare student ${reportTitle.toLowerCase()}:`, error);
       reportContent.innerHTML = `<p class="table-message error-message">Could not load this ${reportTitle.toLowerCase()}: ${escapeHTML(error.message || "Please try again.")}</p>`;
       document.getElementById("dialogSubtitle").textContent = `${reportTitle} unavailable`;
@@ -420,6 +446,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const category = grade.assessment_categories || {};
       if (!assessments.has(assessmentId)) assessments.set(assessmentId, {
         id: assessmentId,
+        assessmentId: grade.assessment_id || null,
         termId: grade.term_id,
         termLabel: getTermLabel(grade.term_id),
         name: assessmentName,
@@ -466,10 +493,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       group.count += 1;
     }
+    const resultCells = [];
+    let overallAverage = null;
     let gradeTable = '<div class="empty-report">No submitted grades are available for this student in the selected period.</div>';
     if (assessmentList.length && subjects.size) {
       const allAssessmentPercentages = [];
-      const subjectRows = [...subjects.values()].map(({ name: subjectName, assessments: marksByAssessment }) => {
+      const subjectRows = [...subjects.entries()].map(([subjectId, { name: subjectName, assessments: marksByAssessment }]) => {
         const cells = assessmentList.map((assessment) => {
           const value = marksByAssessment.get(assessment.id);
           if (!value) return '<td>—</td>';
@@ -478,6 +507,17 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (Number.isFinite(pct)) {
             allAssessmentPercentages.push(pct);
           }
+          resultCells.push({
+            subject_id: subjectId,
+            subject_name: subjectName,
+            assessment_id: assessment.assessmentId,
+            assessment_name: assessment.name,
+            term_id: assessment.termId || null,
+            score: value.score,
+            maximum_marks: max || null,
+            percentage: Number.isFinite(pct) ? pct : null,
+            remarks: [...value.remarks],
+          });
           const remarks = value.remarks.length
             ? `<span class="student-sub">${escapeHTML(value.remarks.join("; "))}</span>`
             : "";
@@ -485,7 +525,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }).join("");
         return `<tr><td>${escapeHTML(subjectName)}</td>${cells}</tr>`;
       }).join("");
-      const overallAverage = allAssessmentPercentages.length
+      overallAverage = allAssessmentPercentages.length
         ? allAssessmentPercentages.reduce((sum, value) => sum + value, 0) / allAssessmentPercentages.length
         : null;
       const blankAverageCells = assessmentList.slice(0, -1).map(() => "<td></td>").join("");
@@ -505,13 +545,40 @@ document.addEventListener("DOMContentLoaded", async () => {
     const address = [school.address, school.city, school.country].filter(Boolean).join(", ");
     const className = student.classes?.name || "—";
     const logo = school.logo_url ? `<img class="sheet-logo" src="${escapeHTML(school.logo_url)}" alt="School logo" />` : "";
-    return `<article>
+    const html = `<article>
       <header class="sheet-heading">${logo}<div class="sheet-school"><h2>${escapeHTML(school.school_name || "School")}</h2>${school.school_motto ? `<p>${escapeHTML(school.school_motto)}</p>` : ""}${address ? `<p>${escapeHTML(address)}</p>` : ""}</div></header>
       <div class="sheet-title"><h3>${escapeHTML(reportTitle)}</h3><p>${escapeHTML(yearLabel)}${termLabel ? ` · ${escapeHTML(termLabel)}` : ""}${assessmentLabel ? ` · Assessment: ${escapeHTML(assessmentLabel)}` : ""}</p></div>
       <section class="student-meta"><div><strong>Student:</strong> ${escapeHTML(student.student_name_snapshot || "Student")}</div><div><strong>Student ID:</strong> ${escapeHTML(student.student_code_snapshot || "—")}</div><div><strong>Class:</strong> ${escapeHTML(className)}</div><div><strong>Enrollment:</strong> ${escapeHTML(student.enrollment_status || "Enrolled")}</div><div><strong>Academic year:</strong> ${escapeHTML(yearLabel)}</div><div><strong>Term:</strong> ${escapeHTML(termLabel || "All terms")}</div></section>
       <h4 class="section-title">Grades</h4>${gradeTable}<h4 class="section-title">Attendance</h4>${attendanceHtml}
       <div class="signature-row"><div class="signature-line">Class teacher</div><div class="signature-line">Principal / school administrator</div></div>
     </article>`;
+    return {
+      html,
+      data: {
+        format_version: 1,
+        school: {
+          name: school.school_name || "School",
+          motto: school.school_motto || null,
+          logo_url: school.logo_url || null,
+          address,
+        },
+        student: {
+          name: student.student_name_snapshot || "Student",
+          code: student.student_code_snapshot || null,
+          class_name: className,
+          enrollment_status: student.enrollment_status || "Enrolled",
+        },
+        period: { year_label: yearLabel, term_label: termLabel, assessment_label: assessmentLabel },
+        title: reportTitle,
+        grades: resultCells,
+        overall_average: overallAverage,
+        attendance: {
+          present: presentCount,
+          absent: absentCount,
+          total_marks: attendanceRows.length,
+        },
+      },
+    };
   }
 
   function updatePager(total) {
@@ -526,6 +593,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function closeReport() {
+    reportPreviewVersion += 1;
+    activeReportSnapshot = null;
     modal.hidden = true;
     document.body.classList.remove("report-modal-open");
     activeStudent = null;

@@ -1306,6 +1306,8 @@ async function viewFeeDetails(feeId) {
         `
         id,
         created_at,
+        payment_date,
+        is_historical,
         amount,
         payment_method,
         reference_number,
@@ -1386,15 +1388,16 @@ async function viewFeeDetails(feeId) {
           '<tr><td colspan="4" style="text-align: center;">No payment history recorded yet.</td></tr>';
       } else {
         historyTbody.innerHTML = "";
+        transactions.sort((a, b) => financePaymentDate(b) - financePaymentDate(a));
         transactions.forEach((tx) => {
-          const formattedDate = new Date(tx.created_at).toLocaleDateString(
+          const formattedDate = financePaymentDate(tx)?.toLocaleDateString(
             "en-GB",
             {
               day: "2-digit",
               month: "short",
               year: "numeric",
             },
-          );
+          ) || "Date unavailable";
 
           let allocationsHtml =
             '<ul style="margin: 4px 0 0 15px; padding: 0; font-size: 0.8em; color: #555;">';
@@ -1413,7 +1416,7 @@ async function viewFeeDetails(feeId) {
 
           const row = document.createElement("tr");
           row.innerHTML = `
-            <td>${formattedDate}</td>
+            <td>${formattedDate}${tx.is_historical ? '<br><small>Previously paid</small>' : ""}</td>
             <td>
               <div><strong>${window.formatSchoolMoney(tx.amount, fee.currency_code)}</strong></div>
               ${allocationsHtml}
@@ -1510,13 +1513,13 @@ function printPaymentReceipt({ fee, transaction, student }) {
   const logoUrl = document.getElementById("appHeaderLogo")?.src || "";
   const receiptRef =
     transaction.id || transaction.reference_number || "Unavailable";
-  const receiptDate = transaction.created_at
-    ? new Date(transaction.created_at).toLocaleString("en-GB", {
+  const effectiveDate = financePaymentDate(transaction);
+  const receiptDate = effectiveDate
+    ? effectiveDate.toLocaleString("en-GB", {
         day: "2-digit",
         month: "long",
         year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
+        ...(transaction.payment_date ? {} : { hour: "2-digit", minute: "2-digit" }),
       })
     : "Date unavailable";
   const money = (amount) =>
@@ -1654,6 +1657,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
 let activeFeeIdForPayment = null;
 
+function financeLocalDate() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function financePaymentDate(transaction) {
+  if (transaction.payment_date) {
+    return new Date(`${transaction.payment_date}T12:00:00`);
+  }
+  return transaction.created_at ? new Date(transaction.created_at) : null;
+}
+
+const historicalPaymentCheck = document.getElementById("historicalPaymentCheck");
+const historicalPaymentDate = document.getElementById("historicalPaymentDate");
+const historicalPaymentDateGroup = document.getElementById("historicalPaymentDateGroup");
+function updateHistoricalPaymentFields() {
+  if (!historicalPaymentCheck || !historicalPaymentDate || !historicalPaymentDateGroup) return;
+  const enabled = historicalPaymentCheck.checked;
+  historicalPaymentDateGroup.hidden = !enabled;
+  historicalPaymentDate.required = enabled;
+  historicalPaymentDate.max = financeLocalDate();
+  if (!enabled) historicalPaymentDate.value = "";
+}
+historicalPaymentCheck?.addEventListener("change", updateHistoricalPaymentFields);
+document.getElementById("recordPaymentForm")?.addEventListener("reset", () => {
+  window.setTimeout(updateHistoricalPaymentFields, 0);
+});
+updateHistoricalPaymentFields();
+
 const savePaymentBtn = document.getElementById("savePaymentBtn");
 if (savePaymentBtn) {
   savePaymentBtn.addEventListener("click", async () => {
@@ -1682,6 +1714,13 @@ if (savePaymentBtn) {
       "payment-reference-input",
     ).value;
     const notes = document.getElementById("payment-notes-input")?.value || null;
+    const isHistorical = Boolean(historicalPaymentCheck?.checked);
+    const paymentDate = historicalPaymentDate?.value;
+    if (isHistorical && (!paymentDate || paymentDate > financeLocalDate())) {
+      showToast("Enter a valid original payment date, no later than today.", "info");
+      historicalPaymentDate?.focus();
+      return;
+    }
 
     let totalPayment = 0;
     const allocations = [];
@@ -1706,9 +1745,7 @@ if (savePaymentBtn) {
     savePaymentBtn.textContent = "Saving...";
 
     try {
-      const { data: transactionId, error } = await supabaseClient.rpc(
-        "record_itemized_payment",
-        {
+      const paymentArgs = {
           p_student_fee_id: activeFeeId,
           p_student_id: activeStudentId || null,
           p_amount: totalPayment,
@@ -1716,7 +1753,11 @@ if (savePaymentBtn) {
           p_reference_number: referenceNumber || null,
           p_notes: notes,
           p_allocations: allocations,
-        },
+      };
+      if (isHistorical) paymentArgs.p_payment_date = paymentDate;
+      const { error } = await supabaseClient.rpc(
+        isHistorical ? "record_historical_payment" : "record_itemized_payment",
+        paymentArgs,
       );
 
       if (error) throw error;

@@ -1233,3 +1233,32 @@ tr {
     min-width: 720px;
   }
 }
+.historical-payment-option {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: #eff6ff;
+}
+
+.historical-payment-option label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.historical-payment-option input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  accent-color: #2563eb;
+}
+
+.historical-payment-option small {
+  color: #475569;
+  font-size: 12px;
+}
+
+#historicalPaymentDateGroup[hidden] {
+  display: none !important;
+}
