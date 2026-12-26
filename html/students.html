@@ -358,25 +358,31 @@
                 />
               </div>
 
+              <div id="studentPortalAccountGroup" class="form-group full-width student-portal-account-choice" style="display: none">
+                <label class="student-portal-account-label" for="createStudentPortalAccount">
+                  <input id="createStudentPortalAccount" type="checkbox" checked />
+                  Create a student portal login now
+                </label>
+                <small class="form-hint">A portal login needs the student's phone, @gmail.com email, and password. Clear this to save the student without login credentials; you can create an account later.</small>
+              </div>
+
               <div class="form-group">
-                <label for="studentPhone">Phone *</label>
+                <label id="studentPhoneLabel" for="studentPhone">Phone (optional)</label>
                 <input
                   type="tel"
                   id="studentPhone"
                   name="phone"
-                  placeholder="Enter phone number"
-                  required
+                  placeholder="Optional student phone"
                 />
               </div>
 
               <div class="form-group">
-                <label for="studentEmail">Email *</label>
+                <label id="studentEmailLabel" for="studentEmail">Email (optional)</label>
                 <input
                   type="email"
                   id="studentEmail"
                   name="email"
-                  placeholder="Enter student email"
-                  required
+                  placeholder="Student @gmail.com email"
                 />
               </div>
 
@@ -675,10 +681,45 @@
           </div>
 
           <div class="view-modal-footer">
+            <button id="createStudentLoginBtn" class="edit-btn" type="button" hidden>
+              Create Login
+            </button>
             <button id="closeViewBtn" class="cancel-btn">Close</button>
           </div>
         </div>
       </div>
+    </div>
+
+    <div id="createStudentLoginModal" class="student-login-modal" aria-hidden="true">
+      <section class="student-login-modal-content" role="dialog" aria-modal="true" aria-labelledby="studentLoginTitle">
+        <div class="edit-student-modal-header">
+          <h2 id="studentLoginTitle">Create Student Login</h2>
+          <button id="closeStudentLoginModal" type="button" aria-label="Close">&times;</button>
+        </div>
+        <div class="student-login-modal-body">
+          <p class="student-login-hint">This creates an email and password login for the existing student. Their student ID and records stay the same.</p>
+          <form id="createStudentLoginForm">
+            <input id="studentLoginRecordId" type="hidden" />
+            <div class="form-group">
+              <label for="studentLoginPhone">Phone *</label>
+              <input id="studentLoginPhone" type="tel" inputmode="numeric" autocomplete="tel" pattern="(077|088)[0-9]{7}" title="Enter 10 digits starting with 077 or 088" required />
+            </div>
+            <div class="form-group">
+              <label for="studentLoginEmail">Gmail address *</label>
+              <input id="studentLoginEmail" type="email" autocomplete="username" placeholder="student@gmail.com" required />
+            </div>
+            <div class="form-group">
+              <label for="studentLoginPassword">Temporary password *</label>
+              <input id="studentLoginPassword" type="password" autocomplete="new-password" minlength="12" maxlength="20" required />
+              <small class="form-hint">12–20 characters, with uppercase, lowercase, and a special character. No spaces.</small>
+            </div>
+            <div class="edit-student-modal-footer">
+              <button id="cancelStudentLoginModal" type="button" class="cancel-btn">Cancel</button>
+              <button id="saveStudentLoginBtn" type="submit" class="edit-btn">Create Login</button>
+            </div>
+          </form>
+        </div>
+      </section>
     </div>
 
     <div
@@ -779,11 +820,11 @@
                   </select>
                 </div>
                 <div class="form-group full-width" id="batchPasswordGroup" style="display: none">
-                  <label for="batchDefaultPassword">Default Temporary Password (Grades 10–12)</label>
+                  <label for="batchDefaultPassword">Default Temporary Password (portal login rows)</label>
                   <input
                     type="text"
                     id="batchDefaultPassword"
-                    placeholder="Optional default password (min 6 chars) for Grade 10–12 rows without password"
+                    placeholder="Optional default password for rows creating a portal login"
                   />
                 </div>
               </div>
@@ -796,13 +837,13 @@
 
             <div id="batchPastePanel" class="batch-paste-panel">
               <p class="batch-hint">
-                Required: <code>student_id</code>, <code>first_name</code>, <code>last_name</code>, <code>gender</code>, <code>date_of_birth</code> (YYYY-MM-DD). Grades 10–12 also require <code>email</code> and <code>password</code> (min 6 chars). Optional: include a <code>photo_file</code> column or use <strong>Upload Photos</strong> to auto-match images by filename, student ID, or full name.
+                Required: <code>student_id</code>, <code>first_name</code>, <code>last_name</code>, <code>gender</code>, <code>date_of_birth</code> (YYYY-MM-DD). Grades 10–12 create portal logins by default; those rows require <code>phone_number</code>, <code>email</code>, and <code>password</code>. Set <code>create_portal_account</code> to <code>false</code> for a student without login credentials. Optional: include a <code>photo_file</code> column or use <strong>Upload Photos</strong> to auto-match images by filename, student ID, or full name.
               </p>
               <textarea
                 id="batchPasteInput"
                 class="batch-paste-textarea"
                 rows="4"
-                placeholder="Paste rows directly from Excel or Google Sheets (or use Import CSV above)...&#10;student_id,first_name,last_name,gender,date_of_birth,class_name,academic_year,admission_date,status,phone_number,email,password,address,medical_notes,photo_file"
+                placeholder="Paste rows directly from Excel or Google Sheets (or use Import CSV above)...&#10;student_id,first_name,last_name,gender,date_of_birth,class_name,academic_year,admission_date,status,phone_number,email,password,address,medical_notes,photo_file,create_portal_account"
               ></textarea>
               <div class="batch-paste-actions">
                 <button type="button" id="loadBatchPasteBtn" class="batch-secondary-btn">
@@ -842,6 +883,7 @@
                     <th>Academic Year *</th>
                     <th>Admission Date *</th>
                     <th>Status *</th>
+                    <th>Portal Login</th>
                     <th>Phone</th>
                     <th>Email</th>
                     <th>Password</th>

@@ -1679,22 +1679,8 @@ document.addEventListener("DOMContentLoaded", () => {
           .eq("school_id", activeSchoolId)
           .eq("status", "active");
         if (classErr) throw classErr;
-        const getGradeNumber = (name) => {
-          const match = (name || "").match(/(\d+)/);
-          return match ? Number(match[1]) : null;
-        };
-        const sourceGrade = getGradeNumber(sourceEnrollments[0].classes?.name);
         const availableTargetClasses = (classesData || []).filter(
-          (schoolClass) => {
-            if (String(schoolClass.id) === sourceClassIds[0]) return false;
-            const targetGrade = getGradeNumber(schoolClass.name);
-            return !(
-              sourceGrade !== null &&
-              sourceGrade <= 9 &&
-              targetGrade !== null &&
-              targetGrade >= 10
-            );
-          },
+          (schoolClass) => String(schoolClass.id) !== sourceClassIds[0],
         );
 
         const { data: feesData, error: feeErr } = await client

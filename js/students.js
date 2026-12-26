@@ -527,30 +527,40 @@ document.addEventListener("DOMContentLoaded", () => {
     const confirmEl = document.getElementById("confirmPassword");
     const roleEl = document.getElementById("studentRole");
     const phoneEl = document.getElementById("studentPhone");
+    const accountGroup = document.getElementById("studentPortalAccountGroup");
+    const accountToggle = document.getElementById("createStudentPortalAccount");
+    const createAccount = eligible && Boolean(accountToggle?.checked);
 
-    const fields = [emailEl, passEl, confirmEl, roleEl, phoneEl].filter(
-      Boolean,
-    );
+    if (accountGroup) accountGroup.style.display = eligible ? "" : "none";
+    if (emailEl) {
+      emailEl.closest(".form-group").style.display = createAccount ? "" : "none";
+      emailEl.required = createAccount;
+      if (!createAccount) emailEl.value = "";
+    }
+    if (phoneEl) {
+      phoneEl.closest(".form-group").style.display = eligible ? "" : "none";
+      phoneEl.required = createAccount;
+      if (!eligible) phoneEl.value = "";
+    }
+    const phoneLabel = document.getElementById("studentPhoneLabel");
+    if (phoneLabel) phoneLabel.textContent = createAccount ? "Phone *" : "Phone (optional)";
+    const emailLabel = document.getElementById("studentEmailLabel");
+    if (emailLabel) emailLabel.textContent = createAccount ? "Email *" : "Email (optional)";
 
-    fields.forEach((field) => {
+    [passEl, confirmEl].forEach((field) => {
+      if (!field) return;
       const container = field.closest(".form-group") || field.parentElement;
-
-      if (eligible) {
-        if (container) container.style.display = "";
-        field.setAttribute("required", "required");
-
-        if (field.id === "studentRole" && !field.value) {
-          field.value = "student";
-        }
-      } else {
-        if (container) container.style.display = "none";
-        field.removeAttribute("required");
-
-        if (field.id !== "studentRole") {
-          field.value = "";
-        }
-      }
+      if (container) container.style.display = createAccount ? "" : "none";
+      field.required = createAccount;
+      if (!createAccount) field.value = "";
     });
+
+    if (roleEl) {
+      const container = roleEl.closest(".form-group") || roleEl.parentElement;
+      if (container) container.style.display = createAccount ? "" : "none";
+      roleEl.required = false;
+      if (!roleEl.value) roleEl.value = "student";
+    }
   }
 
   const classDropdown =
@@ -559,8 +569,15 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("studentClass");
 
   if (classDropdown) {
-    classDropdown.addEventListener("change", updatePasswordVisibility);
+    classDropdown.addEventListener("change", () => {
+      const accountToggle = document.getElementById("createStudentPortalAccount");
+      if (accountToggle) accountToggle.checked = isEligibleClass(classDropdown.value);
+      updatePasswordVisibility();
+    });
   }
+  document
+    .getElementById("createStudentPortalAccount")
+    ?.addEventListener("change", updatePasswordVisibility);
 
   function setAdmissionDateToToday() {
     if (studentAdmissionDate) {
@@ -627,15 +644,21 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("studentClass");
       const selectedClassId = classSelectEl ? classSelectEl.value : "";
 
-      const requiresPassword =
+      const requiresPortalAccount =
         typeof isEligibleClass === "function" &&
-        isEligibleClass(selectedClassId);
+        isEligibleClass(selectedClassId) &&
+        Boolean(document.getElementById("createStudentPortalAccount")?.checked);
 
       const newPassword = document.getElementById("newPassword")?.value || "";
       const confirmPassword =
         document.getElementById("confirmPassword")?.value || "";
 
-      if (requiresPassword) {
+      if (requiresPortalAccount) {
+        const phone = document.getElementById("studentPhone")?.value.trim() || "";
+        if (!/^(077|088)\d{7}$/.test(phone)) {
+          showToast("Enter a 10-digit phone number starting with 077 or 088 to create the student login.", "error");
+          return;
+        }
         if (!newPassword) {
           if (typeof showToast === "function") {
             showToast(
@@ -702,6 +725,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const isEligible =
           typeof isEligibleClass === "function" &&
           isEligibleClass(selectedClassId);
+        const createPortalAccount =
+          isEligible &&
+          Boolean(document.getElementById("createStudentPortalAccount")?.checked);
 
         const emailInput =
           document.getElementById("studentEmail")?.value.trim() || "";
@@ -722,6 +748,8 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("studentAdmissionDate")?.value || "",
           status: statusValue,
           phone_number: phoneInput,
+          email: emailInput || null,
+          create_portal_account: createPortalAccount,
           address:
             document.getElementById("studentAddress")?.value.trim() || "",
           medical_notes:
@@ -729,11 +757,9 @@ document.addEventListener("DOMContentLoaded", () => {
           photo: photoBase64,
         };
 
-        if (isEligible) {
-          payload.email = emailInput;
+        if (createPortalAccount) {
           payload.role = "student";
           payload.password = newPassword;
-          payload.phone_number = phoneInput;
         }
 
         const { data: sessionData, error: sessionError } =
@@ -957,6 +983,8 @@ function toStudentListCache(students) {
       full_name: student.profiles?.full_name || "",
       photo_url: student.profiles?.photo_url || "",
       status: student.profiles?.status || "",
+      phone_number: student.profiles?.phone_number || "",
+      email: student.profiles?.email || "",
     },
     classes: student.classes ? { name: student.classes.name } : null,
     academic_years: student.academic_years
@@ -1205,6 +1233,14 @@ async function viewStudent(id) {
   }
 
   const profile = student.profiles || {};
+  const createLoginBtn = document.getElementById("createStudentLoginBtn");
+  const canCreateLogin = isEligibleClassName(student.classes?.name || "");
+  if (createLoginBtn) {
+    createLoginBtn.hidden = true;
+    createLoginBtn.dataset.studentRecordId = String(student.id || "");
+    createLoginBtn.dataset.studentPhone = String(profile.phone_number || "");
+    createLoginBtn.dataset.studentEmail = String(profile.email || "");
+  }
 
   document.getElementById("viewStudentName").textContent =
     profile.full_name || "-";
@@ -1260,6 +1296,36 @@ async function viewStudent(id) {
     viewStudentModal.style.display = "flex";
     if (typeof lockBodyScroll === "function") lockBodyScroll();
   }
+  if (canCreateLogin && createLoginBtn) {
+    void refreshStudentLoginAction(student.id, createLoginBtn);
+  }
+}
+
+async function refreshStudentLoginAction(studentRecordId, button) {
+  try {
+    const { data: sessionData, error: sessionError } =
+      await supabaseClient.auth.getSession();
+    if (sessionError || !sessionData.session) throw new Error("Session expired.");
+    const { data, error } = await supabaseClient.functions.invoke(
+      "create-student-login",
+      {
+        body: { action: "status", student_record_id: studentRecordId },
+        headers: {
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+      },
+    );
+    if (error || !data?.success) throw error || new Error(data?.message || "Login status unavailable.");
+    if (button.dataset.studentRecordId === String(studentRecordId)) {
+      button.hidden = data.has_login === true;
+    }
+  } catch (error) {
+    console.warn("Could not verify student login status:", error);
+    if (button.dataset.studentRecordId === String(studentRecordId)) {
+      button.hidden = false;
+      button.title = "Could not check login status. The server will prevent duplicate accounts.";
+    }
+  }
 }
 
 function closeViewStudentModal() {
@@ -1271,6 +1337,133 @@ function closeViewStudentModal() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const createLoginBtn = document.getElementById("createStudentLoginBtn");
+  const createLoginModal = document.getElementById("createStudentLoginModal");
+  const createLoginForm = document.getElementById("createStudentLoginForm");
+  const closeCreateLoginModal = () => {
+    if (!createLoginModal) return;
+    createLoginModal.style.display = "none";
+    createLoginModal.setAttribute("aria-hidden", "true");
+    createLoginForm?.reset();
+  };
+
+  createLoginBtn?.addEventListener("click", () => {
+    if (!createLoginModal) return;
+    document.getElementById("studentLoginRecordId").value =
+      createLoginBtn.dataset.studentRecordId || "";
+    document.getElementById("studentLoginPhone").value =
+      createLoginBtn.dataset.studentPhone || "";
+    document.getElementById("studentLoginEmail").value =
+      createLoginBtn.dataset.studentEmail || "";
+    createLoginModal.style.display = "flex";
+    createLoginModal.setAttribute("aria-hidden", "false");
+    document.getElementById("studentLoginPhone")?.focus();
+  });
+
+  document
+    .getElementById("closeStudentLoginModal")
+    ?.addEventListener("click", closeCreateLoginModal);
+  document
+    .getElementById("cancelStudentLoginModal")
+    ?.addEventListener("click", closeCreateLoginModal);
+  createLoginModal?.addEventListener("click", (event) => {
+    if (event.target === createLoginModal) closeCreateLoginModal();
+  });
+
+  createLoginForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const saveBtn = document.getElementById("saveStudentLoginBtn");
+    const studentRecordId =
+      document.getElementById("studentLoginRecordId")?.value || "";
+    const phoneNumber =
+      document.getElementById("studentLoginPhone")?.value.trim() || "";
+    const email =
+      document.getElementById("studentLoginEmail")?.value.trim().toLowerCase() || "";
+    const password =
+      document.getElementById("studentLoginPassword")?.value || "";
+
+    if (!/^(077|088)\d{7}$/.test(phoneNumber)) {
+      showToast("Enter a 10-digit phone number starting with 077 or 088.", "error");
+      return;
+    }
+    if (!/^[a-zA-Z0-9._-]+@gmail\.com$/i.test(email)) {
+      showToast("Use a valid @gmail.com address for the student login.", "error");
+      return;
+    }
+    const strongPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{12,20}$/;
+    if (!strongPassword.test(password) || /\s/.test(password)) {
+      showToast("Password must be 12–20 characters with uppercase, lowercase, and a special character; no spaces.", "error");
+      return;
+    }
+
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Creating...";
+    }
+    try {
+      const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+      if (sessionError || !sessionData.session) {
+        throw new Error("Your session expired. Sign in again and retry.");
+      }
+      const { data, error } = await supabaseClient.functions.invoke(
+        "create-student-login",
+        {
+          body: {
+            student_record_id: studentRecordId,
+            phone_number: phoneNumber,
+            email,
+            password,
+          },
+          headers: {
+            Authorization: `Bearer ${sessionData.session.access_token}`,
+          },
+        },
+      );
+      if (error) {
+        let message = data?.message || error.message;
+        if (error.context) {
+          try {
+            const responseBody = await error.context.json();
+            message = responseBody?.message || message;
+          } catch (_parseError) {
+            // Keep the SDK error message if the response is not JSON.
+          }
+        }
+        throw new Error(message || "Could not create the student login.");
+      }
+      if (!data?.success) {
+        throw new Error(data?.message || "Could not create the student login.");
+      }
+
+      const student = (window.allStudentsCache || []).find(
+        (entry) => String(entry.id) === String(studentRecordId),
+      );
+      if (student) {
+        student.profiles = {
+          ...(student.profiles || {}),
+          email,
+          phone_number: phoneNumber,
+        };
+      }
+      document.getElementById("viewStudentEmail").textContent = email;
+      document.getElementById("viewStudentPhone").textContent = phoneNumber;
+      if (createLoginBtn) createLoginBtn.hidden = true;
+      closeCreateLoginModal();
+      const viewModal = document.getElementById("viewStudentModal");
+      if (viewModal) viewModal.style.display = "none";
+      if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+      showToast("Student login created. Share the email and temporary password with the student securely.", "success");
+    } catch (error) {
+      showStudentError(error, "create");
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Create Login";
+      }
+    }
+  });
+
   document
     .getElementById("closeViewStudentModal")
     ?.addEventListener("click", closeViewStudentModal);
@@ -1570,6 +1763,7 @@ const BATCH_DEFAULT_HEADERS = [
   "address",
   "medical_notes",
   "photo_file",
+  "create_portal_account",
 ];
 
 const BATCH_TEMPLATE_HEADERS = [
@@ -1588,6 +1782,7 @@ const BATCH_TEMPLATE_HEADERS = [
   "address",
   "medical_notes",
   "photo_file",
+  "create_portal_account",
 ];
 
 const BATCH_HEADER_ALIASES = {
@@ -1625,6 +1820,12 @@ const BATCH_HEADER_ALIASES = {
   phone: "phone_number",
   email: "email",
   password: "password",
+  create_portal_account: "create_portal_account",
+  createportalaccount: "create_portal_account",
+  portal_account: "create_portal_account",
+  portalaccount: "create_portal_account",
+  create_login: "create_portal_account",
+  createlogin: "create_portal_account",
   address: "address",
   medical_notes: "medical_notes",
   medicalnotes: "medical_notes",
@@ -1974,11 +2175,12 @@ function buildStudentTemplateData(options = {}) {
       admission_date: today,
       status: "Active",
       phone_number: isSenior ? "0770000100" : "",
-      email: isSenior ? `${emailSlug}@school.edu` : "",
+      email: isSenior ? `${emailSlug}@gmail.com` : "",
       password: isSenior ? "Student@2026" : "",
       address: sample.address,
       medical_notes: "",
       photo_file: "",
+      create_portal_account: isSenior ? "true" : "false",
     };
   });
 
@@ -2080,8 +2282,17 @@ function buildStudentPreviewRowsFromDelimitedText(rawText, lookups = {}, default
     const isSenior = resolvedClassObj
       ? isEligibleClassName(resolvedClassObj.name)
       : false;
+    const accountInput = String(rawObj.create_portal_account || "").trim().toLowerCase();
+    const createPortalAccount = accountInput
+      ? ["true", "yes", "1", "on"].includes(accountInput)
+        ? true
+        : ["false", "no", "0", "off"].includes(accountInput)
+          ? false
+          : accountInput
+      : isSenior;
     const password =
-      rawObj.password || (isSenior && defaults.password ? defaults.password : "");
+      rawObj.password ||
+      (createPortalAccount === true && defaults.password ? defaults.password : "");
 
     return {
       studentId: rawObj.student_id || "",
@@ -2096,6 +2307,7 @@ function buildStudentPreviewRowsFromDelimitedText(rawText, lookups = {}, default
       phoneNumber: rawObj.phone_number || "",
       email: rawObj.email || "",
       password,
+      createPortalAccount,
       address: rawObj.address || "",
       medicalNotes: rawObj.medical_notes || "",
       photoHint: /^data:image\/[a-z0-9.+-]+;base64,/i.test(String(rawObj.photo || "").trim())
@@ -2138,7 +2350,13 @@ function applyBatchDefaultsToRows(rows, defaults = {}, classes = []) {
       touched = true;
     }
     const cls = classById.get(String(row.classValue));
-    if (cls && isEligibleClassName(cls.name) && !row.password && defaults.password) {
+    if (
+      cls &&
+      isEligibleClassName(cls.name) &&
+      row.createPortalAccount === true &&
+      !row.password &&
+      defaults.password
+    ) {
       row.password = String(defaults.password);
       touched = true;
     }
@@ -2261,12 +2479,20 @@ function validateEditableStudentRows(rows, context = {}) {
     }
 
     const isSenior = resolvedClass ? isEligibleClassName(resolvedClass.name) : false;
+    const createPortalAccount = isSenior && row.createPortalAccount === true;
     const email = String(row.email || "").trim();
     const password = String(row.password || "");
 
-    if (isSenior) {
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        addFieldError("email", "Valid email is required for Grades 10–12.");
+    if (isSenior && row.createPortalAccount !== true && row.createPortalAccount !== false) {
+      addFieldError("createPortalAccount", "Choose Yes or No for portal login.");
+    }
+
+    if (createPortalAccount) {
+      if (!/^077\d{7}$|^088\d{7}$/.test(String(row.phoneNumber || "").trim())) {
+        addFieldError("phoneNumber", "Portal login requires a 10-digit phone number starting with 077 or 088.");
+      }
+      if (!email || !/^[a-zA-Z0-9._-]+@gmail\.com$/i.test(email)) {
+        addFieldError("email", "A valid @gmail.com email is required for a portal login.");
       } else {
         const emailKey = batchImportLookupKey(email);
         if (seenEmails.has(emailKey)) {
@@ -2276,10 +2502,11 @@ function validateEditableStudentRows(rows, context = {}) {
         }
       }
 
-      if (!password || password.length < 6) {
+      const strongPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{12,20}$/;
+      if (!password || /\s/.test(password) || !strongPassword.test(password)) {
         addFieldError(
           "password",
-          "Password (at least 6 characters) is required for Grades 10–12.",
+          "Password must be 12–20 characters with uppercase, lowercase, and a special character; no spaces.",
         );
       }
     }
@@ -2306,10 +2533,11 @@ function validateEditableStudentRows(rows, context = {}) {
             admission_date: admissionDate,
             status,
             phone_number: String(row.phoneNumber || "").trim(),
+            create_portal_account: createPortalAccount,
             address: String(row.address || "").trim(),
             medical_notes: String(row.medicalNotes || "").trim(),
             photo: row.photoDataUrl ? String(row.photoDataUrl) : null,
-            ...(isSenior ? { email, role: "student", password } : {}),
+            ...(createPortalAccount ? { email, role: "student", password } : { email: String(row.email || "").trim() || null }),
           }
         : null;
 
@@ -2606,7 +2834,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     if (passwordGroupEl) {
-      const anySeniorInBatch = validation.rowResults.some((r) => r.isSenior);
+      const anySeniorInBatch = validation.rowResults.some(
+        (r) => r.isSenior && r.row.createPortalAccount === true,
+      );
       const defaultSenior = isEligibleClass(defaultClassEl?.value || "");
       passwordGroupEl.style.display =
         anySeniorInBatch || defaultSenior ? "flex" : "none";
@@ -2725,9 +2955,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const passwordInput = tr.querySelector('[data-field="password"]');
         if (passwordInput) {
           passwordInput.placeholder = res.isSenior
-            ? "Min 6 chars (Gr 10–12)"
+            ? (res.row.createPortalAccount ? "Strong login password" : "Not needed without login")
             : "Optional";
         }
+        const phoneInput = tr.querySelector('[data-field="phoneNumber"]');
+        if (phoneInput) phoneInput.placeholder = res.row.createPortalAccount ? "077/088 + 7 digits" : "Optional";
+        const emailInputEl = tr.querySelector('[data-field="email"]');
+        if (emailInputEl) emailInputEl.placeholder = res.row.createPortalAccount ? "Required @gmail.com" : "Optional";
 
         if (highlightValidationErrors) {
           tr.querySelectorAll("[data-field]").forEach((el) => {
@@ -2870,7 +3104,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (editableRows.length === 0) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 18;
+      td.colSpan = 19;
       td.className = "batch-preview-empty";
       td.textContent =
         'No students loaded yet. Click "Import CSV", paste rows from Excel/Google Sheets, or click "+ Add Student" below.';
@@ -2883,7 +3117,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (rowsToRender.length === 0 && filterErrorsOnly) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 18;
+      td.colSpan = 19;
       td.className = "batch-preview-empty";
       td.textContent = "All rows look valid! Click Show All Rows to inspect every student.";
       tr.append(td);
@@ -2908,11 +3142,23 @@ document.addEventListener("DOMContentLoaded", () => {
       { value: "Active", label: "Active" },
       { value: "Inactive", label: "Inactive" },
     ];
+    const portalAccountOptions = [
+      { value: "not_applicable", label: "N/A" },
+      { value: "true", label: "Yes" },
+      { value: "false", label: "No" },
+    ];
 
     rowsToRender.forEach((res) => {
       const { row, rowIndex } = res;
       const locked = Boolean(row.imported || isImporting);
       const rowNum = rowIndex + 1;
+      const portalAccountValue = !res.isSenior
+        ? "not_applicable"
+        : row.createPortalAccount === true
+        ? "true"
+        : row.createPortalAccount === false
+          ? "false"
+          : String(row.createPortalAccount || "");
 
       const tr = document.createElement("tr");
       tr.dataset.rowIndex = String(rowIndex);
@@ -3103,12 +3349,26 @@ document.addEventListener("DOMContentLoaded", () => {
             "batch-cell-class",
             locked,
             (val) => {
+              const previousClass = cachedClasses.find(
+                (c) => String(c.id) === String(row.classValue),
+              );
+              const wasPortalEligible = previousClass
+                ? isEligibleClassName(previousClass.name)
+                : false;
               row.classValue = val;
               row.serverError = "";
               const matchedCls = cachedClasses.find((c) => String(c.id) === String(val));
+              const isPortalEligible = matchedCls
+                ? isEligibleClassName(matchedCls.name)
+                : false;
+              if (!isPortalEligible) {
+                row.createPortalAccount = false;
+              } else if (!wasPortalEligible) {
+                row.createPortalAccount = true;
+              }
               if (
-                matchedCls &&
-                isEligibleClassName(matchedCls.name) &&
+                isPortalEligible &&
+                row.createPortalAccount === true &&
                 !row.password &&
                 defaultPasswordEl?.value
               ) {
@@ -3116,6 +3376,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const pwdInput = tr.querySelector('[data-field="password"]');
                 if (pwdInput) pwdInput.value = row.password;
               }
+              renderBatchPreviewTable(rowIndex);
             },
           ),
         ),
@@ -3156,6 +3417,19 @@ document.addEventListener("DOMContentLoaded", () => {
           ),
         ),
         makeTd(
+          createRowSelectControl(
+            portalAccountOptions,
+            portalAccountValue,
+            "Choose...",
+            `Row ${rowNum} create portal login`,
+            rowIndex,
+            "createPortalAccount",
+            "batch-cell-status",
+            locked || !res.isSenior,
+            (value) => editField("createPortalAccount")(value === "true"),
+          ),
+        ),
+        makeTd(
           createRowCellInput(
             "tel",
             row.phoneNumber,
@@ -3172,7 +3446,7 @@ document.addEventListener("DOMContentLoaded", () => {
           createRowCellInput(
             "email",
             row.email,
-            res.isSenior ? "Required (Gr 10–12)" : "Optional",
+            row.createPortalAccount ? "Required @gmail.com" : "Optional",
             `Row ${rowNum} email`,
             rowIndex,
             "email",
@@ -3185,7 +3459,7 @@ document.addEventListener("DOMContentLoaded", () => {
           createRowCellInput(
             "text",
             row.password,
-            res.isSenior ? "Min 6 chars (Gr 10–12)" : "Optional",
+            row.createPortalAccount ? "12–20 chars, strong" : "Not needed",
             `Row ${rowNum} password`,
             rowIndex,
             "password",
@@ -3528,6 +3802,7 @@ document.addEventListener("DOMContentLoaded", () => {
       academicYearValue: defaults.academicYearId || "",
       admissionDateRaw: defaults.admissionDate || new Date().toISOString().slice(0, 10),
       statusRaw: defaults.status || "Active",
+      createPortalAccount: isSenior,
       phoneNumber: "",
       email: "",
       password: isSenior && defaults.password ? defaults.password : "",

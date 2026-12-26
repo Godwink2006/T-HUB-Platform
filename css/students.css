@@ -390,6 +390,37 @@ tr {
   grid-column: 1 / -1;
 }
 
+.student-portal-account-choice {
+  background: #f8fafc;
+  border: 1px solid #dbe4f0;
+  border-radius: 15px;
+  gap: 6px;
+  padding: 13px 15px;
+}
+
+.student-portal-account-label {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  margin: 0 !important;
+}
+
+.student-portal-account-label input[type="checkbox"] {
+  accent-color: #2563eb;
+  flex: 0 0 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  width: 18px;
+}
+
+.student-portal-account-choice .form-hint {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .student-modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -489,6 +520,51 @@ tr {
   justify-content: flex-end;
   gap: 15px;
   margin-top: 30px;
+}
+
+.student-login-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.58);
+}
+
+.student-login-modal-content {
+  width: min(100%, 520px);
+  max-height: min(90vh, 680px);
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+}
+
+.student-login-modal-body {
+  padding: 22px 25px 25px;
+}
+
+.student-login-modal-body .form-group {
+  margin-bottom: 16px;
+}
+
+.student-login-hint {
+  margin: 0 0 20px;
+  color: #64748b;
+  line-height: 1.55;
+}
+
+@media (max-width: 600px) {
+  .student-login-modal {
+    padding: 12px;
+  }
+
+  .student-login-modal-body {
+    padding: 18px;
+  }
 }
 
 .view-student-status {
