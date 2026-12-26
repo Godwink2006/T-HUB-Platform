@@ -2694,9 +2694,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
-const ENROLLMENTS_PAGE_SIZE = 30;
-let enrollmentOffset = 0;
-let enrollmentHasMore = false;
+const ENROLLMENTS_FETCH_BATCH_SIZE = 1000;
 let enrollmentIsLoading = false;
 let enrollmentReloadRequested = false;
 let loadedEnrollments = [];
@@ -2709,33 +2707,18 @@ let enrollmentRealtimeTimer = null;
 async function loadStudentEnrollments(options = {}) {
   const tbody = document.getElementById("studentTableBody");
   if (!tbody) return;
-  const append = options.append === true;
   const silent = options.silent === true;
-  const nextButton = document.getElementById("nextEnrollmentsPage");
 
   if (enrollmentIsLoading) {
-    if (!append) enrollmentReloadRequested = options;
+    enrollmentReloadRequested = options;
     return;
   }
-  if (append && !enrollmentHasMore) return;
   enrollmentIsLoading = true;
 
-  if (!append) {
-    enrollmentOffset = 0;
-    if (!silent) {
-      enrollmentHasMore = false;
-      loadedEnrollments = [];
-    }
-    if (nextButton) {
-      nextButton.hidden = true;
-      nextButton.disabled = false;
-      nextButton.textContent = "Next";
-    }
-    if (!silent) tbody.innerHTML =
+  if (!silent) {
+    loadedEnrollments = [];
+    tbody.innerHTML =
       '<tr><td colspan="6" style="text-align: center;">Loading enrollment records...</td></tr>';
-  } else if (nextButton) {
-    nextButton.disabled = true;
-    nextButton.textContent = "Loading...";
   }
 
   try {
@@ -2786,21 +2769,20 @@ async function loadStudentEnrollments(options = {}) {
       enrollQuery = enrollQuery.ilike("enrollment_status", selectedStatus);
     }
 
-    const { data: page, error: enrollError } = await enrollQuery
-      .order("id", { ascending: false })
-      .range(enrollmentOffset, enrollmentOffset + ENROLLMENTS_PAGE_SIZE);
-
-    if (enrollError) throw enrollError;
-
-    const enrollments = page || [];
-    const visibleEnrollments = enrollments.slice(0, ENROLLMENTS_PAGE_SIZE);
-    enrollmentHasMore = enrollments.length > ENROLLMENTS_PAGE_SIZE;
-    enrollmentOffset += visibleEnrollments.length;
-
-    if (!append && visibleEnrollments.length === 0) {
+    enrollQuery = enrollQuery.order("id", { ascending: false });
+    const visibleEnrollments = [];
+    let fetchOffset = 0;
+    while (true) {
+      const { data: page, error: enrollError, status } = await enrollQuery
+        .range(fetchOffset, fetchOffset + ENROLLMENTS_FETCH_BATCH_SIZE - 1);
+      if (status === 416) break;
+      if (enrollError) throw enrollError;
+      if (!page?.length) break;
+      visibleEnrollments.push(...page);
+      fetchOffset += page.length;
+    }
+    if (visibleEnrollments.length === 0) {
       loadedEnrollments = [];
-      enrollmentOffset = 0;
-      enrollmentHasMore = false;
       window.PageDataCache?.set(enrollmentCacheKey, {
         enrollments: [],
         studentCodes: {},
@@ -2818,12 +2800,12 @@ async function loadStudentEnrollments(options = {}) {
       ...new Set(visibleEnrollments.map((enr) => enr.student_id).filter(Boolean)),
     ];
     const studentCodesById = new Map();
-    if (studentIds.length) {
+    for (let index = 0; index < studentIds.length; index += 200) {
       const { data: studentRows, error: studentRowsError } =
         await supabaseClient
           .from("students")
           .select("id, student_id")
-          .in("id", studentIds);
+          .in("id", studentIds.slice(index, index + 200));
       if (studentRowsError) {
         console.warn("Could not load current student IDs:", studentRowsError);
       } else {
@@ -2833,18 +2815,15 @@ async function loadStudentEnrollments(options = {}) {
       }
     }
 
-    renderEnrollmentPage(visibleEnrollments, studentCodesById, append);
-    if (!append) {
-      window.PageDataCache?.set(enrollmentCacheKey, {
-        enrollments: visibleEnrollments,
-        studentCodes: Object.fromEntries(studentCodesById),
-        hasMore: enrollmentHasMore,
-      });
-    }
+    renderEnrollmentPage(visibleEnrollments, studentCodesById);
+    window.PageDataCache?.set(enrollmentCacheKey, {
+      enrollments: visibleEnrollments,
+      studentCodes: Object.fromEntries(studentCodesById),
+      hasMore: false,
+    });
   } catch (err) {
     console.error("Error loading enrollment table:", err);
-    if (silent) enrollmentOffset = loadedEnrollments.length;
-    if (!append && !silent) {
+    if (!silent) {
       renderEnrollmentLoadError(
         tbody,
         enrollmentErrorMessage(err, "load"),
@@ -2855,11 +2834,6 @@ async function loadStudentEnrollments(options = {}) {
     }
   } finally {
     enrollmentIsLoading = false;
-    if (nextButton) {
-      nextButton.hidden = !enrollmentHasMore;
-      nextButton.disabled = false;
-      nextButton.textContent = "Next";
-    }
     if (enrollmentReloadRequested) {
       const reloadOptions = enrollmentReloadRequested;
       enrollmentReloadRequested = false;
@@ -2929,12 +2903,6 @@ function renderEnrollmentPage(enrollments, studentCodesById = new Map(), append 
   else tbody.innerHTML = rowsHTML;
   window.applyEnrollmentFilters();
 }
-
-document.addEventListener("DOMContentLoaded", () => {
-  document
-    .getElementById("nextEnrollmentsPage")
-    ?.addEventListener("click", () => loadStudentEnrollments({ append: true }));
-});
 
 function escapeHtml(str) {
   return String(str)
@@ -3125,7 +3093,7 @@ async function loadEnrollmentFilterLookups() {
 function getEnrollmentCacheKey(filters = {}) {
   if (!enrollmentUserId || !enrollmentSchoolId) return null;
   return [
-    "enrollments",
+    "enrollments-all",
     enrollmentUserId,
     enrollmentSchoolId,
     filters.selectedYearId || "all-years",
@@ -3187,14 +3155,10 @@ async function initializeEnrollmentPage() {
     const cached = window.PageDataCache?.get(enrollmentCacheKey);
     if (Array.isArray(cached?.enrollments)) {
       loadedEnrollments = cached.enrollments;
-      enrollmentOffset = cached.enrollments.length;
-      enrollmentHasMore = cached.hasMore === true;
       renderEnrollmentPage(
         cached.enrollments,
         new Map(Object.entries(cached.studentCodes || {})),
       );
-      const nextButton = document.getElementById("nextEnrollmentsPage");
-      if (nextButton) nextButton.hidden = !enrollmentHasMore;
       hasCachedEnrollments = true;
     }
   } catch (error) {
