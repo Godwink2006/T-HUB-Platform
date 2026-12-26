@@ -57,7 +57,8 @@ function renderInsightRank(container, high, low, unit) {
       const person = insightElement("div", "", "insight-person");
       const identity = insightElement("div", "", "insight-identity");
       identity.append(insightElement("strong", record.name || "Student"),
-        insightElement("small", `${record.student_code || "Student"} · ${record.marks} ${unit}`));
+        insightElement("small", `${record.student_code || "Student"} · ${record.marks} ${unit}`),
+        insightElement("small", `Class: ${record.class_name || "Not recorded"}`));
       const avatar = insightElement("span", initials, "insight-avatar");
       if (record.photo_url) {
         const photo = document.createElement("img");
@@ -160,6 +161,31 @@ async function loadSchoolInsights(schoolId, role) {
       p_include_finance: false,
     });
     if (error) throw error;
+    const leaderRecords = [data?.grades_high, data?.grades_low, data?.attendance_high, data?.attendance_low]
+      .filter(Boolean);
+    const studentIds = [...new Set(leaderRecords.map((record) => record.student_id).filter(Boolean))];
+    if (studentIds.length) {
+      const { data: enrollments, error: enrollmentError } = await window.supabaseClient
+        .from("student_enrollments")
+        .select("student_id,class_id,created_at,classes(name)")
+        .eq("school_id", schoolId)
+        .eq("academic_year_id", yearResult.data.id)
+        .in("student_id", studentIds)
+        .order("created_at", { ascending: false });
+      if (enrollmentError) {
+        console.warn("Could not load leader classes:", enrollmentError);
+      } else {
+        const classByStudent = new Map();
+        for (const enrollment of enrollments || []) {
+          if (!classByStudent.has(enrollment.student_id) && enrollment.classes?.name) {
+            classByStudent.set(enrollment.student_id, enrollment.classes.name);
+          }
+        }
+        for (const record of leaderRecords) {
+          record.class_name = record.class_name || classByStudent.get(record.student_id) || null;
+        }
+      }
+    }
     renderSchoolInsights(data || {});
     message.hidden = true;
   } catch (error) {

@@ -2391,6 +2391,20 @@ function getAttendancePhotoUrl(photoUrl) {
   }
 }
 
+async function resolveAttendanceEntrant(attendance) {
+  if (!attendance.created_by) return attendance.profiles || null;
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("full_name, photo_url, teachers(staff_id)")
+    .eq("id", attendance.created_by)
+    .maybeSingle();
+  if (error) {
+    console.warn("Could not load attendance entrant:", error);
+    return null;
+  }
+  return data;
+}
+
 async function openViewAttendanceModal(attendanceId) {
   const modal = document.getElementById("viewAttendanceModal");
   if (!modal || !attendanceId) return;
@@ -2427,6 +2441,7 @@ async function openViewAttendanceModal(attendanceId) {
         id,
         date,
         status,
+        created_by,
         classes(name),
         subjects(name),
         academic_years(year_label),
@@ -2446,6 +2461,7 @@ async function openViewAttendanceModal(attendanceId) {
       return;
     }
 
+    const entrant = await resolveAttendanceEntrant(attendance);
     if (elClass) elClass.textContent = attendance.classes?.name || "N/A";
     if (elSubject)
       elSubject.textContent = attendance.subjects?.name || "General";
@@ -2455,11 +2471,11 @@ async function openViewAttendanceModal(attendanceId) {
     if (elAssessment)
       elAssessment.textContent = attendance.assessments?.name || "General";
     if (elTeacher) {
-      const teacherName = attendance.profiles?.full_name || "Teacher";
+      const teacherName = entrant?.full_name || "Unknown";
       const teacherStaffId =
-        attendance.profiles?.teachers?.staff_id || "Not assigned";
+        entrant?.teachers?.staff_id || "Not assigned";
       const teacherPhoto = escapeHtml(
-        getAttendancePhotoUrl(attendance.profiles?.photo_url),
+        getAttendancePhotoUrl(entrant?.photo_url),
       );
       elTeacher.innerHTML = `
         <span class="app-person-cell attendance-teacher-identity">
@@ -2664,6 +2680,7 @@ async function openEditAttendanceModal(attendanceId) {
         `
         date,
         status,
+        created_by,
         classes(name),
         subjects(name),
         academic_years(year_label),
@@ -2689,7 +2706,7 @@ async function openEditAttendanceModal(attendanceId) {
     if (assessmentElement) assessmentElement.textContent = attendance.assessments?.name || "General";
 
     if (creatorElement) {
-      const creator = attendance.profiles;
+      const creator = await resolveAttendanceEntrant(attendance);
       const creatorId = creator?.teachers?.staff_id
         ? `Staff ID: ${creator.teachers.staff_id}`
         : "No ID found";
