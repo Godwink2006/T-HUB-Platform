@@ -442,6 +442,36 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   background: #b91c1c;
 }
 
+.announcement-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.announcement-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.announcement-edit-btn:hover {
+  background: #dbeafe;
+}
+
+.announcement-edit-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
 .announcement-delete-btn:disabled {
   opacity: 0.65;
   cursor: wait;

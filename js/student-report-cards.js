@@ -1457,6 +1457,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         histState.selectedSubjectIds.has(subject.id),
       );
 
+    const histSubjectSearch = document.getElementById("histSubjectSearch");
+    const histSubjectCount = document.getElementById("histSubjectCount");
+    const histGridCount = document.getElementById("histGridCount");
+    const updateSubjectFilter = () => {
+      if (histSubjectCount) {
+        histSubjectCount.textContent = `${histState.selectedSubjectIds.size} of ${histState.subjects.length} selected`;
+      }
+      const search = (histSubjectSearch?.value || "").trim().toLocaleLowerCase();
+      histSubjectChecklist?.querySelectorAll(".historical-subject-chip").forEach((chip) => {
+        chip.hidden = !chip.textContent.toLocaleLowerCase().includes(search);
+      });
+    };
+    histSubjectSearch?.addEventListener("input", updateSubjectFilter);
+
     const ensureStudentDraft = (studentId) => {
       if (!histState.drafts.has(studentId)) {
         histState.drafts.set(studentId, {
@@ -1475,6 +1489,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!histState.subjects.length) {
         histSubjectChecklist.innerHTML =
           '<span class="historical-student-meta">No active subjects found for this school.</span>';
+        updateSubjectFilter();
         return;
       }
       histSubjectChecklist.innerHTML = histState.subjects
@@ -1486,6 +1501,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           </label>`;
         })
         .join("");
+      updateSubjectFilter();
     };
 
     const computeAttendanceRateText = (presentRaw, absentRaw) => {
@@ -1611,6 +1627,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           )
         : histState.students;
 
+      if (histGridCount) {
+        histGridCount.textContent = `${visibleStudents.length} of ${histState.students.length} students · Scroll horizontally to view subjects`;
+      }
       if (!visibleStudents.length) {
         histTableBody.innerHTML = `<tr><td class="table-message" colspan="${totalCols}">${histState.students.length ? "No matching students found." : "No enrolled students found for this class in the active academic year."}</td></tr>`;
         saveHistoricalButton.disabled = true;
@@ -2380,6 +2399,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       box
         .closest(".historical-subject-chip")
         ?.classList.toggle("is-selected", box.checked);
+      updateSubjectFilter();
       renderEntryTable();
     });
 

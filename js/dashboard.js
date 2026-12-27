@@ -4,6 +4,8 @@ const customDate = document.querySelector(".custom-date");
 
 let dashboardAnnouncementSchoolId = null;
 let dashboardCanDeleteAnnouncements = false;
+let editingAnnouncementId = null;
+let dashboardAnnouncementItems = new Map();
 let dashboardAnnouncementsChannel = null;
 let dashboardAnnouncementsRefreshTimer = null;
 let resolveAnnouncementDeleteConfirmation = null;
@@ -254,6 +256,16 @@ const closeAnnouncementModal = document.getElementById(
 );
 
 openAnnouncementModal.addEventListener("click", () => {
+  editingAnnouncementId = null;
+  document.getElementById("announcementModalTitle").textContent = "Create Announcement";
+  document.getElementById("announcementTitle").value = "";
+  document.getElementById("announcementMessage").value = "";
+  document.getElementById("announcementStatus").value = "Normal";
+  document.getElementById("announcementExpiry").value = "";
+  document.querySelectorAll('input[name="announcementAudience"]').forEach((box) => {
+    box.checked = box.value === "All";
+  });
+  saveAnnouncementBtn.textContent = "Publish Announcements";
   announcementModal.style.display = "flex";
 
   lockBodyScroll();
@@ -304,6 +316,7 @@ if (cancelAnnouncementBtn)
 
 if (saveAnnouncementBtn) {
   saveAnnouncementBtn.addEventListener("click", async () => {
+    const editId = editingAnnouncementId;
     const title = document.getElementById("announcementTitle").value.trim();
     const status = document.getElementById("announcementStatus").value;
     const expiry_date =
@@ -329,7 +342,7 @@ if (saveAnnouncementBtn) {
     const target_audience = checkedAudiences.join(", ");
 
     saveAnnouncementBtn.disabled = true;
-    saveAnnouncementBtn.textContent = "Publishing...";
+    saveAnnouncementBtn.textContent = editId ? "Saving..." : "Publishing...";
 
     let schoolId = null;
     try {
@@ -357,31 +370,37 @@ if (saveAnnouncementBtn) {
       schoolId = profile.school_id;
       await ensureDashboardSchoolActiveFor("publish announcements", schoolId);
 
-      const { error: insertError } = await window.supabaseClient
-        .from("announcements")
-        .insert([
-          {
+      const values = {
+        title,
+        message,
+        status,
+        target_audience,
+        expiry_date,
+      };
+      const result = editId
+        ? await window.supabaseClient.from("announcements")
+            .update(values)
+            .eq("id", editId)
+            .eq("school_id", schoolId)
+            .select("id")
+            .maybeSingle()
+        : await window.supabaseClient.from("announcements").insert([{
             school_id: schoolId,
-            title: title,
-            message: message,
-            status: status,
-            target_audience: target_audience,
-            expiry_date: expiry_date,
+            ...values,
             created_by: user.id,
-          },
-        ]);
-
-      if (insertError) throw insertError;
+          }]);
+      if (result.error) throw result.error;
+      if (editId && !result.data) throw new Error("Announcement could not be updated.");
 
       await logActivity(
         schoolId,
-        `New Announcement: ${title}`,
+        `${editId ? "Updated" : "New"} Announcement: ${title}`,
         "blue",
         target_audience,
       );
 
       if (typeof showToast === "function") {
-        showToast("Announcement published successfully!", "success");
+        showToast(editId ? "Announcement updated." : "Announcement published successfully!", "success");
       }
 
       await loadRecentActivities(schoolId);
@@ -410,7 +429,7 @@ if (saveAnnouncementBtn) {
       }
     } finally {
       saveAnnouncementBtn.disabled = false;
-      saveAnnouncementBtn.textContent = "Publish Announcements";
+      saveAnnouncementBtn.textContent = editingAnnouncementId ? "Save changes" : "Publish Announcements";
     }
   });
 }
@@ -841,6 +860,7 @@ async function loadDashboardAnnouncements(options = {}) {
       const userRole = (profile.role || "").trim().toLowerCase();
       return audiences.includes("all") || audiences.includes(userRole);
     });
+    dashboardAnnouncementItems = new Map(filteredAnnouncements.map((ann) => [ann.id, ann]));
 
     if (filteredAnnouncements.length === 0) {
       previewContainer.innerHTML = `
@@ -880,7 +900,10 @@ async function loadDashboardAnnouncements(options = {}) {
           <div class="dashboard-announcement-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; font-size: 0.8rem;">
             <span><i class="fa-solid fa-users" style="margin-right: 4px;"></i> Target: ${escapeHtml(ann.target_audience)}</span>
             <span><i class="fa-regular fa-calendar" style="margin-right: 4px;"></i> ${ann.expiry_date || "No expiry date"}</span>
-            ${dashboardCanDeleteAnnouncements ? `<button type="button" class="announcement-delete-btn" data-announcement-id="${escapeHtml(ann.id)}" aria-label="Delete announcement: ${escapeHtml(ann.title)}"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>` : ""}
+            ${dashboardCanDeleteAnnouncements ? `<div class="announcement-item-actions">
+              <button type="button" class="announcement-edit-btn" data-edit-announcement="${escapeHtml(ann.id)}" aria-label="Edit announcement: ${escapeHtml(ann.title)}"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</button>
+              <button type="button" class="announcement-delete-btn" data-announcement-id="${escapeHtml(ann.id)}" aria-label="Delete announcement: ${escapeHtml(ann.title)}"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>
+            </div>` : ""}
           </div>
         </div>
       `;
@@ -998,6 +1021,27 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && resolveAnnouncementDeleteConfirmation) {
     closeAnnouncementDeleteConfirmation(false);
   }
+});
+
+document.querySelector(".announcement-preview")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-edit-announcement]");
+  if (!button || !dashboardCanDeleteAnnouncements) return;
+  const announcement = dashboardAnnouncementItems.get(button.dataset.editAnnouncement);
+  if (!announcement) return;
+  editingAnnouncementId = announcement.id;
+  document.getElementById("announcementModalTitle").textContent = "Edit Announcement";
+  document.getElementById("announcementTitle").value = announcement.title || "";
+  document.getElementById("announcementMessage").value = announcement.message || "";
+  document.getElementById("announcementStatus").value = announcement.status || "Normal";
+  document.getElementById("announcementExpiry").value = (announcement.expiry_date || "").slice(0, 10);
+  const audiences = new Set(String(announcement.target_audience || "").split(",").map((value) => value.trim().toLowerCase()));
+  document.querySelectorAll('input[name="announcementAudience"]').forEach((box) => {
+    box.checked = audiences.has(box.value.toLowerCase());
+  });
+  saveAnnouncementBtn.textContent = "Save changes";
+  announcementModal.style.display = "flex";
+  lockBodyScroll();
+  document.getElementById("announcementTitle").focus();
 });
 
 document.querySelector(".announcement-preview")?.addEventListener("click", async (event) => {

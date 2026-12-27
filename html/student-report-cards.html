@@ -237,6 +237,7 @@
       >
         <header class="dialog-toolbar">
           <div>
+            <span class="historical-eyebrow"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Academic archive</span>
             <h2 id="historicalModalTitle">Historical Grades &amp; Attendance</h2>
             <p id="historicalModalSubtitle">
               Record paper report-card scores and attendance totals for
@@ -246,15 +247,6 @@
             </p>
           </div>
           <div class="dialog-actions">
-            <button
-              id="saveHistoricalBatch"
-              class="primary-button"
-              type="button"
-              disabled
-            >
-              <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save
-              Historical Records
-            </button>
             <button
               id="closeHistoricalModal"
               class="icon-button"
@@ -267,6 +259,7 @@
         </header>
 
         <div class="historical-body">
+          <div class="historical-section-heading"><span>01</span><h3>Record scope</h3></div>
           <div class="historical-controls">
             <div class="historical-field">
               <span class="historical-label">Active Academic Year</span>
@@ -309,6 +302,7 @@
                 <p id="histDefaultMaxLabel">
                   Default maximum marks follow the selected assessment period.
                 </p>
+                <span id="histSubjectCount" class="historical-count" aria-live="polite">0 selected</span>
               </div>
               <div class="historical-subject-actions">
                 <button
@@ -334,6 +328,10 @@
                 </button>
               </div>
             </div>
+            <label class="historical-subject-search">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input id="histSubjectSearch" type="search" placeholder="Find a subject" aria-label="Find a subject" />
+            </label>
             <div
               id="histSubjectChecklist"
               class="historical-subject-checklist"
@@ -348,7 +346,11 @@
             hidden
           ></p>
 
-          <div class="historical-table-wrap">
+          <div class="historical-entry-heading">
+            <div class="historical-section-heading"><span>02</span><h3>Student entry grid</h3></div>
+            <p id="histGridCount">Select a class to load students.</p>
+          </div>
+          <div class="historical-table-wrap" tabindex="0" aria-label="Scrollable historical entry grid">
             <table class="historical-table" id="historicalEntryTable">
               <thead id="histTableHead">
                 <tr>
@@ -371,6 +373,12 @@
             </table>
           </div>
         </div>
+        <footer class="historical-footer">
+          <span><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Live records remain locked.</span>
+          <button id="saveHistoricalBatch" class="primary-button" type="button" disabled>
+            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save records
+          </button>
+        </footer>
       </section>
     </div>
 
