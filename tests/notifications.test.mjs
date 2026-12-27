@@ -367,8 +367,8 @@ test("push notification edge function builds non-score parent pushes for sent re
     "utf8",
   );
 
-  assert.match(pushFn, /report_card:\s*\{\s*category:\s*"report_card",\s*parentTitle:\s*"Report Card Available"\s*\}/);
-  assert.match(pushFn, /grade_sheet:\s*\{\s*category:\s*"grade_sheet",\s*parentTitle:\s*"Grade Sheet Available"\s*\}/);
+  assert.match(pushFn, /report_card:\s*\{\s*category:\s*"report_card",\s*parentTitle:\s*"Report Card Available",?\s*\}/);
+  assert.match(pushFn, /grade_sheet:\s*\{\s*category:\s*"grade_sheet",\s*parentTitle:\s*"Grade Sheet Available",?\s*\}/);
 
   const helperTs = pushFn.match(
     /function buildParentReportBody\([\s\S]*?\n\}/,

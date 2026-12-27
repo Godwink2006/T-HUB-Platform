@@ -26,10 +26,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   const confirmSendDialog = document.getElementById("confirmSendDialog");
   const confirmSendTitle = document.getElementById("confirmSendTitle");
   const confirmSendMessage = document.getElementById("confirmSendMessage");
+  const openHistoricalButton = document.getElementById("openHistoricalRecords");
+  const historicalModal = document.getElementById("historicalModal");
+  const closeHistoricalButton = document.getElementById("closeHistoricalModal");
+  const saveHistoricalButton = document.getElementById("saveHistoricalBatch");
+  const histActiveYearBadge = document.getElementById("histActiveYearBadge");
+  const histTermSelect = document.getElementById("histTerm");
+  const histAssessmentSelect = document.getElementById("histAssessment");
+  const histClassSelect = document.getElementById("histClass");
+  const histStudentSearch = document.getElementById("histStudentSearch");
+  const histDefaultMaxLabel = document.getElementById("histDefaultMaxLabel");
+  const histSelectAssignedButton = document.getElementById(
+    "histSelectAssignedSubjects",
+  );
+  const histSelectAllButton = document.getElementById("histSelectAllSubjects");
+  const histClearSubjectsButton = document.getElementById("histClearSubjects");
+  const histSubjectChecklist = document.getElementById("histSubjectChecklist");
+  const histFeedback = document.getElementById("histFeedback");
+  const histTableHead = document.getElementById("histTableHead");
+  const histTableBody = document.getElementById("histTableBody");
   const PAGE_SIZE = 40;
 
   let years = [];
   let terms = [];
+  let allClasses = [];
   let currentPage = 0;
   let requestVersion = 0;
   let statusRequestVersion = 0;
@@ -52,6 +72,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   setupConfirmSendDialog();
+  setupHistoricalRecordsModal();
   await loadFilters();
   subscribeToPublishedReports();
   window.addEventListener("pagehide", cleanupPublishedReportsSubscription);
@@ -216,8 +237,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !modal.hidden && !confirmSendDialog?.open)
-      closeReport();
+    if (event.key !== "Escape" || confirmSendDialog?.open) return;
+    if (historicalModal && !historicalModal.hidden) {
+      closeHistoricalModal();
+      return;
+    }
+    if (!modal.hidden) closeReport();
   });
 
   function setupConfirmSendDialog() {
@@ -508,6 +533,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const classes = (classResult.data || []).filter(
       (item) => !item.is_archived,
     );
+    allClasses = classes;
     ReportsCommon.populateSelect(yearSelect, years, {
       placeholder: "Choose academic year",
       labelKey: "year_label",
@@ -595,6 +621,76 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!unique.has(enrollment.student_id))
         unique.set(enrollment.student_id, enrollment);
     }
+
+    // Include students with saved historical records for this term even if live onboarding began in a later term.
+    if (termSelect.value) {
+      let histQuery = client
+        .from("historical_academic_summaries")
+        .select("student_id,class_id,classes(name)")
+        .eq("school_id", schoolId)
+        .eq("academic_year_id", yearId)
+        .eq("term_id", termSelect.value);
+      if (classSelect.value) histQuery = histQuery.eq("class_id", classSelect.value);
+      const { data: histRows, error: histError } = await histQuery.range(0, 999);
+      if (version !== requestVersion) return;
+      if (histError) {
+        console.warn(
+          "Could not check historical academic summaries for roster:",
+          histError.message,
+        );
+      } else if (histRows?.length) {
+        const missingByStudent = new Map();
+        for (const histRow of histRows) {
+          if (
+            histRow.student_id &&
+            !unique.has(histRow.student_id) &&
+            !missingByStudent.has(histRow.student_id)
+          ) {
+            missingByStudent.set(histRow.student_id, histRow);
+          }
+        }
+        const missingIds = [...missingByStudent.keys()];
+        for (let offset = 0; offset < missingIds.length; offset += 100) {
+          let fallbackQuery = client
+            .from("student_enrollments")
+            .select(
+              "id,student_id,school_id,class_id,academic_year_id,term_id,enrollment_status,student_name_snapshot,student_code_snapshot,student_photo_snapshot,created_at,classes(name)",
+            )
+            .eq("school_id", schoolId)
+            .eq("academic_year_id", yearId)
+            .in("student_id", missingIds.slice(offset, offset + 100))
+            .order("created_at", { ascending: false });
+          if (classSelect.value) {
+            fallbackQuery = fallbackQuery.eq("class_id", classSelect.value);
+          }
+          const { data: yearEnrollments, error: yearEnrollErr } =
+            await fallbackQuery;
+          if (version !== requestVersion) return;
+          if (!yearEnrollErr) {
+            for (const enrollment of yearEnrollments || []) {
+              if (!unique.has(enrollment.student_id)) {
+                unique.set(enrollment.student_id, enrollment);
+              }
+            }
+          }
+        }
+        for (const [studentId, histRow] of missingByStudent) {
+          if (!unique.has(studentId)) {
+            unique.set(studentId, {
+              id: null,
+              student_id: studentId,
+              school_id: schoolId,
+              class_id: histRow.class_id,
+              academic_year_id: yearId,
+              term_id: termSelect.value,
+              enrollment_status: "Enrolled",
+              classes: histRow.classes || null,
+            });
+          }
+        }
+      }
+    }
+
     allRosterStudents = await resolveRosterIdentity([...unique.values()]);
     if (version !== requestVersion) return;
     allRosterStudents.sort((a, b) =>
@@ -945,17 +1041,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       classId: student.class_id,
       studentId: student.student_id,
     };
-    const [schoolData, gradesResult, attendanceResult, identityResult] =
-      await Promise.all([
-        preloadedSchool
-          ? Promise.resolve(preloadedSchool)
-          : loadSchoolProfile(),
-        loadStudentGrades(filters),
-        loadStudentAttendance(filters),
-        loadStudentIdentity(student),
-      ]);
+    const [
+      schoolData,
+      gradesResult,
+      attendanceResult,
+      historicalResult,
+      identityResult,
+    ] = await Promise.all([
+      preloadedSchool
+        ? Promise.resolve(preloadedSchool)
+        : loadSchoolProfile(),
+      loadStudentGrades(filters),
+      loadStudentAttendance(filters),
+      loadStudentHistoricalRecords(filters),
+      loadStudentIdentity(student),
+    ]);
     if (gradesResult.error) throw gradesResult.error;
     if (attendanceResult.error) throw attendanceResult.error;
+    if (historicalResult.error) throw historicalResult.error;
     if (identityResult.error) throw identityResult.error;
 
     const yearLabel =
@@ -972,6 +1075,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       schoolData || {},
       gradesResult.data || [],
       attendanceResult.data || [],
+      historicalResult.summaries || [],
+      historicalResult.results || [],
       yearLabel,
       termLabel,
       assessmentLabel,
@@ -1119,7 +1224,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       }));
   }
 
-  async function loadStudentAttendance({ yearId, termId, classId, studentId }) {
+  async function loadStudentAttendance({
+    yearId,
+    termId,
+    assessmentId,
+    classId,
+    studentId,
+  }) {
     const marks = [];
     for (let offset = 0; ; offset += 500) {
       const { data, error } = await client
@@ -1138,12 +1249,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const sessionIds = [
       ...new Set(marks.map((mark) => mark.attendance_id).filter(Boolean)),
     ];
+    const assessmentIds = parseAssessmentPeriodIds(assessmentId);
     const matchingSessions = new Map();
     const idBatchSize = 100;
     for (let offset = 0; offset < sessionIds.length; offset += idBatchSize) {
       let query = client
         .from("attendance")
-        .select("id,date,period_id")
+        .select("id,date,period_id,term_id,assessment_id,assessments(name)")
         .in("id", sessionIds.slice(offset, offset + idBatchSize))
         .eq("school_id", schoolId)
         .eq("academic_year_id", yearId)
@@ -1151,22 +1263,84 @@ document.addEventListener("DOMContentLoaded", async () => {
         .order("date", { ascending: true });
       if (classId) query = query.eq("class_id", classId);
       if (termId) query = query.eq("term_id", termId);
+      if (assessmentIds.length)
+        query = query.in("assessment_id", assessmentIds);
       const { data, error } = await query;
       if (error) return { data: null, error };
       (data || []).forEach((session) =>
-        matchingSessions.set(session.id, session.date),
+        matchingSessions.set(session.id, session),
       );
     }
 
     return {
       data: marks
         .filter((mark) => matchingSessions.has(mark.attendance_id))
-        .map((mark) => ({
-          date: matchingSessions.get(mark.attendance_id),
-          status: mark.status,
-        })),
+        .map((mark) => {
+          const session = matchingSessions.get(mark.attendance_id);
+          return {
+            date: session.date,
+            status: mark.status,
+            term_id: session.term_id || null,
+            assessment_id: session.assessment_id || null,
+            assessment_name: session.assessments?.name || null,
+          };
+        }),
       error: null,
     };
+  }
+
+  async function loadStudentHistoricalRecords({
+    yearId,
+    termId,
+    assessmentId,
+    classId,
+    studentId,
+  }) {
+    let summaryQuery = client
+      .from("historical_academic_summaries")
+      .select(
+        "id,term_id,assessment_id,present_count,absent_count,notes,assessments(id,name,maximum_marks)",
+      )
+      .eq("school_id", schoolId)
+      .eq("academic_year_id", yearId)
+      .eq("student_id", studentId);
+    if (classId) summaryQuery = summaryQuery.eq("class_id", classId);
+    if (termId) summaryQuery = summaryQuery.eq("term_id", termId);
+    const assessmentIds = parseAssessmentPeriodIds(assessmentId);
+    if (assessmentIds.length) {
+      summaryQuery = summaryQuery.in("assessment_id", assessmentIds);
+    }
+
+    const { data: summaries, error: summaryError } = await summaryQuery;
+    if (summaryError) {
+      console.warn(
+        "Could not load historical academic summaries:",
+        summaryError.message,
+      );
+      return { summaries: [], results: [], error: null };
+    }
+    if (!summaries?.length) {
+      return { summaries: [], results: [], error: null };
+    }
+
+    const summaryIds = summaries.map((row) => row.id).filter(Boolean);
+    const results = [];
+    for (let offset = 0; offset < summaryIds.length; offset += 100) {
+      const { data: subjectRows, error: subjectError } = await client
+        .from("historical_subject_results")
+        .select(
+          "id,summary_id,term_id,assessment_id,subject_id,score,maximum_marks,remarks,subjects(id,name),assessments(id,name,maximum_marks)",
+        )
+        .eq("school_id", schoolId)
+        .eq("academic_year_id", yearId)
+        .eq("student_id", studentId)
+        .in("summary_id", summaryIds.slice(offset, offset + 100));
+      if (subjectError) {
+        return { summaries: null, results: null, error: subjectError };
+      }
+      results.push(...(subjectRows || []));
+    }
+    return { summaries, results, error: null };
   }
 
   function renderReport(
@@ -1174,188 +1348,28 @@ document.addEventListener("DOMContentLoaded", async () => {
     school,
     gradeRows,
     attendanceRows,
+    historicalSummaries,
+    historicalResults,
     yearLabel,
     termLabel,
     assessmentLabel,
     reportTitle,
   ) {
-    const assessments = new Map();
-    const subjects = new Map();
-    const getTermLabel = (termId) =>
-      terms.find((term) => term.id === termId)?.name || "Unassigned term";
-    for (const row of gradeRows) {
-      const grade = row.grades || {};
-      const subjectName = grade.subjects?.name || "Subject";
-      const assessment = grade.assessments || {};
-      const assessmentName = assessment.name || "Assessment";
-      const termKey = termSelect.value
-        ? grade.term_id || "no-term"
-        : getTermLabel(grade.term_id).toLowerCase();
-      const assessmentId = `${termKey}:${assessmentName.trim().toLowerCase()}`;
-      const category = grade.assessment_categories || {};
-      if (!assessments.has(assessmentId))
-        assessments.set(assessmentId, {
-          id: assessmentId,
-          assessmentId: grade.assessment_id || null,
-          termId: grade.term_id,
-          termLabel: getTermLabel(grade.term_id),
-          name: assessmentName,
-          max: Number(assessment.maximum_marks) || 0,
-        });
-      const subjectKey = grade.subject_id || subjectName;
-      if (!subjects.has(subjectKey))
-        subjects.set(subjectKey, { name: subjectName, assessments: new Map() });
-      const subjectAssessments = subjects.get(subjectKey).assessments;
-      if (!subjectAssessments.has(assessmentId))
-        subjectAssessments.set(assessmentId, {
-          score: 0,
-          categoryMax: 0,
-          remarks: [],
-        });
-      const cell = subjectAssessments.get(assessmentId);
-      if (
-        row.score !== null &&
-        row.score !== undefined &&
-        Number.isFinite(Number(row.score))
-      )
-        cell.score += Number(row.score);
-      if (Number(category.marks) > 0)
-        cell.categoryMax += Number(category.marks);
-      if (row.remarks?.trim()) cell.remarks.push(row.remarks.trim());
-    }
-
-    const periodNumber = (name) => {
-      const match = String(name).match(
-        /(?:^|\D)(\d+)(?:st|nd|rd|th)?\s*period/i,
-      );
-      return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
-    };
-    const termOrder = (termId) => {
-      const term = terms.find((item) => item.id === termId);
-      const ordinal = String(term?.name || "").match(
-        /(?:^|\D)(\d+)(?:st|nd|rd|th)\s*(?:semester|term)/i,
-      );
-      if (ordinal) return Number(ordinal[1]);
-      return term?.start_date
-        ? new Date(`${term.start_date}T00:00:00`).getTime()
-        : Number.MAX_SAFE_INTEGER;
-    };
-    const assessmentList = [...assessments.values()].sort(
-      (a, b) =>
-        termOrder(a.termId) - termOrder(b.termId) ||
-        periodNumber(a.name) - periodNumber(b.name) ||
-        a.name.localeCompare(b.name, undefined, { numeric: true }),
-    );
-    const assessmentGroups = [];
-    for (const assessment of assessmentList) {
-      const groupKey = termSelect.value
-        ? assessment.termId || "no-term"
-        : assessment.termLabel.toLowerCase();
-      let group = assessmentGroups.find((item) => item.key === groupKey);
-      if (!group) {
-        group = {
-          key: groupKey,
-          label: termSelect.value ? "Assessment periods" : assessment.termLabel,
-          count: 0,
-        };
-        assessmentGroups.push(group);
-      }
-      group.count += 1;
-    }
-    const resultCells = [];
-    let overallAverage = null;
-    if (assessmentList.length && subjects.size) {
-      const allAssessmentPercentages = [];
-      for (const [
-        subjectId,
-        { name: subjectName, assessments: marksByAssessment },
-      ] of subjects) {
-        for (const assessment of assessmentList) {
-          const value = marksByAssessment.get(assessment.id);
-          if (!value) continue;
-          const max = assessment.max || value.categoryMax;
-          const pct = max > 0 ? (value.score / max) * 100 : null;
-          if (Number.isFinite(pct)) {
-            allAssessmentPercentages.push(pct);
-          }
-          resultCells.push({
-            subject_id: subjectId,
-            subject_name: subjectName,
-            column_key: assessment.id,
-            assessment_id: assessment.assessmentId,
-            assessment_name: assessment.name,
-            term_id: assessment.termId || null,
-            score: value.score,
-            maximum_marks: max || null,
-            percentage: Number.isFinite(pct) ? pct : null,
-            remarks: [...value.remarks],
-          });
-        }
-      }
-      overallAverage = allAssessmentPercentages.length
-        ? allAssessmentPercentages.reduce((sum, value) => sum + value, 0) /
-          allAssessmentPercentages.length
-        : null;
-    }
-
-    const attendanceStatuses = attendanceRows.map((record) =>
-      String(record.status || "unmarked")
-        .trim()
-        .toLowerCase(),
-    );
-    const presentCount = attendanceStatuses.filter(
-      (status) => status === "present",
-    ).length;
-    const absentCount = attendanceStatuses.filter(
-      (status) => status === "absent",
-    ).length;
-
-    const address = [school.address, school.city, school.country]
-      .filter(Boolean)
-      .join(", ");
-    const className = student.classes?.name || "—";
-    return {
-      data: {
-        format_version: 1,
-        school: {
-          name: school.school_name || "School",
-          motto: school.school_motto || null,
-          logo_url: school.logo_url || null,
-          address,
-        },
-        student: {
-          name: student.student_name_snapshot || "Student",
-          code: student.student_code_snapshot || null,
-          class_name: className,
-          enrollment_status: student.enrollment_status || "Enrolled",
-        },
-        period: {
-          year_label: yearLabel,
-          term_label: termLabel,
-          assessment_label: assessmentLabel,
-        },
-        title: reportTitle,
-        columns: assessmentList.map((assessment) => ({
-          key: assessment.id,
-          name: assessment.name,
-        })),
-        column_groups: assessmentGroups.map(({ label, count }) => ({
-          label,
-          count,
-        })),
-        subjects: [...subjects.entries()].map(([id, subject]) => ({
-          id,
-          name: subject.name,
-        })),
-        grades: resultCells,
-        overall_average: overallAverage,
-        attendance: {
-          present: presentCount,
-          absent: absentCount,
-          total_marks: attendanceRows.length,
-        },
-      },
-    };
+    return window.StudentReportCalculator.buildReportData({
+      student,
+      school,
+      gradeRows,
+      attendanceRows,
+      historicalSummaries,
+      historicalResults,
+      terms,
+      selectedTermId: termSelect.value,
+      selectedAssessmentId: assessmentSelect.value,
+      yearLabel,
+      termLabel,
+      assessmentLabel,
+      reportTitle,
+    });
   }
 
   function updatePager(total) {
@@ -1378,8 +1392,1043 @@ document.addEventListener("DOMContentLoaded", async () => {
     historyPicker.hidden = true;
     historySelect.onchange = null;
     modal.hidden = true;
-    document.body.classList.remove("report-modal-open");
+    if (!historicalModal || historicalModal.hidden) {
+      document.body.classList.remove("report-modal-open");
+    }
     activeStudent = null;
+  }
+
+  function setupHistoricalRecordsModal() {
+    if (!openHistoricalButton || !historicalModal) return;
+
+    const histState = {
+      loadVersion: 0,
+      activeYear: null,
+      assessments: [],
+      subjects: [],
+      assignedSubjectIds: new Set(),
+      selectedSubjectIds: new Set(),
+      students: [],
+      drafts: new Map(),
+      lockedAttendance: new Set(),
+      lockedSubjectCells: new Set(),
+      needsRosterRefresh: false,
+      isSaving: false,
+    };
+
+    const getPeriodOrder = (name) => {
+      const match = String(name || "").match(
+        /(?:^|\D)(\d+)(?:st|nd|rd|th)?\s*period/i,
+      );
+      return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+    };
+
+    const hideFeedback = () => {
+      if (!histFeedback) return;
+      histFeedback.hidden = true;
+      histFeedback.textContent = "";
+      histFeedback.classList.remove("is-error", "is-success");
+    };
+
+    const getSelectedAssessment = () =>
+      histState.assessments.find(
+        (item) => item.id === histAssessmentSelect.value,
+      ) || null;
+
+    const getDefaultMaxMarks = () => {
+      const raw = Number(getSelectedAssessment()?.maximum_marks);
+      return Number.isFinite(raw) && raw > 0 ? raw : 100;
+    };
+
+    const updateDefaultMaxLabel = () => {
+      const selected = getSelectedAssessment();
+      if (!histDefaultMaxLabel) return;
+      if (!selected) {
+        histDefaultMaxLabel.textContent =
+          "Default maximum marks follow the selected assessment period.";
+        return;
+      }
+      const statusText = selected.status || "Inactive";
+      histDefaultMaxLabel.textContent = `Period: ${selected.name} (${statusText}) · Default max marks: ${getDefaultMaxMarks()}`;
+    };
+
+    const getSelectedSubjects = () =>
+      histState.subjects.filter((subject) =>
+        histState.selectedSubjectIds.has(subject.id),
+      );
+
+    const ensureStudentDraft = (studentId) => {
+      if (!histState.drafts.has(studentId)) {
+        histState.drafts.set(studentId, {
+          summaryId: null,
+          present: "",
+          absent: "",
+          notes: "",
+          subjects: new Map(),
+        });
+      }
+      return histState.drafts.get(studentId);
+    };
+
+    const renderSubjectChecklist = () => {
+      if (!histSubjectChecklist) return;
+      if (!histState.subjects.length) {
+        histSubjectChecklist.innerHTML =
+          '<span class="historical-student-meta">No active subjects found for this school.</span>';
+        return;
+      }
+      histSubjectChecklist.innerHTML = histState.subjects
+        .map((subject) => {
+          const checked = histState.selectedSubjectIds.has(subject.id);
+          return `<label class="historical-subject-chip${checked ? " is-selected" : ""}">
+            <input type="checkbox" data-hist-subject="${escapeHTML(subject.id)}" ${checked ? "checked" : ""} />
+            <span>${escapeHTML(subject.name)}</span>
+          </label>`;
+        })
+        .join("");
+    };
+
+    const computeAttendanceRateText = (presentRaw, absentRaw) => {
+      const pStr = String(presentRaw ?? "").trim();
+      const aStr = String(absentRaw ?? "").trim();
+      if (!pStr && !aStr) return "—";
+      const p = pStr === "" ? 0 : Number(pStr);
+      const a = aStr === "" ? 0 : Number(aStr);
+      if (
+        !Number.isInteger(p) ||
+        !Number.isInteger(a) ||
+        p < 0 ||
+        a < 0 ||
+        p + a === 0
+      ) {
+        return "—";
+      }
+      return `${((p / (p + a)) * 100).toFixed(1)}%`;
+    };
+
+    const computeStudentAverageText = (draft, selectedSubjects) => {
+      if (!draft) return "—";
+      const percentages = [];
+      for (const subject of selectedSubjects) {
+        const entry = draft.subjects.get(subject.id);
+        if (!entry) continue;
+        const scoreStr = String(entry.score ?? "").trim();
+        const maxStr = String(entry.max ?? "").trim();
+        if (!scoreStr) continue;
+        const score = Number(scoreStr);
+        const max = Number(maxStr || getDefaultMaxMarks());
+        if (
+          Number.isFinite(score) &&
+          Number.isFinite(max) &&
+          max > 0 &&
+          score >= 0 &&
+          score <= max
+        ) {
+          percentages.push((score / max) * 100);
+        }
+      }
+      if (!percentages.length) return "—";
+      const avg =
+        percentages.reduce((sum, value) => sum + value, 0) / percentages.length;
+      return `${avg.toFixed(1)}%`;
+    };
+
+    const validateCellInputs = (rowEl, studentId) => {
+      const draft = histState.drafts.get(studentId);
+      const attendanceLocked = histState.lockedAttendance.has(studentId);
+      if (!attendanceLocked) {
+        const presentInput = rowEl.querySelector('[data-hist-field="present"]');
+        const absentInput = rowEl.querySelector('[data-hist-field="absent"]');
+        [
+          [presentInput, draft?.present],
+          [absentInput, draft?.absent],
+        ].forEach(([input, raw]) => {
+          if (!input) return;
+          const str = String(raw ?? "").trim();
+          const valid =
+            str === "" ||
+            (/^\d+$/.test(str) && Number.isSafeInteger(Number(str)));
+          input.classList.toggle("is-invalid", !valid);
+        });
+      }
+
+      rowEl.querySelectorAll("[data-hist-score]").forEach((scoreInput) => {
+        const subjectId = scoreInput.dataset.histScore;
+        const maxInput = rowEl.querySelector(
+          `[data-hist-max="${CSS.escape(subjectId)}"]`,
+        );
+        const entry = draft?.subjects.get(subjectId);
+        const sStr = String(entry?.score ?? "").trim();
+        const mStr = String(entry?.max ?? "").trim();
+        if (!sStr) {
+          scoreInput.classList.remove("is-invalid");
+          maxInput?.classList.remove("is-invalid");
+          return;
+        }
+        const sNum = Number(sStr);
+        const mNum = Number(mStr || getDefaultMaxMarks());
+        const maxOk = Number.isFinite(mNum) && mNum > 0;
+        const scoreOk =
+          maxOk && Number.isFinite(sNum) && sNum >= 0 && sNum <= mNum;
+        scoreInput.classList.toggle("is-invalid", !scoreOk);
+        maxInput?.classList.toggle("is-invalid", !maxOk);
+      });
+    };
+
+    const renderEntryTable = () => {
+      const selectedSubjects = getSelectedSubjects();
+      const totalCols = 6 + selectedSubjects.length;
+
+      if (histTableHead) {
+        histTableHead.innerHTML = `<tr>
+          <th>Student</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Att. Rate</th>
+          ${selectedSubjects.map((s) => `<th>${escapeHTML(s.name)}</th>`).join("")}
+          <th>Avg</th>
+          <th>Action</th>
+        </tr>`;
+      }
+
+      if (
+        !histState.activeYear ||
+        !histTermSelect.value ||
+        !histAssessmentSelect.value ||
+        !histClassSelect.value
+      ) {
+        histTableBody.innerHTML = `<tr><td class="table-message" colspan="${totalCols}">Select a semester, assessment period, and class to enter historical records.</td></tr>`;
+        saveHistoricalButton.disabled = true;
+        return;
+      }
+
+      const search = histStudentSearch.value.trim().toLocaleLowerCase();
+      const visibleStudents = search
+        ? histState.students.filter((student) =>
+            `${student.student_name_snapshot || ""} ${student.student_code_snapshot || ""}`
+              .toLocaleLowerCase()
+              .includes(search),
+          )
+        : histState.students;
+
+      if (!visibleStudents.length) {
+        histTableBody.innerHTML = `<tr><td class="table-message" colspan="${totalCols}">${histState.students.length ? "No matching students found." : "No enrolled students found for this class in the active academic year."}</td></tr>`;
+        saveHistoricalButton.disabled = true;
+        return;
+      }
+
+      const defaultMax = getDefaultMaxMarks();
+      histTableBody.innerHTML = visibleStudents
+        .map((student) => {
+          const studentId = student.student_id;
+          const draft = histState.drafts.get(studentId) || {
+            summaryId: null,
+            present: "",
+            absent: "",
+            subjects: new Map(),
+          };
+          const attLocked = histState.lockedAttendance.has(studentId);
+          const rateText = attLocked
+            ? "Live"
+            : computeAttendanceRateText(draft.present, draft.absent);
+          const avgText = computeStudentAverageText(draft, selectedSubjects);
+
+          const attendanceCells = attLocked
+            ? `<td colspan="2" class="historical-score-cell"><span class="historical-lock-badge" title="Submitted live attendance exists in T-HUB"><i class="fa-solid fa-lock" aria-hidden="true"></i> Live T-HUB</span></td>`
+            : `<td><input class="historical-num-input" type="number" min="0" step="1" data-hist-student="${escapeHTML(studentId)}" data-hist-field="present" value="${escapeHTML(draft.present)}" placeholder="0" aria-label="Present days for ${escapeHTML(student.student_name_snapshot)}" /></td>
+               <td><input class="historical-num-input" type="number" min="0" step="1" data-hist-student="${escapeHTML(studentId)}" data-hist-field="absent" value="${escapeHTML(draft.absent)}" placeholder="0" aria-label="Absent days for ${escapeHTML(student.student_name_snapshot)}" /></td>`;
+
+          const subjectCells = selectedSubjects
+            .map((subject) => {
+              if (
+                histState.lockedSubjectCells.has(`${studentId}|${subject.id}`)
+              ) {
+                return `<td class="historical-score-cell"><span class="historical-lock-badge" title="Submitted live grades exist in T-HUB"><i class="fa-solid fa-lock" aria-hidden="true"></i> Live T-HUB</span></td>`;
+              }
+              const entry = draft.subjects.get(subject.id);
+              const scoreVal = entry?.score ?? "";
+              const maxVal = entry?.max ?? String(defaultMax);
+              return `<td class="historical-score-cell">
+                <div class="historical-score-pair">
+                  <input class="historical-num-input" type="number" min="0" step="0.01" data-hist-student="${escapeHTML(studentId)}" data-hist-score="${escapeHTML(subject.id)}" value="${escapeHTML(scoreVal)}" placeholder="Score" aria-label="${escapeHTML(subject.name)} score for ${escapeHTML(student.student_name_snapshot)}" />
+                  <span class="historical-score-sep">/</span>
+                  <input class="historical-max-input" type="number" min="1" step="0.01" data-hist-student="${escapeHTML(studentId)}" data-hist-max="${escapeHTML(subject.id)}" value="${escapeHTML(maxVal)}" aria-label="${escapeHTML(subject.name)} max marks for ${escapeHTML(student.student_name_snapshot)}" />
+                </div>
+              </td>`;
+            })
+            .join("");
+
+          const clearDisabled = draft.summaryId ? "" : "disabled";
+          return `<tr data-hist-row="${escapeHTML(studentId)}">
+            <td>
+              <div class="historical-student-name">${escapeHTML(student.student_name_snapshot || "Student")}</div>
+              <div class="historical-student-meta">${escapeHTML(student.student_code_snapshot || "—")}</div>
+            </td>
+            ${attendanceCells}
+            <td class="historical-calc-cell" data-hist-rate>${escapeHTML(rateText)}</td>
+            ${subjectCells}
+            <td class="historical-calc-cell" data-hist-avg>${escapeHTML(avgText)}</td>
+            <td>
+              <button class="row-button historical-clear-btn" type="button" data-hist-clear="${escapeHTML(studentId)}" ${clearDisabled}>
+                Clear
+              </button>
+            </td>
+          </tr>`;
+        })
+        .join("");
+
+      histTableBody.querySelectorAll("[data-hist-row]").forEach((rowEl) => {
+        validateCellInputs(rowEl, rowEl.dataset.histRow);
+      });
+      saveHistoricalButton.disabled = histState.isSaving;
+    };
+
+    const loadHistoricalReferenceData = async () => {
+      const activeYear = years.find(
+        (year) =>
+          String(year.status || "")
+            .trim()
+            .toLowerCase() === "active",
+      );
+      histState.activeYear = activeYear || null;
+
+      if (!activeYear) {
+        histActiveYearBadge.textContent = "No active academic year";
+        histActiveYearBadge.classList.add("is-missing");
+        ReportsCommon.populateSelect(histTermSelect, [], {
+          placeholder: "No semesters",
+        });
+        ReportsCommon.populateSelect(histAssessmentSelect, [], {
+          placeholder: "No periods",
+        });
+        setStatusMessage(
+          histFeedback,
+          "Activate an academic year before entering historical grades or attendance.",
+          "error",
+        );
+        return false;
+      }
+
+      histActiveYearBadge.textContent = `${activeYear.year_label} (Active)`;
+      histActiveYearBadge.classList.remove("is-missing");
+
+      const yearTerms = terms.filter(
+        (term) => term.academic_year_id === activeYear.id,
+      );
+      const prevTerm = histTermSelect.value;
+      ReportsCommon.populateSelect(histTermSelect, yearTerms, {
+        placeholder: "Choose semester",
+      });
+      if (yearTerms.some((term) => term.id === prevTerm)) {
+        histTermSelect.value = prevTerm;
+      } else if (
+        termSelect.value &&
+        yearTerms.some((term) => term.id === termSelect.value)
+      ) {
+        histTermSelect.value = termSelect.value;
+      } else if (yearTerms.length) {
+        histTermSelect.value = yearTerms[0].id;
+      }
+
+      const prevClass = histClassSelect.value;
+      ReportsCommon.populateSelect(histClassSelect, allClasses, {
+        placeholder: "Choose class",
+      });
+      if (allClasses.some((cls) => cls.id === prevClass)) {
+        histClassSelect.value = prevClass;
+      } else if (
+        classSelect.value &&
+        allClasses.some((cls) => cls.id === classSelect.value)
+      ) {
+        histClassSelect.value = classSelect.value;
+      }
+
+      const [assessmentResult, subjectResult] = await Promise.all([
+        client
+          .from("assessments")
+          .select("id,name,maximum_marks,status,start_date,end_date")
+          .eq("school_id", schoolId)
+          .or(
+            `academic_year_id.eq.${activeYear.id},academic_year_id.is.null`,
+          )
+          .order("start_date", { ascending: true })
+          .order("name", { ascending: true }),
+        client
+          .from("subjects")
+          .select("id,name,status")
+          .eq("school_id", schoolId)
+          .order("name", { ascending: true }),
+      ]);
+
+      if (assessmentResult.error) {
+        setStatusMessage(
+          histFeedback,
+          assessmentResult.error.message || "Could not load assessment periods.",
+          "error",
+        );
+        return false;
+      }
+      if (subjectResult.error) {
+        setStatusMessage(
+          histFeedback,
+          subjectResult.error.message || "Could not load school subjects.",
+          "error",
+        );
+        return false;
+      }
+
+      histState.assessments = (assessmentResult.data || [])
+        .filter(
+          (item) =>
+            String(item.status || "")
+              .trim()
+              .toLowerCase() !== "deleted",
+        )
+        .sort(
+          (a, b) =>
+            getPeriodOrder(a.name) - getPeriodOrder(b.name) ||
+            String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+              numeric: true,
+            }),
+        );
+
+      histState.subjects = (subjectResult.data || []).filter(
+        (subject) =>
+          !subject.status ||
+          String(subject.status).trim().toLowerCase() === "active",
+      );
+
+      const prevAssessment = histAssessmentSelect.value;
+      histAssessmentSelect.replaceChildren(new Option("Choose period", ""));
+      for (const assessment of histState.assessments) {
+        const statusLabel = assessment.status || "Inactive";
+        const maxLabel = Number(assessment.maximum_marks) || 100;
+        histAssessmentSelect.add(
+          new Option(
+            `${assessment.name} (${statusLabel} · Max ${maxLabel})`,
+            assessment.id,
+          ),
+        );
+      }
+
+      const mainAssessmentIds = parseAssessmentPeriodIds(assessmentSelect.value);
+      if (histState.assessments.some((a) => a.id === prevAssessment)) {
+        histAssessmentSelect.value = prevAssessment;
+      } else if (
+        mainAssessmentIds.length === 1 &&
+        histState.assessments.some((a) => a.id === mainAssessmentIds[0])
+      ) {
+        histAssessmentSelect.value = mainAssessmentIds[0];
+      }
+
+      updateDefaultMaxLabel();
+      renderSubjectChecklist();
+      return true;
+    };
+
+    const loadHistoricalEntryGrid = async () => {
+      const version = ++histState.loadVersion;
+      hideFeedback();
+      updateDefaultMaxLabel();
+      histState.students = [];
+      histState.drafts.clear();
+      histState.lockedAttendance.clear();
+      histState.lockedSubjectCells.clear();
+      histState.assignedSubjectIds.clear();
+
+      if (
+        !histState.activeYear ||
+        !histTermSelect.value ||
+        !histAssessmentSelect.value ||
+        !histClassSelect.value
+      ) {
+        renderEntryTable();
+        return;
+      }
+
+      const yearId = histState.activeYear.id;
+      const termId = histTermSelect.value;
+      const assessmentId = histAssessmentSelect.value;
+      const classId = histClassSelect.value;
+      const selectedAssessment = getSelectedAssessment();
+      const selectedAssessmentName = String(selectedAssessment?.name || "")
+        .trim()
+        .toLowerCase();
+      const sameNameAssessmentIds = histState.assessments
+        .filter(
+          (item) =>
+            String(item.name || "")
+              .trim()
+              .toLowerCase() === selectedAssessmentName,
+        )
+        .map((item) => item.id);
+      const lockAssessmentIds = sameNameAssessmentIds.length
+        ? sameNameAssessmentIds
+        : [assessmentId];
+
+      histTableBody.innerHTML =
+        '<tr><td class="table-message" colspan="6">Loading class students and saved historical records…</td></tr>';
+      saveHistoricalButton.disabled = true;
+
+      const [
+        enrollmentResult,
+        assignmentResult,
+        summaryResult,
+        liveAttSessionsResult,
+        liveGradesResult,
+      ] = await Promise.all([
+        client
+          .from("student_enrollments")
+          .select(
+            "id,student_id,class_id,enrollment_status,student_name_snapshot,student_code_snapshot,created_at",
+          )
+          .eq("school_id", schoolId)
+          .eq("academic_year_id", yearId)
+          .eq("class_id", classId)
+          .order("created_at", { ascending: false }),
+        client
+          .from("teacher_assignments")
+          .select("subject_id")
+          .eq("school_id", schoolId)
+          .eq("academic_year_id", yearId)
+          .eq("class_id", classId)
+          .ilike("status", "active"),
+        client
+          .from("historical_academic_summaries")
+          .select("id,student_id,present_count,absent_count,notes")
+          .eq("school_id", schoolId)
+          .eq("academic_year_id", yearId)
+          .eq("term_id", termId)
+          .eq("assessment_id", assessmentId)
+          .eq("class_id", classId),
+        client
+          .from("attendance")
+          .select("id,assessment_id")
+          .eq("school_id", schoolId)
+          .eq("academic_year_id", yearId)
+          .eq("term_id", termId)
+          .in("assessment_id", lockAssessmentIds)
+          .ilike("status", "submitted"),
+        client
+          .from("grades")
+          .select("id,subject_id,assessment_id")
+          .eq("school_id", schoolId)
+          .eq("academic_year_id", yearId)
+          .eq("term_id", termId)
+          .in("assessment_id", lockAssessmentIds)
+          .ilike("status", "submitted"),
+      ]);
+
+      if (version !== histState.loadVersion) return;
+
+      const queryFailure =
+        enrollmentResult.error ||
+        assignmentResult.error ||
+        summaryResult.error ||
+        liveAttSessionsResult.error ||
+        liveGradesResult.error;
+      if (queryFailure) {
+        setStatusMessage(
+          histFeedback,
+          queryFailure.message || "Could not load historical entry grid.",
+          "error",
+        );
+        histTableBody.innerHTML =
+          '<tr><td class="table-message error-message" colspan="6">Could not load records for this selection.</td></tr>';
+        return;
+      }
+
+      const uniqueStudents = new Map();
+      for (const enrollment of enrollmentResult.data || []) {
+        if (enrollment.student_id && !uniqueStudents.has(enrollment.student_id)) {
+          uniqueStudents.set(enrollment.student_id, enrollment);
+        }
+      }
+      for (const summaryRow of summaryResult.data || []) {
+        if (
+          summaryRow.student_id &&
+          !uniqueStudents.has(summaryRow.student_id)
+        ) {
+          uniqueStudents.set(summaryRow.student_id, {
+            student_id: summaryRow.student_id,
+            class_id: classId,
+          });
+        }
+      }
+
+      const resolvedStudents = await resolveRosterIdentity([
+        ...uniqueStudents.values(),
+      ]);
+      if (version !== histState.loadVersion) return;
+      resolvedStudents.sort((a, b) =>
+        String(a.student_name_snapshot || "").localeCompare(
+          String(b.student_name_snapshot || ""),
+        ),
+      );
+      histState.students = resolvedStudents;
+
+      const studentIds = resolvedStudents
+        .map((student) => student.student_id)
+        .filter(Boolean);
+      const summaryIds = (summaryResult.data || [])
+        .map((row) => row.id)
+        .filter(Boolean);
+      const liveAttSessionIds = (liveAttSessionsResult.data || [])
+        .map((row) => row.id)
+        .filter(Boolean);
+      const liveGradeSessions = liveGradesResult.data || [];
+      const liveGradeIds = liveGradeSessions
+        .map((row) => row.id)
+        .filter(Boolean);
+
+      const subjectByGradeId = new Map(
+        liveGradeSessions.map((row) => [row.id, row.subject_id]),
+      );
+
+      const [histSubjectsResult, liveAttRecordsResult, liveGradeRecordsResult] =
+        await Promise.all([
+          summaryIds.length
+            ? client
+                .from("historical_subject_results")
+                .select("summary_id,student_id,subject_id,score,maximum_marks,remarks")
+                .eq("school_id", schoolId)
+                .in("summary_id", summaryIds)
+            : Promise.resolve({ data: [], error: null }),
+          liveAttSessionIds.length && studentIds.length
+            ? client
+                .from("attendance_records")
+                .select("student_id")
+                .eq("school_id", schoolId)
+                .in("attendance_id", liveAttSessionIds)
+                .in("student_id", studentIds)
+            : Promise.resolve({ data: [], error: null }),
+          liveGradeIds.length && studentIds.length
+            ? client
+                .from("grade_records")
+                .select("student_id,grade_id")
+                .eq("school_id", schoolId)
+                .in("grade_id", liveGradeIds)
+                .in("student_id", studentIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+
+      if (version !== histState.loadVersion) return;
+
+      const secondFailure =
+        histSubjectsResult.error ||
+        liveAttRecordsResult.error ||
+        liveGradeRecordsResult.error;
+      if (secondFailure) {
+        setStatusMessage(
+          histFeedback,
+          secondFailure.message || "Could not load historical subject rows.",
+          "error",
+        );
+        return;
+      }
+
+      for (const row of liveAttRecordsResult.data || []) {
+        if (row.student_id) histState.lockedAttendance.add(row.student_id);
+      }
+      for (const row of liveGradeRecordsResult.data || []) {
+        const subjectId = subjectByGradeId.get(row.grade_id);
+        if (row.student_id && subjectId) {
+          histState.lockedSubjectCells.add(`${row.student_id}|${subjectId}`);
+        }
+      }
+
+      for (const summaryRow of summaryResult.data || []) {
+        const draft = ensureStudentDraft(summaryRow.student_id);
+        draft.summaryId = summaryRow.id;
+        draft.present =
+          summaryRow.present_count > 0 ? String(summaryRow.present_count) : "";
+        draft.absent =
+          summaryRow.absent_count > 0 ? String(summaryRow.absent_count) : "";
+        draft.notes = summaryRow.notes || "";
+      }
+
+      const savedSubjectIds = new Set();
+      for (const subRow of histSubjectsResult.data || []) {
+        const draft = ensureStudentDraft(subRow.student_id);
+        draft.subjects.set(subRow.subject_id, {
+          score: String(subRow.score),
+          max: String(subRow.maximum_marks),
+          remarks: subRow.remarks || "",
+        });
+        savedSubjectIds.add(subRow.subject_id);
+      }
+
+      for (const item of assignmentResult.data || []) {
+        if (item.subject_id) histState.assignedSubjectIds.add(item.subject_id);
+      }
+
+      const activeSubjectIdSet = new Set(histState.subjects.map((s) => s.id));
+      const initialSelected = new Set();
+      for (const id of histState.assignedSubjectIds) {
+        if (activeSubjectIdSet.has(id)) initialSelected.add(id);
+      }
+      for (const id of savedSubjectIds) {
+        if (activeSubjectIdSet.has(id)) initialSelected.add(id);
+      }
+      if (!initialSelected.size && histState.subjects.length) {
+        histState.subjects
+          .slice(0, 8)
+          .forEach((subject) => initialSelected.add(subject.id));
+      }
+      histState.selectedSubjectIds = initialSelected;
+
+      renderSubjectChecklist();
+      renderEntryTable();
+    };
+
+    const handleGridInput = (event) => {
+      const target = event.target;
+      const studentId = target.dataset.histStudent;
+      if (!studentId) return;
+
+      const rowEl = target.closest("[data-hist-row]");
+      const draft = ensureStudentDraft(studentId);
+      hideFeedback();
+
+      if (target.dataset.histField === "present") {
+        draft.present = target.value;
+      } else if (target.dataset.histField === "absent") {
+        draft.absent = target.value;
+      } else if (target.dataset.histScore) {
+        const subjectId = target.dataset.histScore;
+        const current = draft.subjects.get(subjectId) || {
+          score: "",
+          max: String(getDefaultMaxMarks()),
+          remarks: "",
+        };
+        current.score = target.value;
+        if (!String(current.max || "").trim()) {
+          current.max = String(getDefaultMaxMarks());
+        }
+        draft.subjects.set(subjectId, current);
+      } else if (target.dataset.histMax) {
+        const subjectId = target.dataset.histMax;
+        const current = draft.subjects.get(subjectId) || {
+          score: "",
+          max: String(getDefaultMaxMarks()),
+          remarks: "",
+        };
+        current.max = target.value;
+        draft.subjects.set(subjectId, current);
+      }
+
+      if (rowEl) {
+        const rateEl = rowEl.querySelector("[data-hist-rate]");
+        if (rateEl && !histState.lockedAttendance.has(studentId)) {
+          rateEl.textContent = computeAttendanceRateText(
+            draft.present,
+            draft.absent,
+          );
+        }
+        const avgEl = rowEl.querySelector("[data-hist-avg]");
+        if (avgEl) {
+          avgEl.textContent = computeStudentAverageText(
+            draft,
+            getSelectedSubjects(),
+          );
+        }
+        validateCellInputs(rowEl, studentId);
+      }
+    };
+
+    const saveHistoricalBatch = async () => {
+      if (histState.isSaving) return;
+      hideFeedback();
+
+      if (
+        !histState.activeYear ||
+        !histTermSelect.value ||
+        !histAssessmentSelect.value ||
+        !histClassSelect.value
+      ) {
+        setStatusMessage(
+          histFeedback,
+          "Select a semester, assessment period, and class first.",
+          "error",
+        );
+        return;
+      }
+
+      const defaultMax = getDefaultMaxMarks();
+      const entries = [];
+
+      for (const student of histState.students) {
+        const studentId = student.student_id;
+        const studentName = student.student_name_snapshot || "Student";
+        const draft = histState.drafts.get(studentId);
+        if (!draft) continue;
+
+        const attLocked = histState.lockedAttendance.has(studentId);
+        let presentCount = 0;
+        let absentCount = 0;
+        if (!attLocked) {
+          const pStr = String(draft.present ?? "").trim();
+          const aStr = String(draft.absent ?? "").trim();
+          if (pStr && !/^\d+$/.test(pStr)) {
+            setStatusMessage(
+              histFeedback,
+              `Present days for ${studentName} must be a whole number 0 or higher.`,
+              "error",
+            );
+            return;
+          }
+          if (aStr && !/^\d+$/.test(aStr)) {
+            setStatusMessage(
+              histFeedback,
+              `Absent days for ${studentName} must be a whole number 0 or higher.`,
+              "error",
+            );
+            return;
+          }
+          presentCount = pStr ? Number(pStr) : 0;
+          absentCount = aStr ? Number(aStr) : 0;
+        }
+
+        const subjectEntries = [];
+        for (const [subjectId, subEntry] of draft.subjects.entries()) {
+          if (histState.lockedSubjectCells.has(`${studentId}|${subjectId}`)) {
+            continue;
+          }
+          const scoreStr = String(subEntry.score ?? "").trim();
+          if (!scoreStr) continue;
+          const score = Number(scoreStr);
+          const max = Number(String(subEntry.max ?? "").trim() || defaultMax);
+          if (!Number.isFinite(max) || max <= 0) {
+            const subName =
+              histState.subjects.find((s) => s.id === subjectId)?.name ||
+              "a subject";
+            setStatusMessage(
+              histFeedback,
+              `Maximum marks for ${studentName} in ${subName} must be greater than 0.`,
+              "error",
+            );
+            return;
+          }
+          if (!Number.isFinite(score) || score < 0 || score > max) {
+            const subName =
+              histState.subjects.find((s) => s.id === subjectId)?.name ||
+              "a subject";
+            setStatusMessage(
+              histFeedback,
+              `Score for ${studentName} in ${subName} must be between 0 and ${max}.`,
+              "error",
+            );
+            return;
+          }
+          subjectEntries.push({
+            subject_id: subjectId,
+            score,
+            maximum_marks: max,
+            remarks: subEntry.remarks || null,
+          });
+        }
+
+        const hasData =
+          presentCount > 0 || absentCount > 0 || subjectEntries.length > 0;
+        if (!hasData && !draft.summaryId) continue;
+
+        entries.push({
+          student_id: studentId,
+          present_count: presentCount,
+          absent_count: absentCount,
+          notes: draft.notes || null,
+          subjects: subjectEntries,
+        });
+      }
+
+      if (!entries.length) {
+        setStatusMessage(
+          histFeedback,
+          "Enter at least one student score or attendance total before saving.",
+          "error",
+        );
+        return;
+      }
+
+      histState.isSaving = true;
+      saveHistoricalButton.disabled = true;
+      setStatusMessage(histFeedback, "Saving historical records…");
+
+      try {
+        let totalSavedSummaries = 0;
+        let totalDeletedSummaries = 0;
+        let totalSavedSubjects = 0;
+
+        for (let offset = 0; offset < entries.length; offset += 100) {
+          const { data, error } = await client.rpc(
+            "save_historical_academic_batch",
+            {
+              p_batch: {
+                school_id: schoolId,
+                class_id: histClassSelect.value,
+                academic_year_id: histState.activeYear.id,
+                term_id: histTermSelect.value,
+                assessment_id: histAssessmentSelect.value,
+                entries: entries.slice(offset, offset + 100),
+              },
+            },
+          );
+          if (error) throw error;
+          totalSavedSummaries += Number(data?.saved_summaries || 0);
+          totalDeletedSummaries += Number(data?.deleted_summaries || 0);
+          totalSavedSubjects += Number(data?.saved_subjects || 0);
+        }
+
+        histState.needsRosterRefresh = true;
+        await loadHistoricalEntryGrid();
+        const parts = [];
+        if (totalSavedSummaries > 0) {
+          parts.push(
+            `Saved ${totalSavedSummaries} student record${totalSavedSummaries === 1 ? "" : "s"} (${totalSavedSubjects} subject score${totalSavedSubjects === 1 ? "" : "s"})`,
+          );
+        }
+        if (totalDeletedSummaries > 0) {
+          parts.push(
+            `Cleared ${totalDeletedSummaries} empty summary${totalDeletedSummaries === 1 ? "" : "ies"}`,
+          );
+        }
+        setStatusMessage(
+          histFeedback,
+          `${parts.join(" · ") || "Historical records updated"}. No notifications were sent.`,
+          "success",
+        );
+      } catch (error) {
+        console.error("Could not save historical academic batch:", error);
+        setStatusMessage(
+          histFeedback,
+          error?.message || "Could not save historical records.",
+          "error",
+        );
+      } finally {
+        histState.isSaving = false;
+        saveHistoricalButton.disabled = histState.students.length === 0;
+      }
+    };
+
+    const clearStudentSummary = async (studentId) => {
+      const draft = histState.drafts.get(studentId);
+      if (!draft?.summaryId || histState.isSaving) return;
+      const student = histState.students.find((s) => s.student_id === studentId);
+      const confirmed = await confirmReportSend(
+        "Clear historical record?",
+        `Remove all saved historical scores and attendance for ${student?.student_name_snapshot || "this student"} in ${getSelectedAssessment()?.name || "this assessment period"}?`,
+      );
+      if (!confirmed) return;
+
+      hideFeedback();
+      try {
+        const { error } = await client.rpc("delete_historical_academic_summary", {
+          p_summary_id: draft.summaryId,
+        });
+        if (error) throw error;
+        histState.needsRosterRefresh = true;
+        await loadHistoricalEntryGrid();
+        setStatusMessage(
+          histFeedback,
+          `Removed historical record for ${student?.student_name_snapshot || "student"}.`,
+          "success",
+        );
+      } catch (error) {
+        console.error("Could not clear historical summary:", error);
+        setStatusMessage(
+          histFeedback,
+          error?.message || "Could not remove historical record.",
+          "error",
+        );
+      }
+    };
+
+    openHistoricalButton.addEventListener("click", async () => {
+      hideFeedback();
+      historicalModal.hidden = false;
+      document.body.classList.add("report-modal-open");
+      const loaded = await loadHistoricalReferenceData();
+      if (loaded) await loadHistoricalEntryGrid();
+    });
+
+    closeHistoricalButton?.addEventListener("click", closeHistoricalModal);
+    historicalModal.addEventListener("click", (event) => {
+      if (event.target.hasAttribute("data-close-historical")) {
+        closeHistoricalModal();
+      }
+    });
+
+    [histTermSelect, histAssessmentSelect, histClassSelect].forEach((select) =>
+      select?.addEventListener("change", () => {
+        loadHistoricalEntryGrid();
+      }),
+    );
+
+    histStudentSearch?.addEventListener("input", () => {
+      renderEntryTable();
+    });
+
+    histSubjectChecklist?.addEventListener("change", (event) => {
+      const box = event.target.closest("[data-hist-subject]");
+      if (!box) return;
+      const subjectId = box.dataset.histSubject;
+      if (box.checked) {
+        histState.selectedSubjectIds.add(subjectId);
+      } else {
+        histState.selectedSubjectIds.delete(subjectId);
+      }
+      box
+        .closest(".historical-subject-chip")
+        ?.classList.toggle("is-selected", box.checked);
+      renderEntryTable();
+    });
+
+    histSelectAssignedButton?.addEventListener("click", () => {
+      if (histState.assignedSubjectIds.size) {
+        histState.selectedSubjectIds = new Set(histState.assignedSubjectIds);
+      } else {
+        histState.selectedSubjectIds = new Set(
+          histState.subjects.slice(0, 8).map((s) => s.id),
+        );
+      }
+      renderSubjectChecklist();
+      renderEntryTable();
+    });
+
+    histSelectAllButton?.addEventListener("click", () => {
+      histState.selectedSubjectIds = new Set(
+        histState.subjects.map((subject) => subject.id),
+      );
+      renderSubjectChecklist();
+      renderEntryTable();
+    });
+
+    histClearSubjectsButton?.addEventListener("click", () => {
+      histState.selectedSubjectIds.clear();
+      renderSubjectChecklist();
+      renderEntryTable();
+    });
+
+    histTableBody?.addEventListener("input", handleGridInput);
+    histTableBody?.addEventListener("click", (event) => {
+      const clearBtn = event.target.closest("[data-hist-clear]");
+      if (!clearBtn) return;
+      clearStudentSummary(clearBtn.dataset.histClear);
+    });
+
+    saveHistoricalButton?.addEventListener("click", saveHistoricalBatch);
+
+    function closeHistoricalModal() {
+      histState.loadVersion += 1;
+      historicalModal.hidden = true;
+      if (!modal || modal.hidden) {
+        document.body.classList.remove("report-modal-open");
+      }
+      if (histState.needsRosterRefresh) {
+        histState.needsRosterRefresh = false;
+        loadRoster();
+      }
+    }
   }
 
   function escapeHTML(value) {

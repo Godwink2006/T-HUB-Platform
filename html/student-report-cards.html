@@ -78,6 +78,14 @@
           </div>
           <div class="roster-actions">
             <button
+              id="openHistoricalRecords"
+              class="secondary-button"
+              type="button"
+            >
+              <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+              Historical Records
+            </button>
+            <button
               id="sendSelectedReports"
               class="primary-button"
               type="button"
@@ -219,7 +227,155 @@
       </form>
     </dialog>
 
+    <div id="historicalModal" class="report-modal no-print" hidden>
+      <div class="modal-backdrop" data-close-historical></div>
+      <section
+        class="report-dialog historical-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="historicalModalTitle"
+      >
+        <header class="dialog-toolbar">
+          <div>
+            <h2 id="historicalModalTitle">Historical Grades &amp; Attendance</h2>
+            <p id="historicalModalSubtitle">
+              Record paper report-card scores and attendance totals for
+              completed assessment periods in the active academic year.
+              Submitted live T-HUB records stay locked, and saving sends no
+              notifications.
+            </p>
+          </div>
+          <div class="dialog-actions">
+            <button
+              id="saveHistoricalBatch"
+              class="primary-button"
+              type="button"
+              disabled
+            >
+              <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save
+              Historical Records
+            </button>
+            <button
+              id="closeHistoricalModal"
+              class="icon-button"
+              type="button"
+              aria-label="Close"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </header>
+
+        <div class="historical-body">
+          <div class="historical-controls">
+            <div class="historical-field">
+              <span class="historical-label">Active Academic Year</span>
+              <div id="histActiveYearBadge" class="historical-year-pill">
+                Loading…
+              </div>
+            </div>
+            <label class="historical-field">
+              <span class="historical-label">Semester</span>
+              <select id="histTerm">
+                <option value="">Choose semester</option>
+              </select>
+            </label>
+            <label class="historical-field">
+              <span class="historical-label">Assessment Period</span>
+              <select id="histAssessment">
+                <option value="">Choose period</option>
+              </select>
+            </label>
+            <label class="historical-field">
+              <span class="historical-label">Class</span>
+              <select id="histClass">
+                <option value="">Choose class</option>
+              </select>
+            </label>
+            <label class="historical-field">
+              <span class="historical-label">Student Filter</span>
+              <input
+                id="histStudentSearch"
+                type="search"
+                placeholder="Name or admission number"
+              />
+            </label>
+          </div>
+
+          <section class="historical-subjects-panel" aria-label="Subjects">
+            <div class="historical-subjects-head">
+              <div>
+                <h3>Subjects to Enter</h3>
+                <p id="histDefaultMaxLabel">
+                  Default maximum marks follow the selected assessment period.
+                </p>
+              </div>
+              <div class="historical-subject-actions">
+                <button
+                  id="histSelectAssignedSubjects"
+                  class="secondary-button"
+                  type="button"
+                >
+                  Class Subjects
+                </button>
+                <button
+                  id="histSelectAllSubjects"
+                  class="secondary-button"
+                  type="button"
+                >
+                  All Active
+                </button>
+                <button
+                  id="histClearSubjects"
+                  class="secondary-button"
+                  type="button"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div
+              id="histSubjectChecklist"
+              class="historical-subject-checklist"
+            ></div>
+          </section>
+
+          <p
+            id="histFeedback"
+            class="report-send-message"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></p>
+
+          <div class="historical-table-wrap">
+            <table class="historical-table" id="historicalEntryTable">
+              <thead id="histTableHead">
+                <tr>
+                  <th>Student</th>
+                  <th>Present</th>
+                  <th>Absent</th>
+                  <th>Rate</th>
+                  <th>Avg</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="histTableBody">
+                <tr>
+                  <td class="table-message" colspan="6">
+                    Select a semester, assessment period, and class to enter
+                    historical records.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
+    <script src="/js/student-report-calculator.js"></script>
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/reports-common.js"></script>
