@@ -800,7 +800,11 @@ async function handleSaveGrades(e) {
   } catch (err) {
     console.error("Error saving grade session:", err);
 
-    if (err.code === "23505" || err.message?.includes("already exists")) {
+    if (/historical/i.test(String(err?.message || ""))) {
+      const message = err.message;
+      setGradeModalFeedback("enterGradeFeedback", message);
+      showToast(message, "error");
+    } else if (err.code === "23505" || err.message?.includes("already exists")) {
       const message = "A grade session already exists for this subject, category, and assessment period. Open the existing record to edit it.";
       setGradeModalFeedback("enterGradeFeedback", `${message}\nDatabase detail: ${err?.details || err?.message || "Duplicate grade session."}`);
       showToast(message, "error");
@@ -2262,9 +2266,12 @@ document
 
     } catch (err) {
       console.error("Error saving updated grades:", err);
-      setGradeEditFeedback(`Could not update grades: ${err?.message || err?.details || "Unknown database or network error."}${err?.code ? ` (code ${err.code})` : ""}`);
+      const message = /historical/i.test(String(err?.message || ""))
+        ? err.message
+        : `Could not update grades: ${err?.message || err?.details || "Unknown database or network error."}${err?.code ? ` (code ${err.code})` : ""}`;
+      setGradeEditFeedback(message);
       if (typeof showToast === "function") {
-        showToast(`Update failed: ${err.message}`, "error");
+        showToast(message, "error");
       }
     } finally {
       if (submitBtn) {

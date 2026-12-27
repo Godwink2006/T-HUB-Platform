@@ -920,6 +920,9 @@ function formatAttendanceSaveError(error, action = "save") {
   const status = Number(error?.status || error?.statusCode || 0);
   const details = `${error?.message || ""} ${error?.details || ""} ${error?.hint || ""}`.toLowerCase();
 
+  if (/historical/.test(details) && error?.message) {
+    return error.message;
+  }
   if (
     code === "23505" ||
     /duplicate key|unique constraint|attendance_class_id_subject_id_period_id_date_key/.test(

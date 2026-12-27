@@ -469,10 +469,17 @@ test("historical academic migration and report cards UI/JS wire secure RPCs, FK 
     path.join(projectRoot, "html", "student-report-cards.html"),
     "utf8",
   );
+  const css = await readFile(
+    path.join(projectRoot, "css", "student-report-cards.css"),
+    "utf8",
+  );
   const js = await readFile(
     path.join(projectRoot, "js", "student-report-cards.js"),
     "utf8",
   );
+
+  assert.match(css, /\.historical-body\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0/);
+  assert.match(css, /\.historical-table-wrap\s*\{[^}]*flex:\s*0\s+0\s+auto/);
 
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.historical_academic_summaries/i);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.historical_subject_results/i);
@@ -508,5 +515,37 @@ test("historical academic migration and report cards UI/JS wire secure RPCs, FK 
   assert.match(js, /save_historical_academic_batch/);
   assert.match(js, /delete_historical_academic_summary/);
   assert.match(js, /StudentReportCalculator\.buildReportData/);
+});
+
+test("reverse overlap migration blocks live grades and attendance when historical records exist", async () => {
+  const migration = await readFile(
+    path.join(
+      projectRoot,
+      "supabase",
+      "migrations",
+      "20261227130000_block_live_overlap_with_historical.sql",
+    ),
+    "utf8",
+  );
+  const gradesJs = await readFile(path.join(projectRoot, "js", "grades.js"), "utf8");
+  const attendanceJs = await readFile(
+    path.join(projectRoot, "js", "attendance.js"),
+    "utf8",
+  );
+
+  assert.match(migration, /CREATE OR REPLACE FUNCTION private\.ensure_no_historical_grade_overlap/i);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION private\.ensure_no_historical_attendance_overlap/i);
+  assert.match(migration, /BEFORE INSERT OR UPDATE ON public\.grade_records/i);
+  assert.match(migration, /ON public\.grades/i);
+  assert.match(migration, /BEFORE INSERT OR UPDATE ON public\.attendance_records/i);
+  assert.match(migration, /ON public\.attendance/i);
+  assert.match(migration, /\(summary\.present_count > 0 OR summary\.absent_count > 0\)/i);
+  assert.match(migration, /SET search_path = ''/i);
+  assert.match(migration, /SET row_security = off/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION private\.ensure_no_historical_grade_overlap[\s\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION private\.ensure_no_historical_attendance_overlap[\s\S]*FROM PUBLIC, anon, authenticated/i);
+
+  assert.match(gradesJs, /if \(\/historical\/i\.test\(String\(err\?\.message \|\| ""\)\)\)/);
+  assert.match(attendanceJs, /if \(\/historical\/\.test\(details\) && error\?\.message\)/);
 });
 
