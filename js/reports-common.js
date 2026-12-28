@@ -254,3 +254,35 @@ window.ReportsCommon = (function () {
     printReport,
   };
 })();
+
+(function bindReportActionButtons() {
+  if (typeof document === "undefined" || window.__reportActionsBound) return;
+  window.__reportActionsBound = true;
+
+  const ALLOWED_REPORT_FNS = new Set([
+    "printAttendanceReport",
+    "exportAttendanceReport",
+    "printClassReport",
+    "exportClassReport",
+    "printFinancialReport",
+    "exportFinancialReport",
+    "printLibraryReport",
+    "exportLibraryReport",
+    "printStudentReport",
+    "exportStudentReport",
+    "printSubjectReport",
+    "exportSubjectReport",
+    "printTeacherReport",
+    "exportTeacherReport",
+  ]);
+
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target?.closest("[data-report-fn]");
+    if (!button) return;
+    const fnName = button.dataset.reportFn;
+    if (ALLOWED_REPORT_FNS.has(fnName) && typeof window[fnName] === "function") {
+      window[fnName]();
+    }
+  });
+})();

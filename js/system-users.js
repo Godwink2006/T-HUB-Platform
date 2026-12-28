@@ -324,6 +324,23 @@ document.addEventListener("DOMContentLoaded", () => {
     closeEditBtn.addEventListener("click", () => closeModal(editModal));
   if (cancelEditBtn)
     cancelEditBtn.addEventListener("click", () => closeModal(editModal));
+
+  const usersTbody = document.querySelector("#usersTable tbody");
+  if (usersTbody && !usersTbody.dataset.actionsBound) {
+    usersTbody.dataset.actionsBound = "true";
+    usersTbody.addEventListener("click", (event) => {
+      const editBtn = event.target.closest(
+        ".systemUsers-actions-btn.edit-SystemUser[data-user-id]",
+      );
+      if (editBtn?.dataset.userId) {
+        editUser(editBtn.dataset.userId);
+        return;
+      }
+      if (event.target.closest('[data-action="retry-load-users"]')) {
+        loadSystemUsers();
+      }
+    });
+  }
 });
 
 async function loadSystemUsers() {
@@ -380,7 +397,7 @@ async function loadSystemUsers() {
     <tr>
       <td>
         <span class="app-person-cell">
-          <img src="${escapeHTML(user.photo_url ? user.photo_url : DEFAULT_AVATAR)}" class="systemUser-photo" alt="${escapeHTML(user.full_name || "User")}" onerror="this.onerror=null; this.src=DEFAULT_AVATAR;" />
+          <img src="${escapeHTML(user.photo_url ? user.photo_url : DEFAULT_AVATAR)}" class="systemUser-photo" alt="${escapeHTML(user.full_name || "User")}" data-fallback-avatar="true" />
           <span class="app-person-meta">
             <span>${escapeHTML(user.full_name || "-")}</span>
             <small class="app-person-id">${escapeHTML(user.email || "Email not set")}</small>
@@ -397,7 +414,7 @@ async function loadSystemUsers() {
         </span>
       </td>
       <td>
-        <button class="systemUsers-actions-btn edit-SystemUser" onclick="editUser('${escapeHTML(user.id)}')">
+        <button type="button" class="systemUsers-actions-btn edit-SystemUser" data-user-id="${escapeHTML(user.id)}">
           <i class="fa-solid fa-pen"></i>
         </button>
       </td>
@@ -409,7 +426,7 @@ async function loadSystemUsers() {
     if (requestId !== systemUsersLoadRequestId) return;
     console.error("System users load failed:", error);
     const message = systemUserErrorMessage(error, "load");
-    tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 1.5rem;">${escapeHTML(message)}<br><button type="button" onclick="loadSystemUsers()" style="margin-top: 0.75rem;">Try again</button></td></tr>`;
+    tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 1.5rem;">${escapeHTML(message)}<br><button type="button" data-action="retry-load-users" style="margin-top: 0.75rem;">Try again</button></td></tr>`;
   }
 }
 

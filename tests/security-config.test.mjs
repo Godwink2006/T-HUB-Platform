@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -201,4 +201,211 @@ test("self-contained Edge Function CORS allowlist logic works consistently acros
     assert.equal(serverCall["Access-Control-Allow-Origin"], undefined);
     assert.equal(serverCall.Vary, "Origin");
   }
+});
+
+test("HTML pages and JS templates contain no inline scripts or inline event handler attributes", async () => {
+  const htmlFiles = [
+    path.join(projectRoot, "index.html"),
+    ...(await readdir(path.join(projectRoot, "html")))
+      .filter((name) => name.endsWith(".html"))
+      .map((name) => path.join(projectRoot, "html", name)),
+  ];
+
+  const htmlInlineHandlerRe =
+    /<[^>]*\s+on(?:abort|blur|change|click|dblclick|error|focus|input|keydown|keypress|keyup|load|mousedown|mouseup|mouseover|reset|select|submit|touchstart)\s*=/is;
+  const inlineScriptTagRe = /<script(?![^>]*\bsrc=)[^>]*>/i;
+  const jsUrlRe = /href\s*=\s*["']\s*javascript:/i;
+
+  for (const filePath of htmlFiles) {
+    const content = await readFile(filePath, "utf8");
+    const rel = path.relative(projectRoot, filePath);
+    assert.doesNotMatch(content, htmlInlineHandlerRe, `${rel} avoids inline on* attributes`);
+    assert.doesNotMatch(content, inlineScriptTagRe, `${rel} avoids inline <script> blocks`);
+    assert.doesNotMatch(content, jsUrlRe, `${rel} avoids javascript: URLs`);
+  }
+
+  const jsFiles = (await readdir(path.join(projectRoot, "js")))
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => path.join(projectRoot, "js", name));
+
+  const templateInlineHandlerRe =
+    /\bon(?:blur|change|click|dblclick|error|focus|input|keydown|keypress|keyup|load|mousedown|mouseup|reset|select|submit)\s*=\s*["']/i;
+
+  for (const filePath of jsFiles) {
+    const content = await readFile(filePath, "utf8");
+    const rel = path.relative(projectRoot, filePath);
+    assert.doesNotMatch(
+      content,
+      templateInlineHandlerRe,
+      `${rel} avoids inline on* attributes in HTML templates`,
+    );
+    assert.doesNotMatch(
+      content,
+      inlineScriptTagRe,
+      `${rel} avoids injecting inline <script> tags`,
+    );
+    assert.doesNotMatch(content, jsUrlRe, `${rel} avoids javascript: URLs`);
+  }
+});
+
+test("CSP-safe UI delegation handlers handle navigation, passwords, negative input, images, reports, and strict SPA fallback", async () => {
+  const vm = await import("node:vm");
+  const utilsSource = await readFile(path.join(projectRoot, "js", "utils.js"), "utf8");
+  const reportsCommonSource = await readFile(
+    path.join(projectRoot, "js", "reports-common.js"),
+    "utf8",
+  );
+  const spaRouterSource = await readFile(
+    path.join(projectRoot, "js", "spa-router.js"),
+    "utf8",
+  );
+
+  const listeners = new Map();
+  class ElementMock {
+    constructor(attrs = {}, dataset = {}) {
+      this.attrs = { ...attrs };
+      this.dataset = { ...dataset };
+    }
+    hasAttribute(name) {
+      return name in this.attrs || name.replace(/^data-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase()) in this.dataset;
+    }
+    getAttribute(name) {
+      return this.attrs[name];
+    }
+    setAttribute(name, val) {
+      this.attrs[name] = val;
+    }
+    removeAttribute(name) {
+      delete this.attrs[name];
+      const camel = name.replace(/^data-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      delete this.dataset[camel];
+    }
+    closest(selector) {
+      const selectors = selector.split(",").map((s) => s.trim().slice(1, -1));
+      for (const attr of selectors) {
+        if (this.hasAttribute(attr)) return this;
+      }
+      return null;
+    }
+  }
+  class InputElementMock extends ElementMock {}
+  class ImageElementMock extends ElementMock {
+    constructor(attrs = {}, dataset = {}, nextSibling = null) {
+      super(attrs, dataset);
+      this.hidden = false;
+      this.src = "";
+      this.nextElementSibling = nextSibling;
+    }
+  }
+
+  const pwdInput = new InputElementMock();
+  pwdInput.type = "password";
+
+  const ctx = {
+    Element: ElementMock,
+    HTMLInputElement: InputElementMock,
+    HTMLImageElement: ImageElementMock,
+    document: {
+      referrer: "https://staff.thub.com/html/reports.html",
+      addEventListener(type, fn) {
+        listeners.set(type, [...(listeners.get(type) || []), fn]);
+      },
+      getElementById(id) {
+        return id === "pwd" ? pwdInput : null;
+      },
+    },
+    window: {
+      DEFAULT_PROFILE_AVATAR: "data:image/svg+xml;utf8,avatar",
+      location: { href: "" },
+      printed: false,
+      print() {
+        this.printed = true;
+      },
+      printAttendanceReportCalled: false,
+      printAttendanceReport() {
+        this.printAttendanceReportCalled = true;
+      },
+    },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    utilsSource.slice(utilsSource.indexOf("(function installCspSafeUiHandlers()")),
+    ctx,
+  );
+  vm.runInContext(
+    reportsCommonSource.slice(reportsCommonSource.indexOf("(function bindReportActionButtons()")),
+    ctx,
+  );
+
+  // Navigation via data-nav and referrer fallback
+  const clickHandlers = listeners.get("click") || [];
+  const navBtn = new ElementMock({ "data-nav": "settings.html" }, { nav: "settings.html" });
+  clickHandlers.forEach((fn) => fn({ target: navBtn }));
+  assert.equal(ctx.window.location.href, "settings.html");
+
+  const refBtn = new ElementMock(
+    { "data-nav-referrer": "reports.html", "data-nav-fallback": "finance.html" },
+    { navReferrer: "reports.html", navFallback: "finance.html" },
+  );
+  clickHandlers.forEach((fn) => fn({ target: refBtn }));
+  assert.equal(ctx.window.location.href, "reports.html");
+
+  // Rejects unsafe navigation scheme
+  ctx.window.location.href = "unchanged.html";
+  const evilBtn = new ElementMock({ "data-nav": "javascript:alert(1)" }, { nav: "javascript:alert(1)" });
+  clickHandlers.forEach((fn) => fn({ target: evilBtn }));
+  assert.equal(ctx.window.location.href, "unchanged.html");
+
+  // Password visibility toggle & print page
+  const pwdBtn = new ElementMock(
+    { "data-toggle-password": "pwd", "aria-pressed": "false" },
+    { togglePassword: "pwd" },
+  );
+  clickHandlers.forEach((fn) => fn({ target: pwdBtn }));
+  assert.equal(pwdInput.type, "text");
+  assert.equal(pwdBtn.getAttribute("aria-pressed"), "true");
+
+  const printBtn = new ElementMock({ "data-print-page": "true" }, { printPage: "true" });
+  clickHandlers.forEach((fn) => fn({ target: printBtn }));
+  assert.equal(ctx.window.printed, true);
+
+  // Allowlisted report action vs disallowed global
+  const reportBtn = new ElementMock(
+    { "data-report-fn": "printAttendanceReport" },
+    { reportFn: "printAttendanceReport" },
+  );
+  clickHandlers.forEach((fn) => fn({ target: reportBtn }));
+  assert.equal(ctx.window.printAttendanceReportCalled, true);
+
+  // Negative number blocking via data-no-negative
+  const numInput = new InputElementMock({ "data-no-negative": "true" });
+  numInput.value = "-42";
+  (listeners.get("input") || []).forEach((fn) => fn({ target: numInput }));
+  assert.equal(numInput.value, "");
+
+  // Image error fallbacks (capture-phase error listener)
+  const errHandlers = listeners.get("error") || [];
+  const avatarImg = new ImageElementMock({ "data-fallback-avatar": "true" });
+  errHandlers.forEach((fn) => fn({ target: avatarImg }));
+  assert.equal(avatarImg.src, "data:image/svg+xml;utf8,avatar");
+
+  const fallbackNext = { hidden: true };
+  const auditImg = new ImageElementMock({ "data-hide-show-next": "true" }, {}, fallbackNext);
+  errHandlers.forEach((fn) => fn({ target: auditImg }));
+  assert.equal(auditImg.hidden, true);
+  assert.equal(fallbackNext.hidden, false);
+
+  // SPA router falls back cleanly instead of throwing mid-navigation when CSP blocks eval
+  assert.match(
+    spaRouterSource,
+    /const safe = initialScriptOrderIsSafe\(\) && canEvaluateScripts\(\);/,
+  );
+  const cspBlockedEval = vm.runInContext(
+    "(() => { " +
+      spaRouterSource.match(/function canEvaluateScripts\(\) \{[\s\S]*?\n  \}/)[0] +
+      " return canEvaluateScripts(); })()",
+    vm.createContext({ Function: undefined }),
+    { codeGeneration: { strings: false } },
+  );
+  assert.equal(cspBlockedEval, false);
 });

@@ -1149,3 +1149,98 @@ if (window.supabaseClient?.auth?.onAuthStateChange) {
     if (event === "SIGNED_OUT") window.PageDataCache.clear();
   });
 }
+
+(function installCspSafeUiHandlers() {
+  if (typeof document === "undefined" || window.__cspSafeUiHandlersBound) return;
+  window.__cspSafeUiHandlersBound = true;
+
+  function navigateSafely(targetPath) {
+    if (!targetPath || !/^[a-z0-9._/-]+\.html$/i.test(targetPath.trim())) return;
+    window.location.href = targetPath.trim();
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    const navTrigger = target.closest("[data-nav], [data-nav-fallback]");
+    if (navTrigger) {
+      const explicitTarget = navTrigger.dataset.nav;
+      if (explicitTarget) {
+        navigateSafely(explicitTarget);
+        return;
+      }
+      const referrerMatch = navTrigger.dataset.navReferrer || "";
+      const fallback = navTrigger.dataset.navFallback || "";
+      const dest =
+        referrerMatch && document.referrer.includes(referrerMatch)
+          ? referrerMatch
+          : fallback;
+      navigateSafely(dest);
+      return;
+    }
+
+    if (target.closest("[data-print-page]")) {
+      window.print();
+      return;
+    }
+
+    const passwordBtn = target.closest("[data-toggle-password]");
+    if (passwordBtn) {
+      const inputId = passwordBtn.dataset.togglePassword;
+      const input = inputId ? document.getElementById(inputId) : null;
+      if (!input) return;
+      const wasVisible = input.type === "text";
+      input.type = wasVisible ? "password" : "text";
+      if (passwordBtn.hasAttribute("aria-pressed")) {
+        passwordBtn.setAttribute("aria-pressed", String(!wasVisible));
+        passwordBtn.setAttribute(
+          "aria-label",
+          wasVisible ? "Show password" : "Hide password",
+        );
+      }
+    }
+  });
+
+  document.addEventListener("input", (event) => {
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement &&
+      target.hasAttribute("data-no-negative") &&
+      target.value.startsWith("-")
+    ) {
+      target.value = "";
+    }
+  });
+
+  document.addEventListener(
+    "error",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement)) return;
+
+      if (target.hasAttribute("data-hide-show-next")) {
+        target.hidden = true;
+        if (target.nextElementSibling) {
+          target.nextElementSibling.hidden = false;
+        }
+        return;
+      }
+
+      if (target.hasAttribute("data-fallback-avatar")) {
+        target.removeAttribute("data-fallback-avatar");
+        if (window.DEFAULT_PROFILE_AVATAR) {
+          target.src = window.DEFAULT_PROFILE_AVATAR;
+        }
+        return;
+      }
+
+      const fallbackSrc = target.dataset.fallbackSrc;
+      if (fallbackSrc) {
+        target.removeAttribute("data-fallback-src");
+        target.src = fallbackSrc;
+      }
+    },
+    true,
+  );
+})();

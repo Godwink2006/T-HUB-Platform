@@ -43,7 +43,9 @@
           </div>
 
           <button
-            onclick="window.location.href = document.referrer.includes('reports.html') ? 'reports.html' : 'students.html'"
+            type="button"
+            data-nav-referrer="reports.html"
+            data-nav-fallback="students.html"
             class="back-students-report-btn"
           >
             <i class="fa-solid fa-chevron-left"></i>

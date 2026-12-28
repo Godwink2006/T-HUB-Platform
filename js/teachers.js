@@ -137,7 +137,7 @@ function filterTeachersTable() {
             class="teacher-photo"
             alt="${escapeHTML(profile.full_name || "Teacher")}"
             loading="lazy"
-            onerror="this.onerror=null; this.src=DEFAULT_AVATAR;"
+            data-fallback-avatar="true"
           />
             <span class="app-person-meta">
               <span>${escapeHTML(profile.full_name || "-")}</span>
@@ -885,7 +885,7 @@ function buildTeacherRowHtml(teacher) {
           class="teacher-photo"
           alt="${escapeHTML(profile.full_name || "Teacher")}"
           loading="lazy"
-          onerror="this.onerror=null; this.src=DEFAULT_AVATAR;"
+          data-fallback-avatar="true"
         />
           <span class="app-person-meta">
             <span>${escapeHTML(profile.full_name || "-")}</span>

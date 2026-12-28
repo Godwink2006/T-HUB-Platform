@@ -182,10 +182,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>
-            <button class="librarys-report-actions-btn btn-print" onclick="window.printLibraryReport()">
+            <button type="button" class="librarys-report-actions-btn btn-print" data-report-fn="printLibraryReport">
               <i class="fa-solid fa-print"></i> Print
             </button>
-            <button class="librarys-report-actions-btn btn-excel" onclick="window.exportLibraryReport()">
+            <button type="button" class="librarys-report-actions-btn btn-excel" data-report-fn="exportLibraryReport">
               <i class="fa-solid fa-file-excel"></i> Export Excel
             </button>
           </td>
@@ -216,13 +216,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><strong style="color: #dc2626;">${ReportsCommon.formatNumber(totalOverdueSum)}</strong></td>
         <td><span class="status-badge available">${ReportsCommon.formatNumber(totalAvailableSum)}</span></td>
         <td>
-          <button class="librarys-report-actions-btn btn-print" title="Print Report" onclick="window.printLibraryReport()">
+          <button type="button" class="librarys-report-actions-btn btn-print" title="Print Report" data-report-fn="printLibraryReport">
             <i class="fa-solid fa-print"></i> Print
           </button>
-          <button class="librarys-report-actions-btn btn-pdf" title="Export PDF" onclick="window.printLibraryReport()">
+          <button type="button" class="librarys-report-actions-btn btn-pdf" title="Export PDF" data-report-fn="printLibraryReport">
             <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
-          <button class="librarys-report-actions-btn btn-excel" title="Export Excel" onclick="window.exportLibraryReport()">
+          <button type="button" class="librarys-report-actions-btn btn-excel" title="Export Excel" data-report-fn="exportLibraryReport">
             <i class="fa-solid fa-file-excel"></i> Excel
           </button>
         </td>

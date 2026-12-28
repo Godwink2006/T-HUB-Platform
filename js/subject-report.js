@@ -168,10 +168,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>
-            <button class="subjects-report-actions-btn btn-print" onclick="window.printSubjectReport()">
+            <button type="button" class="subjects-report-actions-btn btn-print" data-report-fn="printSubjectReport">
               <i class="fa-solid fa-print"></i> Print
             </button>
-            <button class="subjects-report-actions-btn btn-excel" onclick="window.exportSubjectReport()">
+            <button type="button" class="subjects-report-actions-btn btn-excel" data-report-fn="exportSubjectReport">
               <i class="fa-solid fa-file-excel"></i> Export Excel
             </button>
           </td>
@@ -195,13 +195,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><strong style="color: #16a34a;">${ReportsCommon.formatNumber(assignedCount)}</strong></td>
         <td><strong style="color: #dc2626;">${ReportsCommon.formatNumber(unassignedCount)}</strong></td>
         <td>
-          <button class="subjects-report-actions-btn btn-print" title="Print Report" onclick="window.printSubjectReport()">
+          <button type="button" class="subjects-report-actions-btn btn-print" title="Print Report" data-report-fn="printSubjectReport">
             <i class="fa-solid fa-print"></i> Print
           </button>
-          <button class="subjects-report-actions-btn btn-pdf" title="Export PDF" onclick="window.printSubjectReport()">
+          <button type="button" class="subjects-report-actions-btn btn-pdf" title="Export PDF" data-report-fn="printSubjectReport">
             <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
-          <button class="subjects-report-actions-btn btn-excel" title="Export Excel" onclick="window.exportSubjectReport()">
+          <button type="button" class="subjects-report-actions-btn btn-excel" title="Export Excel" data-report-fn="exportSubjectReport">
             <i class="fa-solid fa-file-excel"></i> Excel
           </button>
         </td>

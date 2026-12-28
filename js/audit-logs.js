@@ -525,7 +525,7 @@ function renderAuditFieldValue(key, value) {
     if (url) {
       const safeUrl = escapeAuditHtml(url);
       const alt = key === "logo_url" ? "School logo" : "Profile photo";
-      return `<span class="audit-image-preview-wrap"><img class="audit-image-preview" src="${safeUrl}" alt="${alt}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="audit-image-fallback" hidden>Image preview unavailable</span></span>`;
+      return `<span class="audit-image-preview-wrap"><img class="audit-image-preview" src="${safeUrl}" alt="${alt}" loading="lazy" data-hide-show-next="true"><span class="audit-image-fallback" hidden>Image preview unavailable</span></span>`;
     }
     const label = key === "logo_url" ? "logo" : "profile photo";
     return `<span>${escapeAuditHtml(value === "Empty" ? `No ${label}` : `${label} URL recorded`)}</span>`;

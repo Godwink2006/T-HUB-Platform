@@ -108,7 +108,10 @@ async function loadTerms() {
     const tbody = document.querySelector(".terms-table-card tbody");
     if (tbody) {
       const message = semesterErrorMessage(error, "load");
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 1.5rem;">${escapeHTML(message)}<br><button type="button" onclick="loadTerms()" style="margin-top: .75rem;">Try again</button></td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 1.5rem;">${escapeHTML(message)}<br><button type="button" data-action="retry-load-terms" style="margin-top: .75rem;">Try again</button></td></tr>`;
+      tbody
+        .querySelector('[data-action="retry-load-terms"]')
+        ?.addEventListener("click", () => loadTerms());
     }
   }
 

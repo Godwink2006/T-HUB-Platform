@@ -39,7 +39,7 @@ async function initAcademicsPage() {
     <div id="nav-enrollment" class="academic-card">
       <h4>Enrollment</h4>
       <p>View and manage students Enrollment.</p>
-      <button onclick="window.location.href = 'enrollment.html'" class="manage-btn">
+      <button type="button" data-nav="enrollment.html" class="manage-btn">
         Manage enrollment <i class="fa-solid fa-chevron-right"></i>
       </button>
     </div>
@@ -53,7 +53,7 @@ async function initAcademicsPage() {
     <div id="nav-teacher-assignment" class="academic-card">
       <h4>Teacher Assignment</h4>
       <p>Assign teachers to classes and subjects.</p>
-      <button onclick="window.location.href = 'teacher-assignment.html'" class="manage-btn">
+      <button type="button" data-nav="teacher-assignment.html" class="manage-btn">
         Assign Teachers <i class="fa-solid fa-chevron-right"></i>
       </button>
     </div>
@@ -61,7 +61,7 @@ async function initAcademicsPage() {
       <div id="nav-timetable" class="academic-card">
       <h4>Timetable</h4>
       <p>Create and manage school timetables.</p>
-      <button onclick="window.location.href = 'timetable.html'" class="manage-btn">
+      <button type="button" data-nav="timetable.html" class="manage-btn">
         Manage Timetable <i class="fa-solid fa-chevron-right"></i>
       </button>
     </div>
@@ -75,7 +75,7 @@ async function initAcademicsPage() {
      <div id="nav-my-assignments" class="academic-card">
       <h4>My Assignments</h4>
       <p>View and manage your assigned tasks.</p>
-      <button onclick="window.location.href = 'my-assignments.html'" class="manage-btn">
+      <button type="button" data-nav="my-assignments.html" class="manage-btn">
         Manage Assignments <i class="fa-solid fa-chevron-right"></i>
       </button>
     </div>
@@ -89,7 +89,7 @@ async function initAcademicsPage() {
     <div id="nav-attendance" class="academic-card">
       <h4>Attendance</h4>
       <p>Take and manage Attendance.</p>
-      <button onclick="window.location.href = 'attendance.html'" class="manage-btn">
+      <button type="button" data-nav="attendance.html" class="manage-btn">
         Manage Attendance <i class="fa-solid fa-chevron-right"></i>
       </button>
     </div>
@@ -97,7 +97,7 @@ async function initAcademicsPage() {
        <div id="nav-grades" class="academic-card">
       <h4>Grades</h4>
       <p>Add and manage grades.</p>
-      <button onclick="window.location.href = 'grades.html'" class="manage-btn">
+      <button type="button" data-nav="grades.html" class="manage-btn">
         Manage Grades <i class="fa-solid fa-chevron-right"></i>
       </button>
     </div>
@@ -111,7 +111,7 @@ async function initAcademicsPage() {
     <div id="nav-timetable" class="academic-card">
       <h4>My Timetable</h4>
       <p>View and manage your assigned tasks.</p>
-      <button onclick="window.location.href = 'my-timetable.html'" class="manage-btn">
+      <button type="button" data-nav="my-timetable.html" class="manage-btn">
         Manage Timetable <i class="fa-solid fa-chevron-right"></i>
       </button>
     </div>

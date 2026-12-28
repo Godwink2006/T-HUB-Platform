@@ -357,7 +357,7 @@ function renderBookCards(booksToRender) {
         <img
           src="${escapeHtml(coverSrc)}"
           alt="${escapeHtml(book.title)}"
-          onerror="this.onerror=null; this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png';"
+          data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
         />
       </div>
       <div class="book-card-body">
@@ -366,7 +366,7 @@ function renderBookCards(booksToRender) {
         <p class="book-card-author">By ${escapeHtml(book.author || "Unknown")}</p>
         <div class="book-card-footer">
           <span class="book-copies-text">Shelf: <strong>${escapeHtml(book.shelf_location || "N/A")}</strong></span>
-<button class="book-view-details-btn" onclick="openStudentBookHistoryModal('${book.id}')">
+<button type="button" class="book-view-details-btn" data-book-id="${escapeHtml(book.id)}">
   View
 </button>
         </div>
@@ -394,6 +394,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("nextBooksPage")
     ?.addEventListener("click", () => loadBookCatalog({ append: true }));
+  document
+    .getElementById("closeStudentHistoryModalBtn")
+    ?.addEventListener("click", closeStudentHistoryModal);
+  document
+    .getElementById("bookCardGrid")
+    ?.addEventListener("click", (event) => {
+      const btn = event.target.closest(".book-view-details-btn[data-book-id]");
+      if (btn?.dataset.bookId) {
+        openStudentBookHistoryModal(btn.dataset.bookId);
+      }
+    });
   initializeBooksPage();
 });
 
@@ -465,7 +476,7 @@ async function openStudentBookHistoryModal(bookId) {
         <p><strong>Description:</strong> ${escapeHtml(book.description || "No description available.")}</p>
       </section>
       <section class="book-history-borrower" aria-label="Borrower profile">
-        <img class="app-person-avatar" src="${escapeHtml(photoUrl)}" alt="" aria-hidden="true" onerror="this.onerror=null;this.src='${escapeHtml(window.DEFAULT_PROFILE_AVATAR || "")}'" />
+        <img class="app-person-avatar" src="${escapeHtml(photoUrl)}" alt="" aria-hidden="true" data-fallback-avatar="true" />
         <span class="app-person-meta">
           <strong>${escapeHtml(borrowerName)}</strong>
           <small>${escapeHtml(profile.role || "User")}</small>

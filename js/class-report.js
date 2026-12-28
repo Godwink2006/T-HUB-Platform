@@ -141,10 +141,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>
-            <button class="classes-report-actions-btn btn-print" onclick="window.printClassReport()">
+            <button type="button" class="classes-report-actions-btn btn-print" data-report-fn="printClassReport">
               <i class="fa-solid fa-print"></i> Print
             </button>
-            <button class="classes-report-actions-btn btn-excel" onclick="window.exportClassReport()">
+            <button type="button" class="classes-report-actions-btn btn-excel" data-report-fn="exportClassReport">
               <i class="fa-solid fa-file-excel"></i> Export Excel
             </button>
           </td>
@@ -169,13 +169,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><strong style="color: #16a34a;">${ReportsCommon.formatNumber(activeClasses)}</strong></td>
         <td><strong style="color: #dc2626;">${ReportsCommon.formatNumber(inactiveClasses)}</strong></td>
         <td>
-          <button class="classes-report-actions-btn btn-print" title="Print Report" onclick="window.printClassReport()">
+          <button type="button" class="classes-report-actions-btn btn-print" title="Print Report" data-report-fn="printClassReport">
             <i class="fa-solid fa-print"></i> Print
           </button>
-          <button class="classes-report-actions-btn btn-pdf" title="Export PDF" onclick="window.printClassReport()">
+          <button type="button" class="classes-report-actions-btn btn-pdf" title="Export PDF" data-report-fn="printClassReport">
             <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
-          <button class="classes-report-actions-btn btn-excel" title="Export Excel" onclick="window.exportClassReport()">
+          <button type="button" class="classes-report-actions-btn btn-excel" title="Export Excel" data-report-fn="exportClassReport">
             <i class="fa-solid fa-file-excel"></i> Excel
           </button>
         </td>

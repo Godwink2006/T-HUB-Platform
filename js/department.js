@@ -161,6 +161,17 @@ async function loadDepartments() {
 
 function renderDepartmentsTable(departments) {
   const tbody = document.getElementById("departmentsTableBody");
+  if (tbody && !tbody.dataset.actionsBound) {
+    tbody.dataset.actionsBound = "true";
+    tbody.addEventListener("click", (event) => {
+      const editBtn = event.target.closest(
+        ".departments-actions-btn.edit-Department[data-id]",
+      );
+      if (editBtn?.dataset.id) {
+        openEditModal(editBtn.dataset.id);
+      }
+    });
+  }
   tbody.innerHTML = "";
 
   if (departments.length === 0) {
@@ -187,7 +198,7 @@ function renderDepartmentsTable(departments) {
   <td>${formatDateTime(item.created_at)}</td>
   <td>${formatDateTime(item.updated_at)}</td>
   <td>
-    <button class="departments-actions-btn edit-Department" onclick="openEditModal('${item.id}')">
+    <button type="button" class="departments-actions-btn edit-Department" data-id="${escapeHTML(item.id)}">
       <i class="fa-solid fa-pen"></i>
     </button>
   </td>

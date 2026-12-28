@@ -51,7 +51,8 @@
           <i class="fa-solid fa-rotate" aria-hidden="true"></i>
         </button>
         <button
-          onclick="window.location.href = 'settings.html'"
+          type="button"
+          data-nav="settings.html"
           class="back-school-informations-btn"
         >
           <i class="fa-solid fa-chevron-left"></i>
@@ -84,11 +85,7 @@
                     object-fit: cover;
                     display: block;
                   "
-                  onerror="
-                    this.onerror = null;
-                    this.src =
-                      'https://cdn-icons-png.flaticon.com/512/149/149071.png';
-                  "
+                  data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                 />
 
                 <div id="changeSchoolLogo" class="avatar-upload-actions">

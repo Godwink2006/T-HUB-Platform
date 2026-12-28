@@ -114,7 +114,7 @@ function renderStudentsTable(studentsToRender) {
             src="${photoSrc}"
             class="student-photo"
             alt="${escapeHTML(profile.full_name || "Student")}"
-            onerror="this.onerror=null; this.src='${DEFAULT_AVATAR}';"
+            data-fallback-avatar="true"
           />
             <span class="app-person-meta">
               <span>${escapeHTML(profile.full_name || "N/A")}</span>
@@ -128,10 +128,10 @@ function renderStudentsTable(studentsToRender) {
           <span class="${statusClass}">${status.charAt(0).toUpperCase() + status.slice(1)}</span>
         </td>
         <td>
-          <button class="students-actions-btn view" onclick="viewStudent('${student.id}')">
+          <button type="button" class="students-actions-btn view" data-student-id="${escapeHTML(student.id)}">
             <i class="fa-solid fa-eye"></i>
           </button>
-          <button class="students-actions-btn edit" onclick="editStudent('${student.id}')">
+          <button type="button" class="students-actions-btn edit" data-student-id="${escapeHTML(student.id)}">
             <i class="fa-solid fa-pen"></i>
           </button>
           ${canDeleteStudents ? `<button class="students-actions-btn delete" type="button" data-student-id="${escapeHTML(student.id)}" aria-label="Delete ${escapeHTML(profile.full_name || "student")}" title="Delete student"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>` : ""}
@@ -221,6 +221,16 @@ document.addEventListener("DOMContentLoaded", () => {
   if (statusFilter) statusFilter.addEventListener("change", filterStudents);
 
   document.getElementById("studentsTableBody")?.addEventListener("click", (event) => {
+    const viewButton = event.target.closest(".students-actions-btn.view[data-student-id]");
+    if (viewButton) {
+      viewStudent(viewButton.dataset.studentId);
+      return;
+    }
+    const editButton = event.target.closest(".students-actions-btn.edit[data-student-id]");
+    if (editButton) {
+      editStudent(editButton.dataset.studentId);
+      return;
+    }
     const deleteButton = event.target.closest(".students-actions-btn.delete");
     if (deleteButton) openStudentDeleteConfirmation(deleteButton.dataset.studentId);
   });

@@ -475,8 +475,17 @@
     });
   }
 
+  function canEvaluateScripts() {
+    try {
+      new Function("return true")();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function init() {
-    const safe = initialScriptOrderIsSafe();
+    const safe = initialScriptOrderIsSafe() && canEvaluateScripts();
     const routerClick = (event) => {
       const target = event.target instanceof Element ? event.target : event.target?.parentElement;
       const link = target?.closest("a[href]");

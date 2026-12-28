@@ -802,7 +802,7 @@ function createLibraryBookRow(book, activeBorrowedCount = 0) {
   row.dataset.department = departmentName;
   row.dataset.status = bookStatus;
   row.innerHTML = `
-    <td><img src="${escapeHtml(book.cover_image_url || "https://cdn-icons-png.flaticon.com/512/29/29302.png")}" alt="Book Cover" class="book-photo" onerror="this.onerror=null;this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png';" /></td>
+    <td><img src="${escapeHtml(book.cover_image_url || "https://cdn-icons-png.flaticon.com/512/29/29302.png")}" alt="Book Cover" class="book-photo" data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png" /></td>
     <td>${escapeHtml(book.book_code)}</td>
     <td>${escapeHtml(book.title)}</td>
     <td>${escapeHtml(book.author)}</td>
@@ -1409,7 +1409,7 @@ async function openViewBookModal(bookId) {
       tr.innerHTML = `
         <td>
           <span class="app-person-cell">
-            <img class="app-person-avatar" src="${escapeHtml(borrowerPhoto)}" alt="" aria-hidden="true" loading="lazy" onerror="this.onerror=null;this.src='${escapeHtml(window.DEFAULT_PROFILE_AVATAR || "")}'" />
+            <img class="app-person-avatar" src="${escapeHtml(borrowerPhoto)}" alt="" aria-hidden="true" loading="lazy" data-fallback-avatar="true" />
             <span class="app-person-meta">
               <span>${escapeHtml(borrowerName)}</span>
               ${borrowerRole ? `<small>${escapeHtml(borrowerRole)}</small>` : ""}

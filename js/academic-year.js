@@ -72,7 +72,10 @@ async function loadAcademicYears() {
     const tbody = document.querySelector(".academic-years-table-card tbody");
     if (tbody) {
       const message = academicYearErrorMessage(error, "load");
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 1.5rem;">${escapeHTML(message)}<br><button type="button" onclick="loadAcademicYears()" style="margin-top: .75rem;">Try again</button></td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 1.5rem;">${escapeHTML(message)}<br><button type="button" data-action="retry-load-years" style="margin-top: .75rem;">Try again</button></td></tr>`;
+      tbody
+        .querySelector('[data-action="retry-load-years"]')
+        ?.addEventListener("click", () => loadAcademicYears());
     }
   }
 }

@@ -44,7 +44,8 @@
             <p>Manage Users.</p>
 
             <button
-              onclick="window.location.href = 'settings.html'"
+              type="button"
+              data-nav="settings.html"
               class="back-systemUsers-btn"
             >
               <i class="fa-solid fa-chevron-left"></i>
@@ -166,7 +167,7 @@
                   <button
                     type="button"
                     class="toggle-password"
-                    onclick="togglePassword('newPassword', this)"
+                    data-toggle-password="newPassword"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
@@ -200,7 +201,7 @@
                   <button
                     type="button"
                     class="toggle-password"
-                    onclick="togglePassword('confirmPassword', this)"
+                    data-toggle-password="confirmPassword"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
@@ -228,11 +229,7 @@
                       id="addAvatarPreview"
                       src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                       alt="Profile Preview"
-                      onerror="
-                        this.onerror = null;
-                        this.src =
-                          'https://cdn-icons-png.flaticon.com/512/149/149071.png';
-                      "
+                      data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                     />
                   </div>
 
@@ -321,11 +318,7 @@
                       id="editAvatarPreview"
                       src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                       alt="Profile Preview"
-                      onerror="
-                        this.onerror = null;
-                        this.src =
-                          'https://cdn-icons-png.flaticon.com/512/149/149071.png';
-                      "
+                      data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                     />
                   </div>
 

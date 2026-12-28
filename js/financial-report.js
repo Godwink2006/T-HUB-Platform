@@ -255,10 +255,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>
-            <button class="financials-record-actions-btn btn-print" onclick="window.printFinancialReport()">
+            <button type="button" class="financials-record-actions-btn btn-print" data-report-fn="printFinancialReport">
               <i class="fa-solid fa-print"></i> Print
             </button>
-            <button class="financials-record-actions-btn btn-excel" onclick="window.exportFinancialReport()">
+            <button type="button" class="financials-record-actions-btn btn-excel" data-report-fn="exportFinancialReport">
               <i class="fa-solid fa-file-excel"></i> Export Excel
             </button>
           </td>
@@ -279,13 +279,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><span class="status-badge partial">${ReportsCommon.formatNumber(totals.partialCount)}</span></td>
         <td><span class="status-badge unpaid">${ReportsCommon.formatNumber(totals.unpaidCount)}</span></td>
         <td>${index === 0 ? `
-          <button class="financials-record-actions-btn btn-print" title="Print Report" onclick="window.printFinancialReport()">
+          <button type="button" class="financials-record-actions-btn btn-print" title="Print Report" data-report-fn="printFinancialReport">
             <i class="fa-solid fa-print"></i> Print
           </button>
-          <button class="financials-record-actions-btn btn-pdf" title="Export PDF" onclick="window.printFinancialReport()">
+          <button type="button" class="financials-record-actions-btn btn-pdf" title="Export PDF" data-report-fn="printFinancialReport">
             <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
-          <button class="financials-record-actions-btn btn-excel" title="Export Excel" onclick="window.exportFinancialReport()">
+          <button type="button" class="financials-record-actions-btn btn-excel" title="Export Excel" data-report-fn="exportFinancialReport">
             <i class="fa-solid fa-file-excel"></i> Excel
           </button>
         ` : ""}</td>

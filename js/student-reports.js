@@ -104,10 +104,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>
-            <button class="students-report-actions-btn btn-print" onclick="window.printStudentReport()">
+            <button type="button" class="students-report-actions-btn btn-print" data-report-fn="printStudentReport">
               <i class="fa-solid fa-print"></i> Print
             </button>
-            <button class="students-report-actions-btn btn-excel" onclick="window.exportStudentReport()">
+            <button type="button" class="students-report-actions-btn btn-excel" data-report-fn="exportStudentReport">
               <i class="fa-solid fa-file-excel"></i> Export Excel
             </button>
           </td>
@@ -143,13 +143,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><span style="color: #16a34a; font-weight: 600;">${ReportsCommon.formatNumber(activeCount)}</span></td>
         <td><span style="color: #dc2626; font-weight: 600;">${ReportsCommon.formatNumber(inactiveCount)}</span></td>
         <td>
-          <button class="students-report-actions-btn btn-print" title="Print Report" onclick="window.printStudentReport()">
+          <button type="button" class="students-report-actions-btn btn-print" title="Print Report" data-report-fn="printStudentReport">
             <i class="fa-solid fa-print"></i> Print
           </button>
-          <button class="students-report-actions-btn btn-pdf" title="Export PDF" onclick="window.printStudentReport()">
+          <button type="button" class="students-report-actions-btn btn-pdf" title="Export PDF" data-report-fn="printStudentReport">
             <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
-          <button class="students-report-actions-btn btn-excel" title="Export Excel" onclick="window.exportStudentReport()">
+          <button type="button" class="students-report-actions-btn btn-excel" title="Export Excel" data-report-fn="exportStudentReport">
             <i class="fa-solid fa-file-excel"></i> Excel
           </button>
         </td>

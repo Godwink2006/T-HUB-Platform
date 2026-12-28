@@ -811,6 +811,28 @@ async function sendPrivateFeeReminder() {
   }
 }
 
+function bindFinancePrintWindow(printWindow, autoPrintDelayMs = 250) {
+  const doc = printWindow.document;
+  doc
+    .querySelector(".toolbar .close")
+    ?.addEventListener("click", () => printWindow.close());
+  doc
+    .querySelector(".toolbar [data-action='print']")
+    ?.addEventListener("click", () => {
+      printWindow.focus();
+      printWindow.print();
+    });
+  doc.querySelector(".brand img")?.addEventListener("error", (event) => {
+    event.currentTarget.style.display = "none";
+  });
+  window.setTimeout(() => {
+    if (!printWindow.closed) {
+      printWindow.focus();
+      printWindow.print();
+    }
+  }, autoPrintDelayMs);
+}
+
 function printOfflineFeeReminder({
   contact,
   studentName,
@@ -876,10 +898,10 @@ function printOfflineFeeReminder({
         </style>
       </head>
       <body>
-        <div class="toolbar"><button class="close" onclick="window.close()">Close</button><button onclick="window.print()">Print reminder</button></div>
+        <div class="toolbar"><button type="button" class="close">Close</button><button type="button" data-action="print">Print reminder</button></div>
         <main class="letter">
           <header class="brand">
-            ${logoUrl ? `<img src="${escapeHTML(logoUrl)}" alt="School logo" onerror="this.style.display='none'" />` : ""}
+            ${logoUrl ? `<img src="${escapeHTML(logoUrl)}" alt="School logo" />` : ""}
             <div><p class="brand-name">${escapeHTML(schoolName)}</p><p class="brand-caption">School Finance Office</p></div>
           </header>
           <p class="date">${escapeHTML(createdAt)}</p>
@@ -891,10 +913,10 @@ function printOfflineFeeReminder({
           <section class="signoff">Sincerely,<p><strong>${escapeHTML(schoolName)} Finance Office</strong></p><div class="signature">Authorized signature</div></section>
           <footer class="footer">If payment has already been made, please contact the school finance office and disregard this reminder.</footer>
         </main>
-        <script>window.addEventListener("load", () => window.setTimeout(() => { window.focus(); window.print(); }, 250));</script>
       </body>
     </html>`);
   printWindow.document.close();
+  bindFinancePrintWindow(printWindow, 250);
 }
 
 async function refreshFinanceFeeRow(feeId) {
@@ -1597,10 +1619,10 @@ function printPaymentReceipt({ fee, transaction, student }) {
         </style>
       </head>
       <body>
-        <div class="toolbar"><button class="close" onclick="window.close()">Close</button><button onclick="window.print()">Print receipt</button></div>
+        <div class="toolbar"><button type="button" class="close">Close</button><button type="button" data-action="print">Print receipt</button></div>
         <main class="receipt">
           <header class="brand">
-            ${logoUrl ? `<img src="${escapeHTML(logoUrl)}" alt="School logo" onerror="this.style.display='none'" />` : ""}
+            ${logoUrl ? `<img src="${escapeHTML(logoUrl)}" alt="School logo" />` : ""}
             <div><p class="brand-name">${escapeHTML(schoolName)}</p><p class="brand-caption">Official payment receipt</p></div>
           </header>
           <section class="receipt-heading">
@@ -1630,10 +1652,7 @@ function printPaymentReceipt({ fee, transaction, student }) {
       </body>
     </html>`);
   printWindow.document.close();
-  window.setTimeout(() => {
-    printWindow.focus();
-    printWindow.print();
-  }, 300);
+  bindFinancePrintWindow(printWindow, 300);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

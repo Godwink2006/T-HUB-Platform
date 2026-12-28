@@ -218,6 +218,15 @@ async function loadClasses() {
 
 function renderClassesTable(classes) {
   const tbody = document.getElementById("classesTableBody");
+  if (tbody && !tbody.dataset.actionsBound) {
+    tbody.dataset.actionsBound = "true";
+    tbody.addEventListener("click", (event) => {
+      const editBtn = event.target.closest(".classes-actions-btn.edit[data-id]");
+      if (editBtn?.dataset.id) {
+        openEditModal(editBtn.dataset.id);
+      }
+    });
+  }
   tbody.innerHTML = "";
 
   if (classes.length === 0) {
@@ -246,7 +255,7 @@ function renderClassesTable(classes) {
        <td>${formatDateTime(item.created_at)}</td>
           <td>${formatDateTime(item.updated_at)}</td>
       <td>
-        <button class="classes-actions-btn edit" onclick="openEditModal('${item.id}')">
+        <button type="button" class="classes-actions-btn edit" data-id="${escapeHTML(item.id)}">
           <i class="fa-solid fa-pen"></i>
         </button>
       </td>
