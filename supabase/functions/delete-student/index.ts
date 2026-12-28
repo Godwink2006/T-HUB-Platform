@@ -1,23 +1,45 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+function getCorsHeaders(request: Request): Record<string, string> | null {
+  const allowlist = new Set<string>();
+  for (const part of (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",")) {
+    const raw = part.trim();
+    if (!raw || raw === "*") continue;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        allowlist.add(parsed.origin.toLowerCase());
+      }
+    } catch {
+      // Ignore malformed origin entries.
+    }
+  }
+  const base = {
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+  if (allowlist.size === 0) {
+    return { ...base, "Access-Control-Allow-Origin": "*" };
+  }
+  const requestOrigin = request.headers.get("Origin");
+  if (!requestOrigin) return { Vary: "Origin" };
+  try {
+    const parsed = new URL(requestOrigin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const normalized = parsed.origin.toLowerCase();
+    return allowlist.has(normalized)
+      ? { ...base, "Access-Control-Allow-Origin": normalized, Vary: "Origin" }
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function jsonResponse(body: Record<string, unknown>, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -31,9 +53,23 @@ function getErrorMessage(error: unknown): string {
 }
 
 Deno.serve(async (request) => {
+  const corsHeaders = getCorsHeaders(request);
+  if (!corsHeaders) {
+    return request.method === "OPTIONS"
+      ? new Response(null, { status: 403, headers: { Vary: "Origin" } })
+      : Response.json(
+          { success: false, message: "Origin not allowed." },
+          { status: 403, headers: { Vary: "Origin" } },
+        );
+  }
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+  const jsonResponse = (body: Record<string, unknown>, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
 
   if (request.method !== "POST") {
     return jsonResponse({ success: false, message: "Method not allowed." }, 405);

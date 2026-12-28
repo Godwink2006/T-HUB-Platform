@@ -1,10 +1,40 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+function getCorsHeaders(request: Request): Record<string, string> | null {
+  const allowlist = new Set<string>();
+  for (const part of (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",")) {
+    const raw = part.trim();
+    if (!raw || raw === "*") continue;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        allowlist.add(parsed.origin.toLowerCase());
+      }
+    } catch {
+      // Ignore malformed origin entries.
+    }
+  }
+  const base = {
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+  if (allowlist.size === 0) {
+    return { ...base, "Access-Control-Allow-Origin": "*" };
+  }
+  const requestOrigin = request.headers.get("Origin");
+  if (!requestOrigin) return { Vary: "Origin" };
+  try {
+    const parsed = new URL(requestOrigin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const normalized = parsed.origin.toLowerCase();
+    return allowlist.has(normalized)
+      ? { ...base, "Access-Control-Allow-Origin": normalized, Vary: "Origin" }
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SERVICE_ROLE_KEY")!;
@@ -30,10 +60,6 @@ type ReminderParent = {
   email: string;
   relationship: string;
 };
-
-function respond(body: unknown, status = 200) {
-  return Response.json(body, { status, headers: corsHeaders });
-}
 
 function isUuid(value: unknown): value is string {
   return typeof value === "string" &&
@@ -61,7 +87,20 @@ function feeReminderFailureMessage(error: unknown) {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const corsHeaders = getCorsHeaders(request);
+  if (!corsHeaders) {
+    return request.method === "OPTIONS"
+      ? new Response(null, { status: 403, headers: { Vary: "Origin" } })
+      : Response.json(
+          { success: false, message: "Origin not allowed." },
+          { status: 403, headers: { Vary: "Origin" } },
+        );
+  }
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  const respond = (body: unknown, status = 200) =>
+    Response.json(body, { status, headers: corsHeaders });
   if (request.method !== "POST") return respond({ success: false, message: "POST is required." }, 405);
 
   const authorization = request.headers.get("Authorization");
