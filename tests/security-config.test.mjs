@@ -415,3 +415,142 @@ test("CSP-safe UI delegation handlers handle navigation, passwords, negative inp
   );
   assert.equal(cspBlockedEval, false);
 });
+
+test("HTML pages load utils before spa-router and persistent delegation survives SPA pauseScope", async () => {
+  const vm = await import("node:vm");
+  const htmlFiles = [
+    path.join(projectRoot, "index.html"),
+    ...(await readdir(path.join(projectRoot, "html")))
+      .filter((name) => name.endsWith(".html"))
+      .map((name) => path.join(projectRoot, "html", name)),
+  ];
+
+  for (const filePath of htmlFiles) {
+    const html = await readFile(filePath, "utf8");
+    const rel = path.relative(projectRoot, filePath);
+    const routerIdx = html.indexOf("/js/spa-router.js");
+    const utilsIdx = html.indexOf("/js/utils.js");
+    if (routerIdx !== -1 && utilsIdx !== -1) {
+      assert.ok(
+        utilsIdx < routerIdx,
+        `${rel} loads /js/utils.js before /js/spa-router.js`,
+      );
+    }
+  }
+
+  const spaRouterSource = await readFile(
+    path.join(projectRoot, "js", "spa-router.js"),
+    "utf8",
+  );
+  const utilsSource = await readFile(
+    path.join(projectRoot, "js", "utils.js"),
+    "utf8",
+  );
+  const reportsCommonSource = await readFile(
+    path.join(projectRoot, "js", "reports-common.js"),
+    "utf8",
+  );
+
+  // Verify SPA scope disposal preserves listeners registered via addPersistentListener
+  const docListeners = new Map();
+  const winListeners = new Map();
+  const routerTag = { src: "https://www.thubhsms.com/js/spa-router.js", textContent: "" };
+
+  const spaCtx = {
+    URL,
+    Event,
+    Map,
+    Set,
+    location: { href: "https://www.thubhsms.com/html/dashboard.html", origin: "https://www.thubhsms.com" },
+    history: { replaceState() {}, pushState() {} },
+    document: {
+      readyState: "complete",
+      currentScript: routerTag,
+      title: "Dashboard",
+      scripts: [
+        { src: "https://www.thubhsms.com/js/supabase.js", textContent: "" },
+        { src: "https://www.thubhsms.com/js/utils.js", textContent: "" },
+        routerTag,
+        { src: "https://www.thubhsms.com/js/dashboard.js", textContent: "" },
+      ],
+      head: { querySelectorAll: () => [] },
+      querySelectorAll: () => [],
+      addEventListener(type, fn) {
+        docListeners.set(type, [...(docListeners.get(type) || []), fn]);
+      },
+      removeEventListener(type, fn) {
+        docListeners.set(
+          type,
+          (docListeners.get(type) || []).filter((candidate) => candidate !== fn),
+        );
+      },
+    },
+    window: {
+      location: { href: "https://www.thubhsms.com/html/dashboard.html", origin: "https://www.thubhsms.com" },
+      addEventListener(type, fn) {
+        winListeners.set(type, [...(winListeners.get(type) || []), fn]);
+      },
+      removeEventListener(type, fn) {
+        winListeners.set(
+          type,
+          (winListeners.get(type) || []).filter((candidate) => candidate !== fn),
+        );
+      },
+    },
+  };
+  spaCtx.window.document = spaCtx.document;
+  vm.createContext(spaCtx);
+  vm.runInContext(
+    `${spaRouterSource.slice(0, spaRouterSource.lastIndexOf("init();"))}\ninit();\nglobalThis.__pauseActive = () => pauseScope(activeScope);\n})();`,
+    spaCtx,
+  );
+
+  // Run installCspSafeUiHandlers and bindReportActionButtons AFTER spa-router wrapped addEventListener
+  class ElementMock {
+    constructor(dataset = {}) {
+      this.dataset = { ...dataset };
+    }
+    hasAttribute(name) {
+      const camel = name.replace(/^data-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      return camel in this.dataset;
+    }
+    closest(selector) {
+      return selector
+        .split(",")
+        .map((s) => s.trim().slice(1, -1))
+        .some((attr) => this.hasAttribute(attr))
+        ? this
+        : null;
+    }
+  }
+  spaCtx.Element = ElementMock;
+  spaCtx.HTMLInputElement = class extends ElementMock {};
+  spaCtx.HTMLImageElement = class extends ElementMock {};
+  spaCtx.window.printTeacherReport = () => {
+    spaCtx.window.teacherReportPrinted = true;
+  };
+  vm.runInContext(
+    utilsSource.slice(utilsSource.indexOf("(function installCspSafeUiHandlers()")),
+    spaCtx,
+  );
+  vm.runInContext(
+    reportsCommonSource.slice(reportsCommonSource.indexOf("(function bindReportActionButtons()")),
+    spaCtx,
+  );
+
+  // Page-specific listener should be tracked and disposed by pauseScope, while persistent ones remain
+  const trackedPageClick = () => {};
+  spaCtx.document.addEventListener("click", trackedPageClick);
+  assert.ok((docListeners.get("click") || []).includes(trackedPageClick));
+
+  spaCtx.__pauseActive();
+  assert.equal((docListeners.get("click") || []).includes(trackedPageClick), false);
+
+  const navBtn = new ElementMock({ nav: "semester.html" });
+  (docListeners.get("click") || []).forEach((fn) => fn({ target: navBtn }));
+  assert.equal(spaCtx.window.location.href, "semester.html");
+
+  const reportBtn = new ElementMock({ reportFn: "printTeacherReport" });
+  (docListeners.get("click") || []).forEach((fn) => fn({ target: reportBtn }));
+  assert.equal(spaCtx.window.teacherReportPrinted, true);
+});

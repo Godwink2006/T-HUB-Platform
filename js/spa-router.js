@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  if (window.SPARouter) return;
 
   const HTML_TTL = 60_000;
   const htmlCache = new Map();
@@ -158,6 +159,12 @@
     const docRemove = document.removeEventListener.bind(document);
     const winAdd = window.addEventListener.bind(window);
     const winRemove = window.removeEventListener.bind(window);
+
+    window.addPersistentListener = function (target, type, listener, options) {
+      if (target === document) return docAdd(type, listener, options);
+      if (target === window) return winAdd(type, listener, options);
+      return target?.addEventListener(type, listener, options);
+    };
 
     document.addEventListener = function (type, listener, options) {
       if (!activeScope || typeof listener !== "function" && !listener?.handleEvent) {

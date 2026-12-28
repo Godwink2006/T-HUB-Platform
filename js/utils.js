@@ -427,14 +427,21 @@ function initializeAppPhotoViewer() {
     dialog.showModal();
   };
 
-  document.addEventListener("click", (event) => {
+  const bindPersistent = (target, type, listener, options) => {
+    if (typeof window.addPersistentListener === "function") {
+      return window.addPersistentListener(target, type, listener, options);
+    }
+    return target.addEventListener(type, listener, options);
+  };
+
+  bindPersistent(document, "click", (event) => {
     const image = event.target.closest?.(APP_PHOTO_VIEWER_SELECTOR);
     if (!image) return;
     event.preventDefault();
     event.stopPropagation();
     openImage(image);
   }, true);
-  document.addEventListener("keydown", (event) => {
+  bindPersistent(document, "keydown", (event) => {
     if ((event.key !== "Enter" && event.key !== " ") ||
         !event.target.matches?.(APP_PHOTO_VIEWER_SELECTOR)) return;
     event.preventDefault();
@@ -582,7 +589,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     link.addEventListener("click", closeMenu);
   });
 
-  document.addEventListener(
+  const bindPersistent = (target, type, listener, options) => {
+    if (typeof window.addPersistentListener === "function") {
+      return window.addPersistentListener(target, type, listener, options);
+    }
+    return target.addEventListener(type, listener, options);
+  };
+
+  bindPersistent(
+    document,
     "error",
     (event) => {
       const image = event.target;
@@ -619,7 +634,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     "editAcademicYearModal",
   ];
 
-  document.addEventListener("click", (event) => {
+  bindPersistent(document, "click", (event) => {
     modalIds.forEach((id) => {
       const modal = document.getElementById(id);
       if (modal && event.target === modal) {
@@ -691,11 +706,15 @@ async function loadHeaderSchoolLogo() {
   }
 }
 
-window.addEventListener("pageshow", async (event) => {
-  if (!event.persisted || !isLoginPage() || !window.supabaseClient?.auth) return;
-  const { data: { session } = {} } = await window.supabaseClient.auth.getSession();
-  if (session?.user) window.location.replace("/html/dashboard.html");
-});
+(window.addPersistentListener || ((t, ...a) => t.addEventListener(...a)))(
+  window,
+  "pageshow",
+  async (event) => {
+    if (!event.persisted || !isLoginPage() || !window.supabaseClient?.auth) return;
+    const { data: { session } = {} } = await window.supabaseClient.auth.getSession();
+    if (session?.user) window.location.replace("/html/dashboard.html");
+  },
+);
 
 (async function initPageGuard() {
   if (document.readyState === "loading") {
@@ -1154,12 +1173,19 @@ if (window.supabaseClient?.auth?.onAuthStateChange) {
   if (typeof document === "undefined" || window.__cspSafeUiHandlersBound) return;
   window.__cspSafeUiHandlersBound = true;
 
+  const bindPersistent = (target, type, listener, options) => {
+    if (typeof window.addPersistentListener === "function") {
+      return window.addPersistentListener(target, type, listener, options);
+    }
+    return target.addEventListener(type, listener, options);
+  };
+
   function navigateSafely(targetPath) {
     if (!targetPath || !/^[a-z0-9._/-]+\.html$/i.test(targetPath.trim())) return;
     window.location.href = targetPath.trim();
   }
 
-  document.addEventListener("click", (event) => {
+  bindPersistent(document, "click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
@@ -1202,7 +1228,7 @@ if (window.supabaseClient?.auth?.onAuthStateChange) {
     }
   });
 
-  document.addEventListener("input", (event) => {
+  bindPersistent(document, "input", (event) => {
     const target = event.target;
     if (
       target instanceof HTMLInputElement &&
@@ -1213,7 +1239,8 @@ if (window.supabaseClient?.auth?.onAuthStateChange) {
     }
   });
 
-  document.addEventListener(
+  bindPersistent(
+    document,
     "error",
     (event) => {
       const target = event.target;

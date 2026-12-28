@@ -276,7 +276,14 @@ window.ReportsCommon = (function () {
     "exportTeacherReport",
   ]);
 
-  document.addEventListener("click", (event) => {
+  const bindPersistent = (target, type, listener, options) => {
+    if (typeof window.addPersistentListener === "function") {
+      return window.addPersistentListener(target, type, listener, options);
+    }
+    return target.addEventListener(type, listener, options);
+  };
+
+  bindPersistent(document, "click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const button = target?.closest("[data-report-fn]");
     if (!button) return;
