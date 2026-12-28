@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("vercel.json and _headers define matching baseline security headers and safe Report-Only CSP", async () => {
+test("vercel.json and _headers define matching baseline security headers and enforced CSP", async () => {
   const vercelRaw = await readFile(path.join(projectRoot, "vercel.json"), "utf8");
   const cfHeadersRaw = await readFile(path.join(projectRoot, "_headers"), "utf8");
 
@@ -41,8 +41,14 @@ test("vercel.json and _headers define matching baseline security headers and saf
     "max-age=31536000; includeSubDomains",
   );
 
-  const csp = headerMap["Content-Security-Policy-Report-Only"];
-  assert.ok(csp, "Content-Security-Policy-Report-Only header is configured");
+  assert.equal(headerMap["Content-Security-Policy-Report-Only"], undefined);
+  const csp = headerMap["Content-Security-Policy"];
+  assert.ok(csp, "enforced Content-Security-Policy header is configured");
+  assert.doesNotMatch(
+    csp,
+    /script-src[^;]*'unsafe-inline'/,
+    "script-src never allows 'unsafe-inline'",
+  );
   for (const requiredDirective of [
     "default-src 'self'",
     "object-src 'none'",
