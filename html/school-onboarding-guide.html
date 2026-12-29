@@ -328,6 +328,10 @@
         <i class="fa-solid fa-chevron-left"></i>
         Back
       </a>
+      <a class="guide-btn" href="user-guide.html">
+        <i class="fa-solid fa-book-open-reader"></i>
+        Full User Guide
+      </a>
       <button type="button" class="guide-btn guide-btn--primary" data-print-page="true">
         <i class="fa-solid fa-print"></i>
         Print / Save PDF
@@ -408,8 +412,7 @@
             <li><strong>Departments</strong> (e.g., Sciences, Language Arts, Social Studies, Religious Education ETC.).</li>
             <li><strong>Classes</strong> (e.g., Grade 7, Grade 8, Grade 10) with capacities and <strong>Active</strong> status.</li>
             <li><strong>Subjects</strong> (e.g., Mathematics, English, Biology)</li>
-            <li><strong>Class Periods</strong> (start/end times + Break periods. Which is used for timetable management).</li>
-            <li><strong>Subjects</strong> (e.g., Mathematics, English, Biology) and <strong>Class Periods</strong> (start/end times + Break periods).</li>
+            <li><strong>Class Periods</strong> (start/end times + Break periods for timetable management).</li>
             <li><strong>Assessment Periods</strong> (for example, 1st Period, 2nd Period <strong>&amp; categories:</strong> Exams, Quizzes, Assignments) under <strong>Settings → Assessments</strong>.</li>
           </ul>
         </article>
@@ -436,7 +439,7 @@
             </div>
             <span class="step-path">Academics → Teacher Assignments</span>
           </div>
-          <p>Link each teacher to the subjects and classes they teach for the active academic year, and mark the Class Teacher where applicable.</p>
+          <p>Link each teacher to the subjects and classes they teach for the active academic year, and mark the Class Teacher where applicable. Use <strong>Quick Bulk Import (CSV)</strong> to batch-assign teachers across classes and subjects faster.</p>
           <ul class="step-checklist">
             <li>Teachers only see classes and subjects they are assigned to when taking <strong>Attendance</strong> or entering <strong>Grades</strong>.</li>
           </ul>
@@ -450,9 +453,9 @@
             </div>
             <span class="step-path">Settings → Fee Structures</span>
           </div>
-          <p>Define tuition and fee items for each class, academic year, and semester.</p>
+          <p>Define tuition and fee items (<code>LRD</code> or <code>USD</code>) for each class, academic year, and semester. <strong>Required before registering students</strong> because enrollment auto-assigns student fees.</p>
           <ul class="step-checklist">
-            <li>Use <strong>All Classes (Apply to All)</strong> in Create Fee Structure if multiple classes share the same fees.</li>
+            <li>Use <strong>All Classes (Apply to All)</strong> in Create Fee Structure if multiple classes share the same fees (note: <code>WASSCE</code> / <code>WAEC</code> items only apply to Grades 6, 9, or 12).</li>
             <li>Check rows in the table and click <strong>Print Selected</strong> to print a clean class-by-class fee schedule.</li>
           </ul>
         </article>
@@ -499,6 +502,17 @@
           <p>Send parent portal invitations so parents/guardians can track their child's attendance, grades, and fee balances.</p>
         </article>
       </section>
+
+      <aside class="tips-box">
+        <h4><i class="fa-solid fa-layer-group"></i> Mid-Year Onboarding, CSV Bulk Imports &amp; Report Cards</h4>
+        <ul class="step-checklist">
+          <li><strong>Joining Mid-Year (2nd Semester):</strong> Enroll students only in the live term (<strong>2nd Semester</strong>) and skip 1st-Semester fee billing, timetable slots, and assessment creation. Enter approved paper results once under <strong>Reports → Student Report Cards → Historical Records</strong> (no spam notifications), record live 2nd-Semester grades/attendance normally, and publish complete annual report cards.</li>
+          <li><strong>Quick CSV Bulk Imports:</strong> Batch import templates are available for <strong>Fee Structures</strong>, <strong>Teachers</strong>, <strong>Teacher Assignments</strong>, <strong>Timetables</strong>, and <strong>Students</strong> (Batch Student Entry).</li>
+          <li><strong>Parents, Plans &amp; Staff Roles:</strong> New schools get a <strong>30-day full trial</strong>; afterward <strong>Standard+</strong> unlocks Parent Portal &amp; <strong>Parent Messages</strong> (routes to <strong>Admin</strong>, active <strong>Class Teacher</strong>, <strong>Accountant</strong>, or <strong>Librarian</strong>), while <strong>Premium</strong> unlocks <strong>Student</strong> &amp; <strong>Library</strong> Portals. Use <strong>Offline Contacts</strong> for families without portal accounts.</li>
+          <li><strong>Account Rules &amp; Assessment Windows:</strong> Staff logins require <code>@gmail.com</code>, unique <code>077</code>/<code>088</code> phone numbers, 12–20 char passwords, and only one active <strong>Admin</strong>, <strong>Accountant</strong>, <strong>Librarian</strong>, or <strong>Receptionist</strong> per school. Set an active Assessment Period with valid <strong>Start/End Dates</strong> before live Attendance/Grade entry.</li>
+          <li><strong>Full Action Reference:</strong> Open the <a href="user-guide.html"><strong>User Guide &amp; Page Docs</strong></a> for step-by-step button, filter, validation, and troubleshooting details across every page.</li>
+        </ul>
+      </aside>
 
       <h2 class="section-heading">Who Does What — Role Quick Reference</h2>
       <section class="roles-grid">

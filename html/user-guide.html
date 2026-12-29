@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>User Guide &amp; Page Reference - T-HUB HSMS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+    <link rel="stylesheet" href="/css/utils.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/user-guide.css" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="T-HUB" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#2563eb" />
+  </head>
+  <body class="user-guide-page">
+    <div class="ug-shell">
+      <div class="ug-topbar">
+        <div class="ug-topbar-left">
+          <button type="button" class="ug-btn" data-nav="settings.html">
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            Back to Settings
+          </button>
+          <a id="openSetupChecklistLink" class="ug-btn ug-btn--secondary" href="school-onboarding-guide.html" hidden>
+            <i class="fa-solid fa-list-check" aria-hidden="true"></i>
+            Printable Setup Checklist
+          </a>
+        </div>
+        <div class="ug-topbar-actions">
+          <button type="button" class="ug-btn ug-btn--primary" data-print-page="true">
+            <i class="fa-solid fa-print" aria-hidden="true"></i>
+            Print / Save PDF
+          </button>
+        </div>
+      </div>
+
+      <header class="ug-hero">
+        <div class="ug-hero-top">
+          <div>
+            <span class="ug-hero-badge">
+              <i class="fa-solid fa-book-open-reader" aria-hidden="true"></i>
+              In-App Documentation
+            </span>
+            <h1>T-HUB HSMS Staff User Guide</h1>
+            <p>
+              Step-by-step explanations of every screen, button, CSV import template, validation rule,
+              mid-year onboarding workflow, and report action across the staff platform.
+            </p>
+          </div>
+          <div class="ug-hero-role-box">
+            <span>Signed-in Role</span>
+            <strong id="guideCurrentRoleLabel">Checking account...</strong>
+            <span id="guideSchoolLabel">T-HUB Platform</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="ug-controls" aria-label="Filter documentation">
+        <div class="ug-search-row">
+          <div class="ug-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              id="guideSearchInput"
+              class="ug-search-input"
+              type="search"
+              placeholder="Search any page, button, CSV import, error message, or rule (e.g. Grade 9, historical, receipt, draft)..."
+              autocomplete="off"
+            />
+          </div>
+          <span id="guideResultCount" class="ug-result-count">Loading guide...</span>
+        </div>
+
+        <div class="ug-filter-rows">
+          <div class="ug-filter-group" role="group" aria-label="Filter by role">
+            <span class="ug-filter-label">Role</span>
+            <button type="button" class="ug-chip is-active" data-role-filter="all" data-no-auto-icon="true">All Roles</button>
+            <button type="button" class="ug-chip" data-role-filter="admin" data-no-auto-icon="true">Admin</button>
+            <button type="button" class="ug-chip" data-role-filter="accountant" data-no-auto-icon="true">Accountant</button>
+            <button type="button" class="ug-chip" data-role-filter="teacher" data-no-auto-icon="true">Teacher</button>
+            <button type="button" class="ug-chip" data-role-filter="receptionist" data-no-auto-icon="true">Receptionist</button>
+          </div>
+
+          <div class="ug-filter-group" role="group" aria-label="Filter by module">
+            <span class="ug-filter-label">Module</span>
+            <button type="button" class="ug-chip is-active" data-cat-filter="all" data-no-auto-icon="true">All Modules</button>
+            <button type="button" class="ug-chip" data-cat-filter="getting-started" data-no-auto-icon="true">Getting Started &amp; Mid-Year</button>
+            <button type="button" class="ug-chip" data-cat-filter="students-parents" data-no-auto-icon="true">Students, Parents &amp; Enrollment</button>
+            <button type="button" class="ug-chip" data-cat-filter="academics" data-no-auto-icon="true">Academics, Attendance &amp; Grades</button>
+            <button type="button" class="ug-chip" data-cat-filter="finance-library" data-no-auto-icon="true">Finance &amp; Library</button>
+            <button type="button" class="ug-chip" data-cat-filter="reports" data-no-auto-icon="true">Reports &amp; Report Cards</button>
+            <button type="button" class="ug-chip" data-cat-filter="settings" data-no-auto-icon="true">Settings &amp; Troubleshooting</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="ug-layout">
+        <aside class="ug-toc" aria-label="Documentation contents">
+          <h2>Quick Jump</h2>
+          <nav id="guideToc" class="ug-toc-list"></nav>
+        </aside>
+
+        <main id="guideContent" class="ug-content" tabindex="-1"></main>
+      </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/user-guide.js"></script>
+    <script src="/js/app-icons.js"></script>
+  </body>
+</html>

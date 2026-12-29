@@ -134,6 +134,14 @@ async function initSettingsPage() {
           </button>
         </div>
 
+        <div id="nav-user-guide" class="setting-card">
+          <h4>User Guide &amp; Page Docs</h4>
+          <p>Searchable guide for every page, action button, CSV bulk import, and mid-year workflow.</p>
+          <button type="button" data-nav="user-guide.html" class="manage-btn">
+            Open User Guide <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
         ${
           isAdmin
             ? `
@@ -193,6 +201,8 @@ async function initSettingsPage() {
         ["Periods", "fa-clock"],
         ["Assessment", "fa-file-pen"],
         ["School Information", "fa-school"],
+        ["User Guide & Page Docs", "fa-book-open-reader"],
+        ["School Setup Guide", "fa-list-check"],
         ["Audit Logs", "fa-clipboard-list"],
         ["Push Notifications", "fa-bell"],
         ["Log Out & Clear Browser Data", "fa-right-from-bracket"],

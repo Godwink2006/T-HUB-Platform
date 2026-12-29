@@ -262,3 +262,37 @@ html.auth-welcome-open body {
   touch-action: none;
 }
 
+.sidebar-guide-wrap {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.sidebar-guide-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff !important;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.sidebar-guide-link:hover {
+  background: rgba(255, 255, 255, 0.24);
+  transform: translateY(-1px);
+}
+
+.sidebar-guide-link.active-guide {
+  background: #ffffff;
+  color: #1d4ed8 !important;
+  border-color: #ffffff;
+  font-weight: 600;
+}
+

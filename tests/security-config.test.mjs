@@ -554,3 +554,101 @@ test("HTML pages load utils before spa-router and persistent delegation survives
   (docListeners.get("click") || []).forEach((fn) => fn({ target: reportBtn }));
   assert.equal(spaCtx.window.teacherReportPrinted, true);
 });
+
+test("in-app user guide and onboarding guide cover all staff modules and remain accessible to all staff", async () => {
+  const [userGuideHtml, userGuideJs, onboardingHtml, settingsJs, utilsJs] = await Promise.all([
+    readFile(path.join(projectRoot, "html/user-guide.html"), "utf8"),
+    readFile(path.join(projectRoot, "js/user-guide.js"), "utf8"),
+    readFile(path.join(projectRoot, "html/school-onboarding-guide.html"), "utf8"),
+    readFile(path.join(projectRoot, "js/settings.js"), "utf8"),
+    readFile(path.join(projectRoot, "js/utils.js"), "utf8"),
+  ]);
+
+  assert.match(userGuideHtml, /<script[^>]+src="\/js\/utils\.js"/);
+  assert.match(userGuideHtml, /<script[^>]+src="\/js\/user-guide\.js"/);
+
+  // Filter chips opt out of auto-icons so app-icons.js does not inject stray icons onto category pills
+  const filterChips = userGuideHtml.match(/<button[^>]*class="ug-chip[^"]*"[^>]*>/g) || [];
+  assert.ok(filterChips.length >= 10);
+  for (const chipTag of filterChips) {
+    assert.match(chipTag, /data-no-auto-icon="true"/);
+  }
+
+  // User Guide must stay accessible to every signed-in staff role (never placed in ADMIN_ONLY_PAGES)
+  const adminOnlyBlock = utilsJs.match(/const ADMIN_ONLY_PAGES = \[([\s\S]*?)\];/);
+  assert.ok(adminOnlyBlock);
+  assert.doesNotMatch(adminOnlyBlock[1], /"user-guide\.html"/);
+
+  // Settings card for User Guide is rendered outside the isAdmin ternary branch
+  assert.match(settingsJs, /id="nav-user-guide"[\s\S]*?data-nav="user-guide\.html"/);
+  assert.ok(settingsJs.indexOf('id="nav-user-guide"') < settingsJs.indexOf('id="nav-onboarding-guide"'));
+
+  // Setup checklist removes duplicate Subjects bullet and links to full User Guide
+  assert.equal(
+    (onboardingHtml.match(/<li><strong>Subjects<\/strong>/g) || []).length,
+    1,
+    "school-onboarding-guide.html should not duplicate the Subjects bullet",
+  );
+  assert.match(onboardingHtml, /href="user-guide\.html"/);
+  assert.match(onboardingHtml, /Joining Mid-Year \(2nd Semester\)/);
+
+  // Staff workflow pages have either direct guide section IDs or explicit aliasMap entries
+  const expectedSlugs = [
+    "first-time-setup",
+    "subscription-plans",
+    "mid-year-onboarding",
+    "dashboard",
+    "notifications",
+    "my-profile",
+    "students",
+    "parent-invitations",
+    "parent-messages",
+    "enrollment",
+    "teachers",
+    "teacher-assignment",
+    "timetable",
+    "my-assignments",
+    "my-timetable",
+    "attendance",
+    "grades",
+    "finance",
+    "structures",
+    "library",
+    "books",
+    "student-report-cards",
+    "operational-reports",
+    "school-information",
+    "calendar-curriculum",
+    "system-users",
+    "audit-logs",
+    "security-privacy",
+    "settings-hub",
+    "troubleshooting",
+  ];
+  for (const slug of expectedSlugs) {
+    assert.match(userGuideJs, new RegExp(`id:\\s*"${slug}"`), `Missing guide section: ${slug}`);
+  }
+  assert.match(userGuideJs, /profile:\s*"my-profile"/);
+  assert.match(userGuideJs, /Standard Plan/);
+  assert.match(userGuideJs, /Premium Plan/);
+  assert.match(userGuideJs, /WASSCE or WAEC/);
+  assert.doesNotMatch(userGuideJs, /Late, Excused/);
+  assert.doesNotMatch(onboardingHtml, /Receptionists cover front-desk\/parent messaging/);
+
+  // navigateSafely permits safe .html?page= and #hash navigation while rejecting external origins
+  const { default: vm } = await import("node:vm");
+  const navFnMatch = utilsJs.match(/function navigateSafely\(targetPath\)\s*\{[\s\S]*?\n  \}/);
+  assert.ok(navFnMatch);
+  const navSandbox = { window: { location: { href: "" } } };
+  vm.createContext(navSandbox);
+  vm.runInContext(`${navFnMatch[0]}; globalThis.__nav = navigateSafely;`, navSandbox);
+  navSandbox.__nav("user-guide.html?page=finance#section-finance");
+  assert.equal(navSandbox.window.location.href, "user-guide.html?page=finance#section-finance");
+  navSandbox.__nav("user-guide.html#section-students");
+  assert.equal(navSandbox.window.location.href, "user-guide.html#section-students");
+  navSandbox.window.location.href = "";
+  navSandbox.__nav("https://evil.example/phish.html");
+  navSandbox.__nav("//evil.example/phish.html");
+  navSandbox.__nav("javascript:alert(1)");
+  assert.equal(navSandbox.window.location.href, "");
+});

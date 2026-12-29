@@ -585,6 +585,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (menuToggle) menuToggle.addEventListener("click", toggleMenu);
   if (overlay) overlay.addEventListener("click", closeMenu);
 
+  if (sidebar && !sidebar.querySelector(".sidebar-guide-wrap")) {
+    const guideWrap = document.createElement("div");
+    guideWrap.className = "sidebar-guide-wrap";
+    const guideLink = document.createElement("a");
+    guideLink.className = "sidebar-guide-link";
+    guideLink.href = "/html/user-guide.html";
+    guideLink.dataset.spa = "false";
+    guideLink.innerHTML =
+      '<i class="fa-solid fa-book-open-reader" aria-hidden="true"></i><span>User Guide &amp; Docs</span>';
+    guideLink.addEventListener("click", closeMenu);
+    guideWrap.appendChild(guideLink);
+    sidebar.appendChild(guideWrap);
+  }
+
   document.querySelectorAll(".menu a").forEach((link) => {
     link.addEventListener("click", closeMenu);
   });
@@ -1181,13 +1195,34 @@ if (window.supabaseClient?.auth?.onAuthStateChange) {
   };
 
   function navigateSafely(targetPath) {
-    if (!targetPath || !/^[a-z0-9._/-]+\.html$/i.test(targetPath.trim())) return;
-    window.location.href = targetPath.trim();
+    const trimmed = typeof targetPath === "string" ? targetPath.trim() : "";
+    if (
+      !trimmed ||
+      trimmed.startsWith("//") ||
+      !/^[a-z0-9._/-]+\.html(?:\?[a-z0-9._=&%/-]+)?(?:#[a-z0-9._/-]+)?$/i.test(trimmed)
+    ) {
+      return;
+    }
+    window.location.href = trimmed;
   }
 
   bindPersistent(document, "click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+
+    const guideLink = target.closest(".sidebar-guide-link");
+    if (guideLink && typeof guideLink.getAttribute === "function") {
+      const pageSlug = (window.location?.pathname || "")
+        .split("/")
+        .pop()
+        .replace(/\.html$/i, "")
+        .toLowerCase();
+      guideLink.href =
+        pageSlug && pageSlug !== "user-guide"
+          ? `/html/user-guide.html?page=${encodeURIComponent(pageSlug)}`
+          : "/html/user-guide.html";
+      return;
+    }
 
     const navTrigger = target.closest("[data-nav], [data-nav-fallback]");
     if (navTrigger) {
