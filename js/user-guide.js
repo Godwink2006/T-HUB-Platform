@@ -59,8 +59,8 @@
       id: "subscription-plans",
       category: "getting-started",
       title: "Subscription Plans, 30-Day Trial & Feature Access",
-      path: "Control Panel Subscription → Staff, Parent, Student & Library Portals",
-      href: "school-information.html",
+      path: "Settings → Subscription & Plan (Admin Page) · Portal Tiers",
+      href: "subscription.html",
       icon: "fa-layer-group",
       roles: ["admin", "accountant", "teacher", "receptionist"],
       summary:
@@ -863,9 +863,9 @@
     {
       id: "security-privacy",
       category: "settings",
-      title: "Security Protections, Data Privacy & Access Guards",
-      path: "System-Wide Database & Portal Rules",
-      href: "audit-logs.html",
+      title: "Security Protections, Data Privacy & Pilot Terms",
+      path: "Sign-In Footer · Settings → Pilot Terms & Privacy",
+      href: "legal.html",
       icon: "fa-shield-halved",
       roles: ["admin", "accountant", "teacher", "receptionist"],
       summary:
@@ -891,6 +891,7 @@
       ],
       rules: [
         "Only super-admins or the school's own active Admin/Accountant transfer flow can ever move a student between schools; self-edits cannot alter profile role or school_id.",
+        "Pilot schools can open or print the Pilot School Beta Agreement & Privacy Notice anytime from the sign-in screen, Settings, or Subscription & Plan.",
       ],
     },
     {
@@ -1007,6 +1008,7 @@
     "student-report-cards.html",
     "reports.html",
     "school-information.html",
+    "subscription.html",
     "academic-year.html",
     "semester.html",
     "system-users.html",
@@ -1263,6 +1265,9 @@
       subscription: "subscription-plans",
       subscriptions: "subscription-plans",
       security: "security-privacy",
+      legal: "security-privacy",
+      privacy: "security-privacy",
+      terms: "security-privacy",
       "school-onboarding-guide": "first-time-setup",
     };
     return aliasMap[normalized] || "";

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Subscription &amp; Plan - T-HUB HSMS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+    <link rel="stylesheet" href="/css/utils.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/subscription.css" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/apple-touch-icon.png"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="T-HUB" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#2563eb" />
+  </head>
+  <body class="subscription-page">
+    <div class="sub-shell">
+      <header class="sub-topbar">
+        <div class="sub-title-block">
+          <h1>Subscription &amp; Plan</h1>
+          <p>
+            Administrator-only overview of your school's active tier, 30-day
+            trial window, unlocked portals, and subscription history.
+          </p>
+        </div>
+
+        <div class="sub-topbar-actions">
+          <button
+            id="refreshSubscriptionBtn"
+            type="button"
+            class="sub-btn"
+            aria-label="Refresh subscription details"
+            title="Refresh subscription details"
+          >
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            Refresh
+          </button>
+          <button
+            type="button"
+            class="sub-btn sub-btn--primary"
+            data-print-page="true"
+          >
+            <i class="fa-solid fa-print" aria-hidden="true"></i>
+            Print / Save PDF
+          </button>
+          <button
+            type="button"
+            class="sub-btn sub-btn--dark"
+            data-nav="settings.html"
+          >
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            Back to Settings
+          </button>
+        </div>
+      </header>
+
+      <div
+        id="subscriptionNotice"
+        class="sub-notice"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
+
+      <div id="subscriptionLoader" class="sub-skeleton-wrap" aria-hidden="true">
+        <div class="sub-skeleton-card"></div>
+        <div class="sub-skeleton-card"></div>
+      </div>
+
+      <main id="subscriptionContent" hidden>
+        <section class="sub-overview-grid" aria-label="Current subscription summary">
+          <article class="sub-hero-card">
+            <div class="sub-hero-top">
+              <div>
+                <span class="sub-eyebrow">Active School Subscription</span>
+                <h2 id="subPlanHeading" class="sub-hero-plan-name">—</h2>
+                <p id="subPlanSummary" class="sub-hero-desc">
+                  Checking your school's subscription status...
+                </p>
+              </div>
+              <span id="subStatusBadge" class="sub-status-pill">—</span>
+            </div>
+
+            <div class="sub-hero-metrics">
+              <div class="sub-metric">
+                <span>Trial / Effective Tier</span>
+                <strong id="subEffectiveTier">—</strong>
+              </div>
+              <div class="sub-metric">
+                <span>Current Period Ends</span>
+                <strong id="subPeriodEnd">—</strong>
+              </div>
+              <div class="sub-metric">
+                <span>Days Remaining</span>
+                <strong id="subDaysRemaining">—</strong>
+              </div>
+            </div>
+          </article>
+
+          <aside class="sub-school-card" aria-label="School and billing details">
+            <div>
+              <h2 class="sub-card-heading">
+                <i class="fa-solid fa-school" aria-hidden="true"></i>
+                School &amp; Account Summary
+              </h2>
+              <div class="sub-detail-list">
+                <div class="sub-detail-row">
+                  <span class="sub-detail-label">School Name</span>
+                  <span id="subSchoolName" class="sub-detail-value">—</span>
+                </div>
+                <div class="sub-detail-row">
+                  <span class="sub-detail-label">School Code</span>
+                  <span id="subSchoolCode" class="sub-detail-value">—</span>
+                </div>
+                <div class="sub-detail-row">
+                  <span class="sub-detail-label">School Status</span>
+                  <span id="subSchoolStatus" class="sub-detail-value">—</span>
+                </div>
+                <div class="sub-detail-row">
+                  <span class="sub-detail-label">30-Day Trial Ends</span>
+                  <span id="subTrialEndsAt" class="sub-detail-value">—</span>
+                </div>
+                <div class="sub-detail-row">
+                  <span class="sub-detail-label">Platform Support</span>
+                  <span id="subSupportEmail" class="sub-detail-value">—</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <section class="sub-panel" aria-labelledby="tierAccessHeading">
+          <div class="sub-panel-header">
+            <div>
+              <h2 id="tierAccessHeading" class="sub-card-heading">
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                Plan Tiers &amp; Live Portal Access
+              </h2>
+              <p>
+                Verified live against your database subscription and trial window.
+                Schools on a 30-day automatic trial temporarily receive full access
+                across every tier.
+              </p>
+            </div>
+          </div>
+
+          <div id="subTiersGrid" class="sub-tiers-grid"></div>
+        </section>
+
+        <section class="sub-panel" aria-labelledby="subHistoryHeading">
+          <div class="sub-panel-header">
+            <div>
+              <h2 id="subHistoryHeading" class="sub-card-heading">
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                Subscription History
+              </h2>
+              <p>
+                All subscription and trial records recorded for your school. Plan
+                changes and renewals are managed by the T-HUB Control Panel team.
+              </p>
+            </div>
+          </div>
+
+          <div class="sub-table-wrap">
+            <table class="sub-table">
+              <thead>
+                <tr>
+                  <th>Plan</th>
+                  <th>Status</th>
+                  <th>Start Date</th>
+                  <th>End Date</th>
+                  <th>Remaining / Notes</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody id="subHistoryTableBody">
+                <tr>
+                  <td colspan="6" class="sub-table-empty">
+                    Loading subscription records...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer class="sub-footer-note">
+          <span>
+            Need a plan upgrade or renewal? Contact your T-HUB Control Panel
+            administrator.
+          </span>
+          <div class="sub-footer-links">
+            <a href="legal.html?from=subscription">
+              Pilot Agreement &amp; Privacy Notice
+            </a>
+            <span>·</span>
+            <a href="user-guide.html?page=subscription-plans">
+              Read Plan Documentation
+              <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            </a>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/subscription.js"></script>
+    <script src="/js/app-icons.js"></script>
+  </body>
+</html>

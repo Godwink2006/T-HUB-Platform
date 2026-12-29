@@ -652,3 +652,69 @@ test("in-app user guide and onboarding guide cover all staff modules and remain 
   navSandbox.__nav("javascript:alert(1)");
   assert.equal(navSandbox.window.location.href, "");
 });
+
+test("admin-only subscription page, Settings card, and RLS migration stay properly gated", async () => {
+  const [subHtml, subCss, subJs, utilsJs, settingsJs, guideJs, migrationSql] = await Promise.all([
+    readFile(path.join(projectRoot, "html/subscription.html"), "utf8"),
+    readFile(path.join(projectRoot, "css/subscription.css"), "utf8"),
+    readFile(path.join(projectRoot, "js/subscription.js"), "utf8"),
+    readFile(path.join(projectRoot, "js/utils.js"), "utf8"),
+    readFile(path.join(projectRoot, "js/settings.js"), "utf8"),
+    readFile(path.join(projectRoot, "js/user-guide.js"), "utf8"),
+    readFile(
+      path.join(
+        projectRoot,
+        "supabase/migrations/20261229000000_admin_read_own_school_subscriptions.sql",
+      ),
+      "utf8",
+    ),
+  ]);
+
+  assert.match(subHtml, /<script[^>]+src="\/js\/utils\.js"/);
+  assert.match(subHtml, /<script[^>]+src="\/js\/subscription\.js"/);
+  assert.doesNotMatch(subHtml, /fa-shield-check/, "avoid Pro-only FA icon class");
+  assert.match(subCss, /\.sub-skeleton-wrap\[hidden\][\s\S]*display:\s*none\s*!important/);
+
+  const adminOnlyBlock = utilsJs.match(/const ADMIN_ONLY_PAGES = \[([\s\S]*?)\];/);
+  assert.ok(adminOnlyBlock);
+  assert.match(adminOnlyBlock[1], /"subscription\.html"/);
+
+  const guideAdminBlock = guideJs.match(/const ADMIN_ONLY_PATHS = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(guideAdminBlock);
+  assert.match(guideAdminBlock[1], /"subscription\.html"/);
+
+  assert.match(settingsJs, /isAdmin[\s\S]*id="nav-subscription"[\s\S]*data-nav="subscription\.html"/);
+  assert.match(subJs, /role !== "admin"/);
+  assert.match(subJs, /check_school_access/);
+  assert.match(migrationSql, /for select/i);
+  assert.match(migrationSql, /to authenticated/i);
+  assert.match(migrationSql, /get_user_school_id\(\)/);
+  assert.match(migrationSql, /is_admin\(\)/);
+});
+
+test("public pilot school beta agreement & privacy page is accessible without sign-in and linked across portals", async () => {
+  const [legalHtml, legalJs, indexHtml, settingsJs, subHtml, utilsJs] = await Promise.all([
+    readFile(path.join(projectRoot, "html/legal.html"), "utf8"),
+    readFile(path.join(projectRoot, "js/legal.js"), "utf8"),
+    readFile(path.join(projectRoot, "index.html"), "utf8"),
+    readFile(path.join(projectRoot, "js/settings.js"), "utf8"),
+    readFile(path.join(projectRoot, "html/subscription.html"), "utf8"),
+    readFile(path.join(projectRoot, "js/utils.js"), "utf8"),
+  ]);
+
+  assert.match(legalHtml, /Pilot School Beta Agreement/i);
+  assert.match(legalHtml, /data-print-page="true"/);
+  assert.match(legalHtml, /<script[^>]+src="\/js\/utils\.js"/);
+  assert.match(legalHtml, /<script[^>]+src="\/js\/legal\.js"/);
+  assert.match(legalJs, /getAuthContext/);
+
+  assert.match(indexHtml, /href="\/html\/legal\.html"/);
+  assert.match(settingsJs, /id="nav-legal-privacy"[\s\S]*data-nav="legal\.html\?from=settings"/);
+  assert.match(subHtml, /href="legal\.html\?from=subscription"/);
+
+  for (const listName of ["ADMIN_ONLY_PAGES", "ADMIN_ACCOUNTANT_PAGES", "ADMIN_TEACHER_PAGES", "TEACHER_ONLY_PAGES"]) {
+    const block = utilsJs.match(new RegExp(`const ${listName} = \\[([\\s\\S]*?)\\];`));
+    assert.ok(block, `${listName} exists`);
+    assert.doesNotMatch(block[1], /"legal\.html"/, `legal.html must stay public (not in ${listName})`);
+  }
+});

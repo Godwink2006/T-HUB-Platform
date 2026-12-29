@@ -70,6 +70,7 @@ const ADMIN_ONLY_PAGES = [
   "subject-report.html",
   "teacher-reports.html",
   "school-onboarding-guide.html",
+  "subscription.html",
 ];
 
 const ADMIN_ACCOUNTANT_PAGES = [

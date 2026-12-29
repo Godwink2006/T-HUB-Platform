@@ -142,9 +142,25 @@ async function initSettingsPage() {
           </button>
         </div>
 
+        <div id="nav-legal-privacy" class="setting-card">
+          <h4>Pilot Terms &amp; Privacy</h4>
+          <p>Pilot School Beta Agreement, student/parent data privacy rules, and printable sign-off.</p>
+          <button type="button" data-nav="legal.html?from=settings" class="manage-btn">
+            View Agreement &amp; Privacy <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
         ${
           isAdmin
             ? `
+        <div id="nav-subscription" class="setting-card">
+          <h4>Subscription &amp; Plan</h4>
+          <p>View your school's active tier, 30-day trial status, renewal dates, and portal access.</p>
+          <button type="button" data-nav="subscription.html" class="manage-btn">
+            View Subscription <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
         <div id="nav-onboarding-guide" class="setting-card">
           <h4>School Setup Guide</h4>
           <p>Step-by-step onboarding checklist and printable PDF guide for new schools.</p>
@@ -201,7 +217,9 @@ async function initSettingsPage() {
         ["Periods", "fa-clock"],
         ["Assessment", "fa-file-pen"],
         ["School Information", "fa-school"],
+        ["Subscription & Plan", "fa-credit-card"],
         ["User Guide & Page Docs", "fa-book-open-reader"],
+        ["Pilot Terms & Privacy", "fa-file-contract"],
         ["School Setup Guide", "fa-list-check"],
         ["Audit Logs", "fa-clipboard-list"],
         ["Push Notifications", "fa-bell"],
