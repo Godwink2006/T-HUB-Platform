@@ -63,6 +63,11 @@ test("school information page exposes modern layout, KPIs, select placeholders, 
 
   assert.match(html, /<select id="schoolType" required>\s*<option value="">/);
   assert.match(html, /<select id="educationLevel" required>\s*<option value="">/);
+  assert.match(
+    html,
+    /id="refreshSchoolInformationBtn"[^>]*class="page-refresh-button"[^>]*>[\s\r\n]*<i class="fa-solid fa-rotate" aria-hidden="true"><\/i>[\s\r\n]*<\/button>/,
+    "Refresh button should render spinner icon without text inside page-refresh-button",
+  );
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i, "No inline event handlers in html/school-information.html");
   assert.doesNotMatch(html, /<script(?![^>]*src=)[^>]*>/i, "No inline scripts in html/school-information.html");
 

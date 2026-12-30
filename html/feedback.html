@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Platform Feedback - T-HUB HSMS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+    <link rel="stylesheet" href="/css/utils.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/feedback.css" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/apple-touch-icon.png"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="T-HUB" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#2563eb" />
+  </head>
+  <body class="feedback-page">
+    <div class="fb-shell">
+      <main class="fb-main">
+        <header class="fb-topbar">
+          <div class="fb-topbar-left">
+            <div class="fb-title-row">
+              <h1>Platform Feedback</h1>
+              <span id="fbAccessChip" class="fb-status-chip">
+                <i class="fa-solid fa-lock-open" aria-hidden="true"></i>
+                Always Open
+              </span>
+              <span id="fbRoleChip" class="fb-role-chip" hidden>Staff</span>
+            </div>
+            <p class="fb-subtitle">
+              Send bug reports, feature requests, or workflow notes directly to the T-HUB team at any time.
+              Only Super Admins can view and review submitted feedback.
+            </p>
+          </div>
+
+          <div class="fb-topbar-actions">
+            <div id="fbModeTabs" class="fb-mode-tabs" role="tablist" aria-label="Feedback views" hidden>
+              <button
+                type="button"
+                id="fbTabSubmit"
+                class="fb-mode-btn is-active"
+                role="tab"
+                aria-selected="true"
+                data-fb-mode="submit"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                <span>Submit Feedback</span>
+              </button>
+              <button
+                type="button"
+                id="fbTabInbox"
+                class="fb-mode-btn"
+                role="tab"
+                aria-selected="false"
+                data-fb-mode="inbox"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-inbox" aria-hidden="true"></i>
+                <span>Super Admin Inbox</span>
+                <span id="fbInboxBadge" class="fb-inbox-badge" hidden>0</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="refreshFeedbackBtn"
+              class="page-refresh-button"
+              aria-label="Refresh feedback page"
+              title="Refresh feedback page"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
+
+            <button
+              type="button"
+              id="feedbackBackBtn"
+              class="fb-back-btn"
+              data-nav="settings.html"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span id="feedbackBackLabel">Back</span>
+            </button>
+          </div>
+        </header>
+
+        <section id="fbStandardOverview" class="fb-kpis" aria-label="Feedback channel guarantees">
+          <article class="fb-kpi-card fb-kpi-card--blue">
+            <div class="fb-kpi-head">
+              <span>Channel Availability</span>
+              <span class="fb-kpi-icon is-blue" aria-hidden="true">
+                <i class="fa-solid fa-unlock"></i>
+              </span>
+            </div>
+            <strong>Open Anytime</strong>
+            <p>Active even if school status is locked or trial/plan expired.</p>
+          </article>
+
+          <article class="fb-kpi-card fb-kpi-card--teal">
+            <div class="fb-kpi-head">
+              <span>Submission Visibility</span>
+              <span class="fb-kpi-icon is-teal" aria-hidden="true">
+                <i class="fa-solid fa-user-shield"></i>
+              </span>
+            </div>
+            <strong>Super Admin Only</strong>
+            <p>Protected by row-level security; other staff and schools cannot view.</p>
+          </article>
+
+          <article class="fb-kpi-card fb-kpi-card--indigo">
+            <div class="fb-kpi-head">
+              <span>Account Scope</span>
+              <span class="fb-kpi-icon is-indigo" aria-hidden="true">
+                <i class="fa-solid fa-school"></i>
+              </span>
+            </div>
+            <strong id="fbContextKpiValue">Verifying…</strong>
+            <p id="fbContextKpiSub">Loading account details</p>
+          </article>
+        </section>
+
+        <section id="fbAdminKpis" class="fb-kpis fb-kpis--admin" aria-label="Super admin feedback summary" hidden>
+          <article class="fb-kpi-card fb-kpi-card--blue">
+            <div class="fb-kpi-head">
+              <span>Total Feedback</span>
+              <span class="fb-kpi-icon is-blue" aria-hidden="true">
+                <i class="fa-solid fa-comments"></i>
+              </span>
+            </div>
+            <strong id="fbKpiTotal">--</strong>
+            <p id="fbKpiTotalSub">All recorded submissions</p>
+          </article>
+
+          <article class="fb-kpi-card fb-kpi-card--amber">
+            <div class="fb-kpi-head">
+              <span>New / Pending</span>
+              <span class="fb-kpi-icon is-amber" aria-hidden="true">
+                <i class="fa-solid fa-sparkles"></i>
+              </span>
+            </div>
+            <strong id="fbKpiNew">--</strong>
+            <p id="fbKpiNewSub">Awaiting initial review</p>
+          </article>
+
+          <article class="fb-kpi-card fb-kpi-card--indigo">
+            <div class="fb-kpi-head">
+              <span>In Review &amp; Planned</span>
+              <span class="fb-kpi-icon is-indigo" aria-hidden="true">
+                <i class="fa-solid fa-list-check"></i>
+              </span>
+            </div>
+            <strong id="fbKpiActive">--</strong>
+            <p id="fbKpiActiveSub">Active investigation or roadmap</p>
+          </article>
+
+          <article class="fb-kpi-card fb-kpi-card--green">
+            <div class="fb-kpi-head">
+              <span>Resolved &amp; Closed</span>
+              <span class="fb-kpi-icon is-green" aria-hidden="true">
+                <i class="fa-solid fa-circle-check"></i>
+              </span>
+            </div>
+            <strong id="fbKpiResolved">--</strong>
+            <p id="fbKpiResolvedSub">Completed feedback items</p>
+          </article>
+        </section>
+
+        <section id="fbSubmitSection" class="fb-workspace-grid" aria-label="Submit platform feedback">
+          <div class="fb-card fb-composer-card">
+            <div class="fb-card-header">
+              <div>
+                <h2>Send Feedback to T-HUB</h2>
+                <p>Report an issue, suggest a workflow improvement, or ask the platform team a question.</p>
+              </div>
+              <span class="fb-lock-pill">
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                Private Inbox
+              </span>
+            </div>
+
+            <div
+              id="feedbackFormAlert"
+              class="fb-alert"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></div>
+
+            <form id="feedbackForm" novalidate>
+              <input id="fbCategoryInput" type="hidden" value="general" />
+              <input id="fbPriorityInput" type="hidden" value="normal" />
+              <input id="fbRatingInput" type="hidden" value="" />
+
+              <div class="fb-field-block">
+                <span class="fb-label">Category *</span>
+                <div id="fbCategoryPills" class="fb-pill-grid" role="group" aria-label="Feedback category">
+                  <button type="button" class="fb-choice-pill" data-fb-category="bug" data-no-auto-icon="true">
+                    <i class="fa-solid fa-bug" aria-hidden="true"></i>
+                    <span>Bug Report</span>
+                  </button>
+                  <button type="button" class="fb-choice-pill" data-fb-category="feature" data-no-auto-icon="true">
+                    <i class="fa-solid fa-lightbulb" aria-hidden="true"></i>
+                    <span>Feature Idea</span>
+                  </button>
+                  <button type="button" class="fb-choice-pill" data-fb-category="ui_ux" data-no-auto-icon="true">
+                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                    <span>Design &amp; UX</span>
+                  </button>
+                  <button type="button" class="fb-choice-pill" data-fb-category="performance" data-no-auto-icon="true">
+                    <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+                    <span>Speed / Performance</span>
+                  </button>
+                  <button type="button" class="fb-choice-pill" data-fb-category="question" data-no-auto-icon="true">
+                    <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+                    <span>Question / Help</span>
+                  </button>
+                  <button type="button" class="fb-choice-pill is-active" data-fb-category="general" data-no-auto-icon="true">
+                    <i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
+                    <span>General</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="fb-two-col">
+                <div class="fb-field-block">
+                  <label class="fb-label" for="fbPageArea">Page / Module</label>
+                  <select id="fbPageArea" class="fb-select">
+                    <option value="General / Whole Platform">General / Whole Platform</option>
+                    <option value="Dashboard">Dashboard</option>
+                    <option value="Front Desk">Front Desk</option>
+                    <option value="Students">Students</option>
+                    <option value="Parent Invitations">Parent Invitations</option>
+                    <option value="Parent Messages">Parent Messages</option>
+                    <option value="Teachers">Teachers</option>
+                    <option value="Academics">Academics</option>
+                    <option value="Enrollment">Enrollment</option>
+                    <option value="Teacher Assignment">Teacher Assignment</option>
+                    <option value="Timetable">Timetable</option>
+                    <option value="Attendance">Attendance</option>
+                    <option value="Grades">Grades</option>
+                    <option value="Finance &amp; Fee Structures">Finance &amp; Fee Structures</option>
+                    <option value="Library &amp; Books">Library &amp; Books</option>
+                    <option value="Reports &amp; Report Cards">Reports &amp; Report Cards</option>
+                    <option value="Settings &amp; System Users">Settings &amp; System Users</option>
+                    <option value="Subscription &amp; Billing">Subscription &amp; Billing</option>
+                    <option value="Login &amp; Account Access">Login &amp; Account Access</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div class="fb-field-block">
+                  <span class="fb-label">Urgency / Priority</span>
+                  <div id="fbPriorityPills" class="fb-priority-row" role="group" aria-label="Feedback priority">
+                    <button type="button" class="fb-priority-pill" data-fb-priority="low" data-no-auto-icon="true">Low</button>
+                    <button type="button" class="fb-priority-pill is-active" data-fb-priority="normal" data-no-auto-icon="true">Normal</button>
+                    <button type="button" class="fb-priority-pill" data-fb-priority="high" data-no-auto-icon="true">High</button>
+                    <button type="button" class="fb-priority-pill" data-fb-priority="urgent" data-no-auto-icon="true">Urgent</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="fb-field-block">
+                <div class="fb-label-row">
+                  <span class="fb-label">Overall Experience Rating (Optional)</span>
+                  <span id="fbRatingText" class="fb-rating-text">Not rated</span>
+                </div>
+                <div id="fbRatingPills" class="fb-rating-row" role="group" aria-label="Experience rating from 1 to 5 stars">
+                  <button type="button" class="fb-star-btn" data-fb-rating="1" aria-label="1 star - Needs major work" data-no-auto-icon="true">
+                    <i class="fa-solid fa-star" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="fb-star-btn" data-fb-rating="2" aria-label="2 stars - Below expectations" data-no-auto-icon="true">
+                    <i class="fa-solid fa-star" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="fb-star-btn" data-fb-rating="3" aria-label="3 stars - Good overall" data-no-auto-icon="true">
+                    <i class="fa-solid fa-star" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="fb-star-btn" data-fb-rating="4" aria-label="4 stars - Very good" data-no-auto-icon="true">
+                    <i class="fa-solid fa-star" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="fb-star-btn" data-fb-rating="5" aria-label="5 stars - Excellent" data-no-auto-icon="true">
+                    <i class="fa-solid fa-star" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" id="fbClearRatingBtn" class="fb-clear-rating-btn" data-no-auto-icon="true" hidden>
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              <div class="fb-field-block">
+                <div class="fb-label-row">
+                  <label class="fb-label" for="fbSubject">Subject *</label>
+                  <span id="fbSubjectCount" class="fb-char-count">0 / 160</span>
+                </div>
+                <input
+                  id="fbSubject"
+                  type="text"
+                  class="fb-input"
+                  maxlength="160"
+                  placeholder="Short summary (e.g., Grade sheet export takes long or suggest SMS alerts)"
+                  required
+                />
+              </div>
+
+              <div class="fb-field-block">
+                <div class="fb-label-row">
+                  <label class="fb-label" for="fbMessage">Details *</label>
+                  <span id="fbMessageCount" class="fb-char-count">0 / 4000</span>
+                </div>
+                <textarea
+                  id="fbMessage"
+                  class="fb-textarea"
+                  rows="6"
+                  maxlength="4000"
+                  placeholder="Describe what happened, what you expected, steps to reproduce, or how a feature should work..."
+                  required
+                ></textarea>
+              </div>
+
+              <div class="fb-form-footer">
+                <button
+                  type="button"
+                  id="fbResetBtn"
+                  class="fb-btn fb-btn--secondary"
+                  data-no-auto-icon="true"
+                >
+                  <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                  <span>Reset</span>
+                </button>
+                <button
+                  type="submit"
+                  id="fbSubmitBtn"
+                  class="fb-btn fb-btn--primary"
+                  data-no-auto-icon="true"
+                >
+                  <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                  <span>Submit Feedback</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <aside class="fb-side-stack" aria-label="Sender context and privacy">
+            <div class="fb-card fb-context-card">
+              <h3>
+                <i class="fa-solid fa-id-badge" aria-hidden="true"></i>
+                Attached Sender Context
+              </h3>
+              <p class="fb-card-sub">Automatically attached so the Super Admin knows which school or account needs follow-up.</p>
+              <dl class="fb-meta-list">
+                <div>
+                  <dt>Sender</dt>
+                  <dd id="fbCtxName">Loading…</dd>
+                </div>
+                <div>
+                  <dt>Email</dt>
+                  <dd id="fbCtxEmail">—</dd>
+                </div>
+                <div>
+                  <dt>Role</dt>
+                  <dd id="fbCtxRole">—</dd>
+                </div>
+                <div>
+                  <dt>School</dt>
+                  <dd id="fbCtxSchool">Not linked to a school</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="fb-card fb-privacy-card">
+              <h3>
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                Super Admin-Only Visibility
+              </h3>
+              <ul class="fb-tip-list">
+                <li>
+                  <i class="fa-solid fa-check" aria-hidden="true"></i>
+                  <span>Submission stays open even if your school account is inactive or your subscription expired.</span>
+                </li>
+                <li>
+                  <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                  <span>Database read policies block all staff and school admins from viewing any feedback table rows.</span>
+                </li>
+                <li>
+                  <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                  <span>Only verified platform Super Admins can read, filter, and triage submissions.</span>
+                </li>
+              </ul>
+            </div>
+
+            <div id="fbSessionHistoryCard" class="fb-card fb-session-card" hidden>
+              <div class="fb-session-head">
+                <h3>
+                  <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                  Sent This Session
+                </h3>
+                <span id="fbSessionCountPill" class="fb-mini-pill">0</span>
+              </div>
+              <p class="fb-card-sub">Local receipt of feedback you submitted during this browser session.</p>
+              <ul id="fbSessionHistoryList" class="fb-session-list"></ul>
+            </div>
+          </aside>
+        </section>
+
+        <section id="fbInboxSection" class="fb-inbox-section" aria-label="Super admin feedback inbox" hidden>
+          <div class="fb-card fb-controls-card">
+            <div class="fb-quick-status-row" aria-label="Filter by status">
+              <span class="fb-quick-label">Status Queue</span>
+              <div id="fbStatusChips" class="fb-chip-list">
+                <button type="button" class="fb-chip is-active" data-fb-status-chip="" data-no-auto-icon="true">All</button>
+                <button type="button" class="fb-chip" data-fb-status-chip="new" data-no-auto-icon="true">New</button>
+                <button type="button" class="fb-chip" data-fb-status-chip="in_review" data-no-auto-icon="true">In Review</button>
+                <button type="button" class="fb-chip" data-fb-status-chip="planned" data-no-auto-icon="true">Planned</button>
+                <button type="button" class="fb-chip" data-fb-status-chip="resolved" data-no-auto-icon="true">Resolved</button>
+                <button type="button" class="fb-chip" data-fb-status-chip="closed" data-no-auto-icon="true">Closed</button>
+              </div>
+            </div>
+
+            <div class="fb-admin-toolbar">
+              <label class="fb-filter fb-filter--search">
+                <span>Search submissions</span>
+                <div class="fb-input-icon">
+                  <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                  <input
+                    id="fbAdminSearch"
+                    type="search"
+                    placeholder="Search subject, message, sender, email, or school…"
+                  />
+                </div>
+              </label>
+
+              <label class="fb-filter">
+                <span>Category</span>
+                <select id="fbFilterCategory">
+                  <option value="">All categories</option>
+                  <option value="bug">Bug Report</option>
+                  <option value="feature">Feature Idea</option>
+                  <option value="ui_ux">Design &amp; UX</option>
+                  <option value="performance">Speed / Performance</option>
+                  <option value="question">Question / Help</option>
+                  <option value="general">General</option>
+                </select>
+              </label>
+
+              <label class="fb-filter">
+                <span>Priority</span>
+                <select id="fbFilterPriority">
+                  <option value="">All priorities</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="high">High</option>
+                  <option value="normal">Normal</option>
+                  <option value="low">Low</option>
+                </select>
+              </label>
+
+              <div class="fb-toolbar-actions">
+                <button
+                  type="button"
+                  id="fbClearFiltersBtn"
+                  class="fb-btn fb-btn--secondary"
+                  data-no-auto-icon="true"
+                >
+                  <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                  <span>Clear</span>
+                </button>
+                <button
+                  type="button"
+                  id="fbExportCsvBtn"
+                  class="fb-btn fb-btn--primary"
+                  data-no-auto-icon="true"
+                  disabled
+                >
+                  <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="fb-card fb-table-card">
+            <div class="fb-table-header">
+              <div class="fb-table-title-wrap">
+                <h2>Super Admin Feedback Queue</h2>
+                <span id="fbShowingPill" class="fb-mini-pill">0 matching</span>
+              </div>
+              <span class="fb-super-tag">
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                Super Admin View Verified
+              </span>
+            </div>
+
+            <div class="fb-table-scroll">
+              <table class="fb-table">
+                <thead>
+                  <tr>
+                    <th>Submitted</th>
+                    <th>Sender &amp; School</th>
+                    <th>Category &amp; Area</th>
+                    <th>Priority &amp; Rating</th>
+                    <th>Feedback Summary</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="feedbackTableBody">
+                  <tr>
+                    <td colspan="7" class="fb-table-empty">Loading feedback submissions…</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="fb-pagination">
+              <span id="fbPageSummary" aria-live="polite">0 records</span>
+              <div class="fb-page-buttons">
+                <button type="button" id="fbPrevPageBtn" class="fb-page-btn" data-no-auto-icon="true" disabled>
+                  <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                  <span>Previous</span>
+                </button>
+                <button type="button" id="fbNextPageBtn" class="fb-page-btn" data-no-auto-icon="true" disabled>
+                  <span>Next</span>
+                  <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </button>
+              </div>
+            </footer>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div
+      id="feedbackDetailModal"
+      class="fb-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="fbModalTitle"
+      hidden
+    >
+      <div class="fb-modal-card">
+        <div class="fb-modal-header">
+          <div>
+            <h2 id="fbModalTitle">Feedback Details &amp; Triage</h2>
+            <p id="fbModalSubtitle" class="fb-modal-subtitle">Inspect submission and update platform status</p>
+          </div>
+          <button
+            type="button"
+            id="fbModalCloseBtn"
+            class="fb-modal-close"
+            aria-label="Close modal"
+            data-no-auto-icon="true"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div id="fbModalMeta" class="fb-modal-meta"></div>
+
+        <div class="fb-modal-message-box">
+          <span class="fb-label">Submitted Message</span>
+          <div id="fbModalMessage" class="fb-modal-message"></div>
+        </div>
+
+        <form id="fbTriageForm" class="fb-triage-form" novalidate>
+          <div class="fb-two-col">
+            <div class="fb-field-block">
+              <label class="fb-label" for="fbModalStatusSelect">Status</label>
+              <select id="fbModalStatusSelect" class="fb-select">
+                <option value="new">New</option>
+                <option value="in_review">In Review</option>
+                <option value="planned">Planned</option>
+                <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+            <div class="fb-field-block">
+              <span class="fb-label">Last Reviewed</span>
+              <div id="fbModalReviewedAt" class="fb-readonly-box">Not yet reviewed</div>
+            </div>
+          </div>
+
+          <div class="fb-field-block">
+            <label class="fb-label" for="fbModalAdminNotes">Super Admin Internal Notes</label>
+            <textarea
+              id="fbModalAdminNotes"
+              class="fb-textarea"
+              rows="3"
+              maxlength="2000"
+              placeholder="Internal triage notes, fix release version, or resolution summary…"
+            ></textarea>
+          </div>
+
+          <div class="fb-modal-footer">
+            <button
+              type="button"
+              id="fbModalDeleteBtn"
+              class="fb-btn fb-btn--danger"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+              <span>Delete</span>
+            </button>
+            <div class="fb-modal-footer-right">
+              <button
+                type="button"
+                id="fbModalCancelBtn"
+                class="fb-btn fb-btn--secondary"
+                data-no-auto-icon="true"
+              >
+                <span>Close</span>
+              </button>
+              <button
+                type="submit"
+                id="fbModalSaveBtn"
+                class="fb-btn fb-btn--primary"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                <span>Save Triage</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <dialog id="feedbackDeleteDialog" class="fb-confirm-dialog" aria-labelledby="fbDeleteDialogTitle">
+      <div class="fb-confirm-card">
+        <div class="fb-confirm-head">
+          <span class="fb-confirm-icon" aria-hidden="true">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </span>
+          <div>
+            <h3 id="fbDeleteDialogTitle">Delete Feedback Entry?</h3>
+            <p id="fbDeleteDialogMessage">This permanently removes the selected feedback entry from the database.</p>
+          </div>
+        </div>
+        <div class="fb-confirm-actions">
+          <button
+            type="button"
+            id="fbDeleteCancelBtn"
+            class="fb-btn fb-btn--secondary"
+            data-no-auto-icon="true"
+          >
+            <span>Cancel</span>
+          </button>
+          <button
+            type="button"
+            id="fbDeleteConfirmBtn"
+            class="fb-btn fb-btn--danger"
+            data-no-auto-icon="true"
+          >
+            <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+            <span>Delete Entry</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/feedback.js"></script>
+    <script src="/js/app-icons.js"></script>
+  </body>
+</html>

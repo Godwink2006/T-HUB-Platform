@@ -1,20 +1,18 @@
 <!doctype html>
 <html lang="en">
   <head>
-       <meta
+    <meta
       http-equiv="Cache-Control"
       content="no-cache, no-store, must-revalidate"
     />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0"
-    />
-    <title>Invite a Parent | T-HUB</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parent Invitations - High School Management System</title>
     <link rel="stylesheet" href="/css/parent-portal.css" />
     <link rel="stylesheet" href="/css/utils.css" />
+    <link rel="stylesheet" href="/css/parent-invitations.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -25,255 +23,603 @@
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-        <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/apple-touch-icon.png"
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
   <body class="parent-portal parent-invitation-page">
-    <header class="parent-invitation-page-header">
-      <div class="parent-invitation-header-copy">
-        <p class="parent-eyebrow">Family portal setup</p>
-        <h1>Parent invitations</h1>
-        <p>Invite guardians, save offline contacts, and manage family access.</p>
-      </div>
-      <div class="parent-header-actions">
-        <button id="refreshParentInvitationsBtn" class="page-refresh-button" type="button" aria-label="Refresh parent invitations" title="Refresh parent invitations">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-        </button>
-        <a class="parent-signout" href="students.html"
-          ><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a
-        >
-      </div>
-    </header>
-    <main class="parent-main parent-form-main">
-      <div class="parent-invite-actions" aria-label="Add parent information">
-        <button class="parent-add-card" type="button" data-open-parent-action="parentInviteDialog">
-          <span class="parent-add-card-icon"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></span>
-          <span><strong>Invite a parent</strong><small>Send an email invitation to a parent or guardian.</small></span>
-          <i class="fa-solid fa-arrow-right parent-add-card-arrow" aria-hidden="true"></i>
-        </button>
-        <button class="parent-add-card" type="button" data-open-parent-action="offlineParentDialog">
-          <span class="parent-add-card-icon"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span>
-          <span><strong>Add an offline contact</strong><small>Save contact details for families without portal access.</small></span>
-          <i class="fa-solid fa-arrow-right parent-add-card-arrow" aria-hidden="true"></i>
-        </button>
-      </div>
-
-      <dialog id="parentInviteDialog" class="parent-action-dialog" aria-labelledby="parentInviteDialogTitle">
-        <section class="parent-action-dialog-card">
-          <header class="parent-action-dialog-header">
-            <div><p class="parent-eyebrow">Family portal setup</p><h2 id="parentInviteDialogTitle">Invite a parent</h2><p>They’ll receive an email to set up their account and view this student.</p></div>
-            <button class="parent-action-close" type="button" data-close-parent-action aria-label="Close invitation form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-          </header>
-      <form id="parentInviteForm" class="parent-form" novalidate>
-        <label for="parentStudentSearch">Search students</label>
-        <input
-          id="parentStudentSearch"
-          type="search"
-          autocomplete="off"
-          placeholder="Search by student name or ID"
-          aria-describedby="parentStudentSearchHint"
-        />
-        <small id="parentStudentSearchHint" class="parent-form-hint"
-          >Type a name or student ID to find them.</small
-        >
-        <label for="parentStudentSelect">Student</label>
-        <select id="parentStudentSelect" name="student_id" required>
-          <option value="">Loading students…</option>
-        </select>
-        <label for="parentFullName">Parent or guardian name</label>
-        <input
-          id="parentFullName"
-          name="full_name"
-          autocomplete="name"
-          maxlength="120"
-          required
-        />
-        <label for="parentEmail">Email address</label>
-        <input
-          id="parentEmail"
-          name="email"
-          type="email"
-          autocomplete="email"
-          maxlength="254"
-          required
-        />
-
-        <label for="parentPhone">Phone number (Optional)</label>
-<input
-  id="parentPhone"
-  name="phone"
-  type="tel"
-  autocomplete="tel"
-  placeholder="+1234567890"
-  maxlength="20"
-/>
-
-        <label for="parentRelationship">Relationship</label>
-        <select id="parentRelationship" name="relationship">
-          <option>Parent</option>
-        </select>
-        <div
-          id="parentInviteMessage"
-          class="parent-form-message"
-          role="status"
-          aria-live="polite"
-        ></div>
-        <div class="parent-action-form-actions">
-          <button class="parent-modal-cancel" type="button" data-close-parent-action>Cancel</button>
-          <button id="sendParentInvite" class="parent-primary-button" type="submit">
-            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send invitation
-          </button>
-        </div>
-      </form>
-        </section>
-      </dialog>
-
-      <dialog id="offlineParentDialog" class="parent-action-dialog" aria-labelledby="offlineParentTitle">
-        <section class="parent-action-dialog-card">
-          <header class="parent-action-dialog-header">
-            <div><p class="parent-eyebrow">No email or smartphone</p><h2 id="offlineParentTitle">Add offline parent contact</h2><p>Save guardian details for families who cannot use the Parent Portal.</p></div>
-            <button class="parent-action-close" type="button" data-close-parent-action aria-label="Close offline contact form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-          </header>
-      <form id="offlineParentForm" class="parent-form" aria-labelledby="offlineParentTitle">
-        <label for="offlineParentStudentSearch">Search students</label>
-        <input
-          id="offlineParentStudentSearch"
-          type="search"
-          autocomplete="off"
-          placeholder="Search by student name or ID"
-          aria-describedby="offlineParentStudentSearchHint"
-        />
-        <small id="offlineParentStudentSearchHint" class="parent-form-hint">Type a name or student ID to find the student.</small>
-        <label for="offlineParentStudentSelect">Student</label>
-        <select id="offlineParentStudentSelect" name="student_id" required>
-          <option value="">Loading students…</option>
-        </select>
-
-        <label for="offlineParentName">Parent / Guardian full name</label>
-        <input
-          id="offlineParentName"
-          name="full_name"
-          type="text"
-          maxlength="120"
-          required
-        />
-
-        <label for="offlineParentPhone">Phone number</label>
-        <input
-          id="offlineParentPhone"
-          name="phone"
-          type="tel"
-          placeholder="0770123456"
-          maxlength="30"
-          required
-        />
-
-        <label for="offlineParentRelationship">Relationship</label>
-        <select id="offlineParentRelationship" name="relationship">
-          <option value="Parent">Parent</option>
-          <option value="Guardian">Guardian</option>
-          <option value="Other">Other</option>
-        </select>
-
-        <label for="offlineParentAddress">Address (Optional)</label>
-        <input
-          id="offlineParentAddress"
-          name="address"
-          type="text"
-          maxlength="200"
-          placeholder="Community or street address"
-        />
-
-        <label for="offlineParentNotes">Notes (Optional)</label>
-        <input
-          id="offlineParentNotes"
-          name="notes"
-          type="text"
-          maxlength="250"
-          placeholder="e.g. Prefers phone call, no smartphone"
-        />
-
-        <div
-          id="offlineParentMessage"
-          class="parent-form-message"
-          role="status"
-          aria-live="polite"
-        ></div>
-        <div class="parent-action-form-actions">
-          <button class="parent-modal-cancel" type="button" data-close-parent-action>Cancel</button>
-          <button id="saveOfflineParentBtn" class="parent-primary-button" type="submit">
-            <i class="fa-solid fa-address-book" aria-hidden="true"></i> Save contact
-          </button>
-        </div>
-      </form>
-        </section>
-      </dialog>
-
-      <div class="parent-invite-columns parent-invite-lists-row">
-      <section class="parent-form parent-linked-parents" aria-labelledby="linkedParentsTitle">
-        <div class="section-heading">
-          <div>
-            <p class="parent-eyebrow">Current links</p>
-            <h2 id="linkedParentsTitle">Linked parents</h2>
-            <p>Remove a parent's access to a student from your school.</p>
+    <div class="pi-shell">
+      <header class="pi-topbar">
+        <div class="pi-topbar-left">
+          <div class="pi-title-row">
+            <span class="pi-title-icon" aria-hidden="true">
+              <i class="fa-solid fa-user-group"></i>
+            </span>
+            <div>
+              <div class="pi-title-chips">
+                <h1>Parent Invitations</h1>
+                <span id="piRoleChip" class="pi-chip pi-chip--role" hidden>Staff</span>
+                <span id="piTotalFamiliesChip" class="pi-chip pi-chip--count" hidden>0 families covered</span>
+              </div>
+              <p>
+                Invite guardians to the Parent Portal, manage offline contacts, and monitor student family coverage.
+              </p>
+            </div>
           </div>
         </div>
-        <label class="parent-link-search-label" for="parentLinkSearch">Search linked parents</label>
-        <input id="parentLinkSearch" class="parent-link-search" type="search" placeholder="Search by parent, email, student, or student ID" autocomplete="off" />
-        <div id="parentLinksList" class="parent-links-list" aria-live="polite" aria-busy="true">
-          <p class="parent-state">Loading parent links…</p>
-        </div>
-        <div class="parent-links-pagination">
-          <button id="nextParentLinksPage" type="button" hidden>Next</button>
-        </div>
-      </section>
 
-      <section class="parent-form parent-linked-parents" aria-labelledby="offlineContactsListTitle">
-        <div class="section-heading">
-          <div>
-            <p class="parent-eyebrow">Offline directory</p>
-            <h2 id="offlineContactsListTitle">Saved offline contacts</h2>
-            <p>Parents and guardians without portal accounts.</p>
+        <div class="parent-header-actions pi-topbar-actions">
+          <button
+            id="refreshParentInvitationsBtn"
+            class="page-refresh-button"
+            type="button"
+            aria-label="Refresh parent invitations"
+            title="Refresh parent invitations"
+          >
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+          <a class="parent-signout pi-back-btn" href="students.html">
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            <span>Back</span>
+          </a>
+        </div>
+      </header>
+
+      <main class="parent-main parent-form-main">
+        <div
+          id="parentAccessAlert"
+          class="pi-access-banner"
+          role="alert"
+          hidden
+        ></div>
+
+        <section class="pi-kpis" aria-label="Parent invitation coverage overview">
+          <article class="pi-kpi-card pi-kpi-card--blue">
+            <div class="pi-kpi-head">
+              <span>Portal Linked</span>
+              <span class="pi-kpi-icon is-blue" aria-hidden="true">
+                <i class="fa-solid fa-link"></i>
+              </span>
+            </div>
+            <strong id="piKpiLinked">--</strong>
+            <small id="piKpiLinkedSub">Active student-parent portal links</small>
+          </article>
+
+          <article class="pi-kpi-card pi-kpi-card--emerald">
+            <div class="pi-kpi-head">
+              <span>Offline Contacts</span>
+              <span class="pi-kpi-icon is-emerald" aria-hidden="true">
+                <i class="fa-solid fa-address-book"></i>
+              </span>
+            </div>
+            <strong id="piKpiOffline">--</strong>
+            <small id="piKpiOfflineSub">Guardians without portal login</small>
+          </article>
+
+          <article class="pi-kpi-card pi-kpi-card--violet">
+            <div class="pi-kpi-head">
+              <span>Family Coverage</span>
+              <span class="pi-kpi-icon is-violet" aria-hidden="true">
+                <i class="fa-solid fa-shield-halved"></i>
+              </span>
+            </div>
+            <strong id="piKpiCovered">--</strong>
+            <small id="piKpiCoveredSub">Students with at least one contact</small>
+          </article>
+
+          <article id="piKpiMissingCard" class="pi-kpi-card pi-kpi-card--amber">
+            <div class="pi-kpi-head">
+              <span>Needs Contact</span>
+              <span class="pi-kpi-icon is-amber" aria-hidden="true">
+                <i class="fa-solid fa-user-clock"></i>
+              </span>
+            </div>
+            <strong id="piKpiMissing">--</strong>
+            <small id="piKpiMissingSub">Students missing link or phone record</small>
+          </article>
+        </section>
+
+        <section class="parent-invite-actions" aria-label="Add parent information">
+          <button
+            class="parent-add-card pi-action-card--portal"
+            type="button"
+            data-open-parent-action="parentInviteDialog"
+            data-no-auto-icon="true"
+          >
+            <span class="parent-add-card-icon" aria-hidden="true">
+              <i class="fa-solid fa-paper-plane"></i>
+            </span>
+            <span class="pi-add-card-copy">
+              <span class="pi-add-card-title-row">
+                <strong>Invite a parent</strong>
+                <span class="pi-badge pi-badge--blue">Email Portal Invite</span>
+              </span>
+              <small>Send an email setup link so guardians can check grades, attendance, and fee balances.</small>
+            </span>
+            <i class="fa-solid fa-arrow-right parent-add-card-arrow" aria-hidden="true"></i>
+          </button>
+
+          <button
+            class="parent-add-card pi-action-card--offline"
+            type="button"
+            data-open-parent-action="offlineParentDialog"
+            data-no-auto-icon="true"
+          >
+            <span class="parent-add-card-icon is-emerald" aria-hidden="true">
+              <i class="fa-solid fa-address-book"></i>
+            </span>
+            <span class="pi-add-card-copy">
+              <span class="pi-add-card-title-row">
+                <strong>Add an offline contact</strong>
+                <span class="pi-badge pi-badge--emerald">Phone Directory</span>
+              </span>
+              <small>Save phone numbers, community addresses, and notes for families without email access.</small>
+            </span>
+            <i class="fa-solid fa-arrow-right parent-add-card-arrow" aria-hidden="true"></i>
+          </button>
+        </section>
+
+        <section class="pi-toolbar" aria-label="Filter parent directories">
+          <div class="pi-view-tabs" role="tablist" aria-label="Directory view">
+            <button
+              type="button"
+              class="pi-tab-btn is-active"
+              role="tab"
+              aria-selected="true"
+              data-pi-view="all"
+              data-no-auto-icon="true"
+            >
+              All Lists
+            </button>
+            <button
+              type="button"
+              class="pi-tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-pi-view="linked"
+              data-no-auto-icon="true"
+            >
+              Linked Parents
+            </button>
+            <button
+              type="button"
+              class="pi-tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-pi-view="offline"
+              data-no-auto-icon="true"
+            >
+              Offline Contacts
+            </button>
           </div>
+
+          <div class="pi-toolbar-right">
+            <span id="piCoveragePill" class="pi-coverage-pill" hidden>0 missing contact</span>
+            <select id="piRelationshipFilter" aria-label="Filter by relationship">
+              <option value="">All Relationships</option>
+              <option value="Parent">Parent</option>
+              <option value="Guardian">Guardian</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </section>
+
+        <div id="piDirectoryColumns" class="parent-invite-columns parent-invite-lists-row">
+          <section
+            id="piLinkedSection"
+            class="parent-form parent-linked-parents pi-directory-card"
+            aria-labelledby="linkedParentsTitle"
+          >
+            <div class="section-heading pi-section-heading">
+              <div>
+                <p class="parent-eyebrow">Portal access</p>
+                <div class="pi-section-title-row">
+                  <h2 id="linkedParentsTitle">Linked parents</h2>
+                  <span id="piLinkedCountBadge" class="pi-count-badge">0</span>
+                </div>
+                <p>Manage active parent portal links and revoke student access when needed.</p>
+              </div>
+            </div>
+
+            <div class="pi-search-field">
+              <label class="parent-link-search-label" for="parentLinkSearch">Search linked parents</label>
+              <div class="pi-search-wrap">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input
+                  id="parentLinkSearch"
+                  class="parent-link-search"
+                  type="search"
+                  placeholder="Search by parent, email, student, or student ID..."
+                  autocomplete="off"
+                />
+              </div>
+            </div>
+
+            <div
+              id="parentLinksList"
+              class="parent-links-list"
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <p class="parent-state">Loading parent links…</p>
+            </div>
+
+            <div class="parent-links-pagination">
+              <button id="nextParentLinksPage" type="button" data-no-auto-icon="true" hidden>
+                Load more links
+              </button>
+            </div>
+          </section>
+
+          <section
+            id="piOfflineSection"
+            class="parent-form parent-linked-parents pi-directory-card"
+            aria-labelledby="offlineContactsListTitle"
+          >
+            <div class="section-heading pi-section-heading">
+              <div>
+                <p class="parent-eyebrow">Offline directory</p>
+                <div class="pi-section-title-row">
+                  <h2 id="offlineContactsListTitle">Saved offline contacts</h2>
+                  <span id="piOfflineCountBadge" class="pi-count-badge">0</span>
+                </div>
+                <p>Guardian phone numbers and community records for offline outreach.</p>
+              </div>
+            </div>
+
+            <div class="pi-search-field">
+              <label class="parent-link-search-label" for="offlineParentSearch">Search offline contacts</label>
+              <div class="pi-search-wrap">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input
+                  id="offlineParentSearch"
+                  class="parent-link-search"
+                  type="search"
+                  placeholder="Search by parent, phone, student, or student ID..."
+                  autocomplete="off"
+                />
+              </div>
+            </div>
+
+            <div
+              id="offlineParentsList"
+              class="parent-links-list"
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <p class="parent-state">Loading offline contacts…</p>
+            </div>
+
+            <div class="parent-links-pagination">
+              <button id="nextOfflineParentsPage" type="button" data-no-auto-icon="true" hidden>
+                Load more contacts
+              </button>
+            </div>
+          </section>
         </div>
-        <label class="parent-link-search-label" for="offlineParentSearch">Search offline contacts</label>
-        <input
-          id="offlineParentSearch"
-          class="parent-link-search"
-          type="search"
-          placeholder="Search by parent, phone, student, or student ID"
-          autocomplete="off"
-        />
-        <div id="offlineParentsList" class="parent-links-list" aria-live="polite" aria-busy="true">
-          <p class="parent-state">Loading offline contacts…</p>
-        </div>
-        <div class="parent-links-pagination">
-          <button id="nextOfflineParentsPage" type="button" hidden>Next</button>
-        </div>
+      </main>
+    </div>
+
+    <dialog
+      id="parentInviteDialog"
+      class="parent-action-dialog"
+      aria-labelledby="parentInviteDialogTitle"
+    >
+      <section class="parent-action-dialog-card">
+        <header class="parent-action-dialog-header">
+          <div class="pi-dialog-heading">
+            <span class="pi-dialog-icon is-blue" aria-hidden="true">
+              <i class="fa-solid fa-paper-plane"></i>
+            </span>
+            <div>
+              <p class="parent-eyebrow">Family portal setup</p>
+              <h2 id="parentInviteDialogTitle">Invite a parent</h2>
+              <p>They’ll receive an email to set up their account and view this student.</p>
+            </div>
+          </div>
+          <button
+            class="parent-action-close"
+            type="button"
+            data-close-parent-action
+            aria-label="Close invitation form"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <form id="parentInviteForm" class="parent-form" novalidate>
+          <div class="pi-form-student-box">
+            <div class="pi-form-row-head">
+              <label for="parentStudentSearch">Find student</label>
+              <span id="parentStudentCountBadge" class="pi-inline-pill">0 students</span>
+            </div>
+            <div class="pi-search-wrap">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input
+                id="parentStudentSearch"
+                type="search"
+                autocomplete="off"
+                placeholder="Search by student name or ID..."
+                aria-describedby="parentStudentSearchHint"
+              />
+            </div>
+            <div class="pi-student-filter-meta">
+              <small id="parentStudentSearchHint" class="parent-form-hint">
+                Type a name or student ID to narrow the selector.
+              </small>
+              <label class="pi-checkbox-row" for="inviteUncoveredOnly">
+                <input id="inviteUncoveredOnly" type="checkbox" />
+                <span>Uncovered students only</span>
+              </label>
+            </div>
+
+            <label for="parentStudentSelect">Student *</label>
+            <select id="parentStudentSelect" name="student_id" required>
+              <option value="">Loading students…</option>
+            </select>
+          </div>
+
+          <div class="pi-form-grid-2">
+            <div class="pi-field">
+              <label for="parentFullName">Parent or guardian name *</label>
+              <input
+                id="parentFullName"
+                name="full_name"
+                autocomplete="name"
+                maxlength="120"
+                placeholder="e.g. Martha Johnson"
+                required
+              />
+            </div>
+
+            <div class="pi-field">
+              <label for="parentRelationship">Relationship</label>
+              <select id="parentRelationship" name="relationship">
+                <option value="Parent">Parent</option>
+                <option value="Guardian">Guardian</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pi-form-grid-2">
+            <div class="pi-field">
+              <label for="parentEmail">Email address *</label>
+              <input
+                id="parentEmail"
+                name="email"
+                type="email"
+                autocomplete="email"
+                maxlength="254"
+                placeholder="parent@example.com"
+                required
+              />
+            </div>
+
+            <div class="pi-field">
+              <label for="parentPhone">Phone number (Optional)</label>
+              <input
+                id="parentPhone"
+                name="phone"
+                type="tel"
+                autocomplete="tel"
+                placeholder="+231 770 123 456"
+                maxlength="20"
+              />
+            </div>
+          </div>
+
+          <div
+            id="parentInviteMessage"
+            class="parent-form-message"
+            role="status"
+            aria-live="polite"
+          ></div>
+
+          <div class="parent-action-form-actions">
+            <button
+              class="parent-modal-cancel"
+              type="button"
+              data-close-parent-action
+              data-no-auto-icon="true"
+            >
+              Cancel
+            </button>
+            <button id="sendParentInvite" class="parent-primary-button" type="submit">
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+              <span>Send invitation</span>
+            </button>
+          </div>
+        </form>
       </section>
-      </div>
-    </main>
+    </dialog>
+
+    <dialog
+      id="offlineParentDialog"
+      class="parent-action-dialog"
+      aria-labelledby="offlineParentTitle"
+    >
+      <section class="parent-action-dialog-card">
+        <header class="parent-action-dialog-header">
+          <div class="pi-dialog-heading">
+            <span class="pi-dialog-icon is-emerald" aria-hidden="true">
+              <i class="fa-solid fa-address-book"></i>
+            </span>
+            <div>
+              <p class="parent-eyebrow">No email or smartphone</p>
+              <h2 id="offlineParentTitle">Add offline parent contact</h2>
+              <p>Save guardian details for families who cannot use the Parent Portal.</p>
+            </div>
+          </div>
+          <button
+            class="parent-action-close"
+            type="button"
+            data-close-parent-action
+            aria-label="Close offline contact form"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <form id="offlineParentForm" class="parent-form" aria-labelledby="offlineParentTitle">
+          <div class="pi-form-student-box">
+            <div class="pi-form-row-head">
+              <label for="offlineParentStudentSearch">Find student</label>
+              <span id="offlineStudentCountBadge" class="pi-inline-pill">0 students</span>
+            </div>
+            <div class="pi-search-wrap">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input
+                id="offlineParentStudentSearch"
+                type="search"
+                autocomplete="off"
+                placeholder="Search by student name or ID..."
+                aria-describedby="offlineParentStudentSearchHint"
+              />
+            </div>
+            <div class="pi-student-filter-meta">
+              <small id="offlineParentStudentSearchHint" class="parent-form-hint">
+                Type a name or student ID to find the student.
+              </small>
+              <label class="pi-checkbox-row" for="offlineUncoveredOnly">
+                <input id="offlineUncoveredOnly" type="checkbox" />
+                <span>Uncovered students only</span>
+              </label>
+            </div>
+
+            <label for="offlineParentStudentSelect">Student *</label>
+            <select id="offlineParentStudentSelect" name="student_id" required>
+              <option value="">Loading students…</option>
+            </select>
+          </div>
+
+          <div class="pi-form-grid-2">
+            <div class="pi-field">
+              <label for="offlineParentName">Parent / Guardian full name *</label>
+              <input
+                id="offlineParentName"
+                name="full_name"
+                type="text"
+                maxlength="120"
+                placeholder="e.g. Samuel Kolleh"
+                required
+              />
+            </div>
+
+            <div class="pi-field">
+              <label for="offlineParentRelationship">Relationship</label>
+              <select id="offlineParentRelationship" name="relationship">
+                <option value="Parent">Parent</option>
+                <option value="Guardian">Guardian</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pi-form-grid-2">
+            <div class="pi-field">
+              <label for="offlineParentPhone">Phone number *</label>
+              <input
+                id="offlineParentPhone"
+                name="phone"
+                type="tel"
+                placeholder="0770123456"
+                maxlength="30"
+                required
+              />
+            </div>
+
+            <div class="pi-field">
+              <label for="offlineParentAddress">Address (Optional)</label>
+              <input
+                id="offlineParentAddress"
+                name="address"
+                type="text"
+                maxlength="200"
+                placeholder="Community or street address"
+              />
+            </div>
+          </div>
+
+          <div class="pi-field">
+            <label for="offlineParentNotes">Notes (Optional)</label>
+            <input
+              id="offlineParentNotes"
+              name="notes"
+              type="text"
+              maxlength="250"
+              placeholder="e.g. Prefers phone call, no smartphone"
+            />
+          </div>
+
+          <div
+            id="offlineParentMessage"
+            class="parent-form-message"
+            role="status"
+            aria-live="polite"
+          ></div>
+
+          <div class="parent-action-form-actions">
+            <button
+              class="parent-modal-cancel"
+              type="button"
+              data-close-parent-action
+              data-no-auto-icon="true"
+            >
+              Cancel
+            </button>
+            <button id="saveOfflineParentBtn" class="parent-primary-button" type="submit">
+              <i class="fa-solid fa-address-book" aria-hidden="true"></i>
+              <span>Save contact</span>
+            </button>
+          </div>
+        </form>
+      </section>
+    </dialog>
+
     <dialog id="parentUnlinkDialog" class="parent-unlink-dialog" aria-labelledby="parentUnlinkTitle" aria-describedby="parentUnlinkMessage">
       <div class="parent-unlink-dialog-content">
         <span class="parent-unlink-icon" aria-hidden="true"><i class="fa-solid fa-link-slash"></i></span>
         <h2 id="parentUnlinkTitle">Unlink parent?</h2>
         <p id="parentUnlinkMessage"></p>
         <form method="dialog" class="parent-unlink-dialog-actions">
-          <button type="submit" value="cancel" class="parent-unlink-cancel">Cancel</button>
-          <button type="submit" value="confirm" class="parent-unlink-confirm">Unlink parent</button>
+          <button
+            id="parentUnlinkCancelBtn"
+            type="submit"
+            value="cancel"
+            class="parent-unlink-cancel"
+            data-no-auto-icon="true"
+          >
+            Cancel
+          </button>
+          <button
+            id="parentUnlinkConfirmBtn"
+            type="submit"
+            value="confirm"
+            class="parent-unlink-confirm"
+            data-no-auto-icon="true"
+          >
+            Unlink parent
+          </button>
         </form>
       </div>
     </dialog>
+
+    <div id="toastContainer" class="toast-container"></div>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/parent-invitations.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

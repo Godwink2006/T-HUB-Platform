@@ -977,6 +977,32 @@
       ],
     },
     {
+      id: "feedback",
+      category: "settings",
+      title: "Platform Feedback & Support Inbox",
+      path: "Settings → Platform Feedback",
+      href: "feedback.html?from=guide",
+      icon: "fa-comment-dots",
+      roles: ["admin", "accountant", "teacher", "receptionist"],
+      summary:
+        "Always-open feedback composer allowing any signed-in staff user to send bug reports, feature requests, or workflow questions directly to the platform Super Admin team.",
+      prerequisites: "Any signed-in account (stays accessible even if a school is inactive or its subscription/trial expired).",
+      actions: [
+        {
+          name: "Category, Urgency & Rating",
+          desc: "Tag submissions by topic (Bug Report, Feature Idea, Design & UX, Speed / Performance, Question, General), urgency, module, and optional 1–5 star rating.",
+        },
+        {
+          name: "Attached School & Sender Context",
+          desc: "Automatically attaches your name, email, role, and school snapshot so platform Super Admins can diagnose and follow up quickly.",
+        },
+      ],
+      rules: [
+        "Always open for submissions: Feedback inserts are never blocked by inactive school status or expired billing plans.",
+        "Super Admin-only viewing: Database RLS strictly prevents staff, teachers, and school admins from viewing any submitted feedback rows—only verified Super Admins can read and triage the inbox.",
+      ],
+    },
+    {
       id: "troubleshooting",
       category: "settings",
       title: "Common Messages & Troubleshooting Guide",

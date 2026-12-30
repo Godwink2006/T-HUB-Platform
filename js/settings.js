@@ -529,6 +529,32 @@ async function initSettingsPage(options = {}) {
           </div>
         </div>
 
+        <div
+          id="nav-feedback"
+          class="setting-card"
+          data-category="compliance"
+          data-search="feedback bug report feature suggestion support issue super admin"
+        >
+          <div class="set-card-body">
+            <div class="set-card-top">
+              <span class="set-card-icon set-tone--blue" aria-hidden="true">
+                <i class="fa-solid fa-comment-dots"></i>
+              </span>
+              <span class="set-card-badge">Support</span>
+            </div>
+            <h4>Platform Feedback</h4>
+            <p>Submit bug reports or feature requests anytime; submissions stay private for Super Admin review.</p>
+          </div>
+          <div class="set-card-footer">
+            <span class="set-card-meta">
+              <i class="fa-solid fa-lock-open" aria-hidden="true"></i> Always open · Private inbox
+            </span>
+            <button type="button" data-nav="feedback.html?from=settings" class="manage-btn">
+              Open Feedback <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+
         ${
           isAdmin
             ? `

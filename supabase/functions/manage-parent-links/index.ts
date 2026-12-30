@@ -102,6 +102,7 @@ Deno.serve(async (request) => {
       const parentById = new Map(parents.map((parent) => [parent.id, parent]));
       return respond({ success: true, links: (links || []).map((link) => ({
         id: link.id,
+        student_id: link.student_id,
         parent_email: link.parent_email,
         parent_name: parentById.get(link.parent_user_id)?.full_name || "",
         student_name: studentById.get(link.student_id)?.profiles?.full_name || "Student",
