@@ -968,7 +968,7 @@ async function clearCurrentBrowserData() {
 
   dialog.dataset.busy = "true";
   confirmButton.disabled = true;
-  confirmButton.textContent = "Logging out";
+  confirmButton.textContent = "Logging out...";
   if (cancelButton) cancelButton.disabled = true;
 
   try {

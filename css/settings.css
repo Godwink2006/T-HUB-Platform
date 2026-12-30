@@ -496,12 +496,12 @@ body.settings-modal-open {
 }
 
 .clear-data-cancel-btn {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: #0f172a;
+  color: #ffff;
 }
 
 .clear-data-cancel-btn:hover:not(:disabled) {
-  background: #cbd5e1;
+  background: #0f172a;
 }
 
 .clear-data-confirm-btn {

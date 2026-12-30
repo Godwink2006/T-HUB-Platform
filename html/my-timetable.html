@@ -8,20 +8,16 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>My Timetable - High School Management System</title>
-    <link rel="stylesheet" href="/css/my-timetable.css" />
-
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/my-timetable.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -38,30 +34,65 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
-    <div class="timetable-container">
-      <header class="timetable-header">
-        <div class="header-titles">
-          <div class="topbar">
-            <h1 id="timetableTitle">My Timetable</h1>
-            <p id="timetableSubtitle" class="text-muted"></p>
+  <body class="my-timetable-page">
+    <div class="timetable-container mt-shell">
+      <header class="timetable-header mt-topbar">
+        <div class="mt-topbar-left">
+          <div class="mt-title-row">
+            <span class="mt-title-icon" aria-hidden="true">
+              <i class="fa-solid fa-table-cells"></i>
+            </span>
+            <div>
+              <div class="mt-title-chips">
+                <h1 id="timetableTitle">My Timetable</h1>
+                <span id="mtTeacherChip" class="mt-chip mt-chip--role">Teacher</span>
+                <span id="mtTodayChip" class="mt-chip mt-chip--today" hidden>Today</span>
+              </div>
+              <p id="timetableSubtitle" class="text-muted">
+                Your weekly Monday–Friday teaching schedule across assigned classes.
+              </p>
+            </div>
           </div>
+        </div>
 
-          <div class="page-header-actions">
-            <button id="refreshTimetableBtn" class="page-refresh-button" type="button" aria-label="Refresh timetable" title="Refresh timetable">
-              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-            </button>
-            <button
-              type="button"
-              data-nav="academics.html"
-              class="back-academic-settings-btn"
-            >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
-            </button>
-          </div>
+        <div class="page-header-actions mt-topbar-actions">
+          <button
+            id="refreshTimetableBtn"
+            class="page-refresh-button"
+            type="button"
+            aria-label="Refresh timetable"
+            title="Refresh timetable"
+            data-no-auto-icon="true"
+          >
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+
+          <a href="my-assignments.html" class="mt-link-btn">
+            <i class="fa-solid fa-clipboard-user" aria-hidden="true"></i>
+            <span>Assignments</span>
+          </a>
+
+          <button
+            id="printTimetableBtn"
+            type="button"
+            class="mt-print-btn"
+            data-print-page="true"
+            data-no-auto-icon="true"
+          >
+            <i class="fa-solid fa-print" aria-hidden="true"></i>
+            <span>Print</span>
+          </button>
+
+          <button
+            type="button"
+            data-nav="academics.html"
+            class="back-academic-settings-btn mt-back-btn"
+            data-no-auto-icon="true"
+          >
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            <span>Back</span>
+          </button>
         </div>
       </header>
 
@@ -73,45 +104,186 @@
         hidden
       ></div>
 
-      <div id="timetableContent">
-      <div class="topbar-filters">
-        <div>
-          <select id="filterTimetableDays" class="form-control" aria-label="Filter by day">
-            <option value="">All Days</option>
-          </select>
-        </div>
-      </div>
+      <div id="timetableContent" class="mt-content">
+        <section class="mt-kpis" aria-label="Timetable summary">
+          <article class="mt-kpi-card mt-kpi-card--blue">
+            <div class="mt-kpi-head">
+              <span>Weekly Periods</span>
+              <span class="mt-kpi-icon is-blue" aria-hidden="true">
+                <i class="fa-solid fa-clock"></i>
+              </span>
+            </div>
+            <strong id="mtKpiPeriods">--</strong>
+            <small id="mtKpiPeriodsSub">Teaching slots this week</small>
+          </article>
 
-      <div id="classMetaBanner" class="card meta-banner hidden">
-        <div class="meta-item">
-          <i class="fa-solid fa-graduation-cap"></i>
-          <div>
-            <span class="meta-label">Class</span>
-            <strong id="classNameDisplay">--</strong>
-          </div>
-        </div>
-        <div class="meta-item">
-          <i class="fa-solid fa-user-tie"></i>
-          <div>
-            <span class="meta-label">Class Teacher</span>
-            <strong id="classTeacherDisplay">--</strong>
-          </div>
-        </div>
-        <div class="meta-item">
-          <i class="fa-solid fa-mug-hot"></i>
-          <div>
-            <span class="meta-label">Breaks</span>
-            <strong id="classBreaksDisplay">--</strong>
-          </div>
-        </div>
-      </div>
+          <article class="mt-kpi-card mt-kpi-card--teal">
+            <div class="mt-kpi-head">
+              <span>Today's Load</span>
+              <span class="mt-kpi-icon is-teal" aria-hidden="true">
+                <i class="fa-solid fa-calendar-day"></i>
+              </span>
+            </div>
+            <strong id="mtKpiToday">--</strong>
+            <small id="mtKpiTodaySub">Periods scheduled today</small>
+          </article>
 
-      <main class="timetable-cards-grid" id="timetableCardsGrid">
-        <div class="loading-state">
-          <i class="fa-solid fa-spinner fa-spin"></i>
-          <p>Loading schedule cards...</p>
+          <article class="mt-kpi-card mt-kpi-card--indigo">
+            <div class="mt-kpi-head">
+              <span>Classes Taught</span>
+              <span class="mt-kpi-icon is-indigo" aria-hidden="true">
+                <i class="fa-solid fa-school"></i>
+              </span>
+            </div>
+            <strong id="mtKpiClasses">--</strong>
+            <small id="mtKpiClassesSub">Distinct classes in timetable</small>
+          </article>
+
+          <article class="mt-kpi-card mt-kpi-card--amber">
+            <div class="mt-kpi-head">
+              <span>Subjects</span>
+              <span class="mt-kpi-icon is-amber" aria-hidden="true">
+                <i class="fa-solid fa-book-open"></i>
+              </span>
+            </div>
+            <strong id="mtKpiSubjects">--</strong>
+            <small id="mtKpiSubjectsSub">Distinct taught subjects</small>
+          </article>
+        </section>
+
+        <section class="mt-controls" aria-label="Filter and switch timetable view">
+          <div class="mt-quick-row">
+            <div class="mt-day-pills" id="mtDayPills" role="tablist" aria-label="Quick weekday filter">
+              <button
+                type="button"
+                class="mt-pill-btn is-active"
+                role="tab"
+                aria-selected="true"
+                data-mt-day=""
+                data-no-auto-icon="true"
+              >
+                Full Week
+              </button>
+              <button type="button" class="mt-pill-btn" role="tab" aria-selected="false" data-mt-day="Monday" data-no-auto-icon="true">Mon</button>
+              <button type="button" class="mt-pill-btn" role="tab" aria-selected="false" data-mt-day="Tuesday" data-no-auto-icon="true">Tue</button>
+              <button type="button" class="mt-pill-btn" role="tab" aria-selected="false" data-mt-day="Wednesday" data-no-auto-icon="true">Wed</button>
+              <button type="button" class="mt-pill-btn" role="tab" aria-selected="false" data-mt-day="Thursday" data-no-auto-icon="true">Thu</button>
+              <button type="button" class="mt-pill-btn" role="tab" aria-selected="false" data-mt-day="Friday" data-no-auto-icon="true">Fri</button>
+            </div>
+
+            <div class="mt-view-toggle" id="mtViewToggle" role="group" aria-label="Schedule display mode">
+              <button
+                type="button"
+                class="mt-view-btn is-active"
+                data-mt-view="columns"
+                aria-pressed="true"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-table-columns" aria-hidden="true"></i>
+                <span>Day Cards</span>
+              </button>
+              <button
+                type="button"
+                class="mt-view-btn"
+                data-mt-view="matrix"
+                aria-pressed="false"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-table" aria-hidden="true"></i>
+                <span>Weekly Grid</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="topbar-filters mt-filter-bar">
+            <label class="mt-filter mt-filter--search">
+              <span>Search</span>
+              <div class="mt-search-wrap">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input
+                  id="mtSearchInput"
+                  type="search"
+                  class="form-control"
+                  placeholder="Search subject, class, or period..."
+                  autocomplete="off"
+                />
+              </div>
+            </label>
+
+            <label class="mt-filter">
+              <span>Weekday</span>
+              <select id="filterTimetableDays" class="form-control" aria-label="Filter by day">
+                <option value="">All Days</option>
+              </select>
+            </label>
+
+            <label class="mt-filter">
+              <span>Class</span>
+              <select id="filterTimetableClass" class="form-control" aria-label="Filter by class">
+                <option value="">All Classes</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              id="clearTimetableFilters"
+              class="mt-clear-btn"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+          </div>
+        </section>
+
+        <div id="classMetaBanner" class="card meta-banner hidden">
+          <div class="meta-item">
+            <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+            <div>
+              <span class="meta-label">Class</span>
+              <strong id="classNameDisplay">--</strong>
+            </div>
+          </div>
+          <div class="meta-item">
+            <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
+            <div>
+              <span class="meta-label">Class Teacher</span>
+              <strong id="classTeacherDisplay">--</strong>
+            </div>
+          </div>
+          <div class="meta-item">
+            <i class="fa-solid fa-mug-hot" aria-hidden="true"></i>
+            <div>
+              <span class="meta-label">Breaks</span>
+              <strong id="classBreaksDisplay">--</strong>
+            </div>
+          </div>
         </div>
-      </main>
+
+        <main class="timetable-cards-grid" id="timetableCardsGrid">
+          <div class="loading-state">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+            <p>Loading schedule cards...</p>
+          </div>
+        </main>
+
+        <section id="timetableMatrixSection" class="mt-matrix-section" aria-label="Weekly schedule matrix" hidden>
+          <div class="mt-matrix-scroll">
+            <table class="mt-matrix-table">
+              <thead>
+                <tr>
+                  <th>Time Slot</th>
+                  <th>Monday</th>
+                  <th>Tuesday</th>
+                  <th>Wednesday</th>
+                  <th>Thursday</th>
+                  <th>Friday</th>
+                </tr>
+              </thead>
+              <tbody id="timetableMatrixBody"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
 

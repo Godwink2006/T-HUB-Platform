@@ -8,103 +8,215 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0"
-    />
-    <title>My Schedule - School Management System</title>
-    <link rel="stylesheet" href="/css/my-assignments.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Teaching Assignments - High School Management System</title>
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/my-assignments.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
-    <main class="content-container">
-      <div class="page-header">
-        <div>
-          <h2>My Teaching Schedule</h2>
-          <p>Overview of your assigned classes, subjects, and roles.</p>
-        </div>
+  <body class="my-assignments-page">
+    <div class="ma-shell">
+      <main class="content-container ma-main">
+        <header class="ma-topbar">
+          <div class="ma-topbar-left">
+            <div class="ma-title-row">
+              <span class="ma-title-icon" aria-hidden="true">
+                <i class="fa-solid fa-chalkboard-user"></i>
+              </span>
+              <div>
+                <div class="ma-title-chips">
+                  <h1>My Teaching Assignments</h1>
+                  <span id="maRoleChip" class="ma-chip ma-chip--role">Teacher</span>
+                  <span id="maCountChip" class="ma-chip ma-chip--count" hidden>0 assignments</span>
+                </div>
+                <p>
+                  Review your active classes, assigned subjects, homeroom leads, and launch attendance or grading.
+                </p>
+              </div>
+            </div>
+          </div>
 
-        <div class="page-header-actions">
-          <button id="refreshAssignmentsBtn" class="page-refresh-button" type="button" aria-label="Refresh assignments" title="Refresh assignments">
-            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-          </button>
-          <button
-            type="button"
-            data-nav="academics.html"
-            class="back-academic-settings-btn"
-          >
-            <i class="fa-solid fa-chevron-left"></i>
-            Back
-          </button>
-        </div>
-      </div>
+          <div class="page-header-actions ma-topbar-actions">
+            <button
+              id="refreshAssignmentsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh assignments"
+              title="Refresh assignments"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
 
-      <div
-        class="filters-bar"
-        style="
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          flex-wrap: wrap;
-          background-color: #ffffff;
-          padding: 16px;
-          border: 0.5px solid rgb(219, 215, 215);
-          margin-bottom: 24px;
-        "
-      >
+            <a href="my-timetable.html" class="ma-timetable-btn">
+              <i class="fa-solid fa-table-cells" aria-hidden="true"></i>
+              <span>My Timetable</span>
+            </a>
 
-        <div style="flex: 0 0 calc(50% - 6px); min-width: 0">
-          <input
-            type="search"
-            id="teacherSearchInput"
-            class="form-control"
-            placeholder="Search schedule..."
-            style="width: 100%; padding: 8px 12px"
-          />
-        </div>
+            <button
+              type="button"
+              data-nav="academics.html"
+              class="back-academic-settings-btn ma-back-btn"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+          </div>
+        </header>
 
-        <div style="flex: 0 0 calc(50% - 6px); min-width: 0">
-          <select
-            id="filterSubject"
-            class="form-control"
-            style="width: 100%; padding: 8px 12px"
-          >
-            <option value="">All Subjects</option>
-          </select>
-        </div>
+        <section class="ma-kpis" aria-label="Assignment overview">
+          <article class="ma-kpi-card ma-kpi-card--blue">
+            <div class="ma-kpi-head">
+              <span>Active Assignments</span>
+              <span class="ma-kpi-icon is-blue" aria-hidden="true">
+                <i class="fa-solid fa-layer-group"></i>
+              </span>
+            </div>
+            <strong id="maKpiTotal">--</strong>
+            <small id="maKpiTotalSub">Subject &amp; class allocations</small>
+          </article>
 
-        <div style="flex: 0 0 100%; min-width: 0">
-          <select
-            id="filterClass"
-            class="form-control"
-            style="width: 100%; padding: 8px 12px"
-          >
-            <option value="">All Classes</option>
-          </select>
-        </div>
-      </div>
+          <article class="ma-kpi-card ma-kpi-card--green">
+            <div class="ma-kpi-head">
+              <span>Class Teacher Leads</span>
+              <span class="ma-kpi-icon is-green" aria-hidden="true">
+                <i class="fa-solid fa-star"></i>
+              </span>
+            </div>
+            <strong id="maKpiHomeroom">--</strong>
+            <small id="maKpiHomeroomSub">Homeroom classes led</small>
+          </article>
 
-      <div class="assignments-grid" id="assignmentsGrid"></div>
-    </main>
+          <article class="ma-kpi-card ma-kpi-card--indigo">
+            <div class="ma-kpi-head">
+              <span>Distinct Classes</span>
+              <span class="ma-kpi-icon is-indigo" aria-hidden="true">
+                <i class="fa-solid fa-school"></i>
+              </span>
+            </div>
+            <strong id="maKpiClasses">--</strong>
+            <small id="maKpiClassesSub">Unique classrooms covered</small>
+          </article>
+
+          <article class="ma-kpi-card ma-kpi-card--amber">
+            <div class="ma-kpi-head">
+              <span>Distinct Subjects</span>
+              <span class="ma-kpi-icon is-amber" aria-hidden="true">
+                <i class="fa-solid fa-book-open"></i>
+              </span>
+            </div>
+            <strong id="maKpiSubjects">--</strong>
+            <small id="maKpiSubjectsSub">Subjects in your load</small>
+          </article>
+        </section>
+
+        <section class="ma-controls" aria-label="Filter teaching assignments">
+          <div class="ma-quick-row">
+            <div class="ma-role-chips" role="tablist" aria-label="Filter by assignment role">
+              <button
+                type="button"
+                class="ma-chip-btn is-active"
+                role="tab"
+                aria-selected="true"
+                data-ma-role="all"
+                data-no-auto-icon="true"
+              >
+                All Roles
+              </button>
+              <button
+                type="button"
+                class="ma-chip-btn"
+                role="tab"
+                aria-selected="false"
+                data-ma-role="class_teacher"
+                data-no-auto-icon="true"
+              >
+                Class Teacher
+              </button>
+              <button
+                type="button"
+                class="ma-chip-btn"
+                role="tab"
+                aria-selected="false"
+                data-ma-role="subject_teacher"
+                data-no-auto-icon="true"
+              >
+                Subject Teacher
+              </button>
+            </div>
+
+            <span id="maShownPill" class="ma-shown-pill">Loading assignments…</span>
+          </div>
+
+          <div class="filters-bar ma-filter-bar">
+            <label class="ma-filter ma-filter--search">
+              <span>Search</span>
+              <div class="ma-search-wrap">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input
+                  type="search"
+                  id="teacherSearchInput"
+                  class="form-control"
+                  placeholder="Search subject, class, session, or notes..."
+                  autocomplete="off"
+                />
+              </div>
+            </label>
+
+            <label class="ma-filter">
+              <span>Subject</span>
+              <select id="filterSubject" class="form-control">
+                <option value="">All Subjects</option>
+              </select>
+            </label>
+
+            <label class="ma-filter">
+              <span>Class</span>
+              <select id="filterClass" class="form-control">
+                <option value="">All Classes</option>
+              </select>
+            </label>
+
+            <label class="ma-filter">
+              <span>Academic Year</span>
+              <select id="filterAcademicYear" class="form-control">
+                <option value="">All Years</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              id="clearAssignmentFilters"
+              class="ma-clear-btn"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Clear</span>
+            </button>
+          </div>
+        </section>
+
+        <div class="assignments-grid" id="assignmentsGrid" aria-live="polite"></div>
+      </main>
+    </div>
 
     <div id="toastContainer" class="toast-container"></div>
 
@@ -112,6 +224,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/my-assignments.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>
