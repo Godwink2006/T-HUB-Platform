@@ -1,6 +1,7 @@
 .admin-only,
 .admin-accountant-only,
-.admin-receptionist-only {
+.admin-receptionist-only,
+.parent-messages-role-only {
   display: none !important;
 }
 

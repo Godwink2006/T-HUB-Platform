@@ -972,6 +972,14 @@ async function clearCurrentBrowserData() {
   if (cancelButton) cancelButton.disabled = true;
 
   try {
+    if (window.supabaseClient) {
+      await window.disablePushNotificationsForCurrentUser?.(window.supabaseClient);
+    }
+  } catch (error) {
+    console.warn("Could not turn off push notifications before log out:", error);
+  }
+
+  try {
     if (window.supabaseClient?.auth) {
       const { error } = await window.supabaseClient.auth.signOut({
         scope: "local",

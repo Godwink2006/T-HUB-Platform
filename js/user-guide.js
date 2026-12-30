@@ -326,7 +326,7 @@
       id: "parent-messages",
       category: "students-parents",
       title: "Parent Messages",
-      path: "Dashboard / URL → Parent Messages",
+      path: "Sidebar → Parent Messages",
       href: "parent-messages.html",
       icon: "fa-comments",
       roles: ["admin", "accountant", "teacher"],

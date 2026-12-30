@@ -257,3 +257,104 @@ test("parent-messages pure helpers format, summarize, filter, and guard URLs saf
     /Could not resolve this message/i,
   );
 });
+
+test("sidebar navigation exposes Parent Messages button only to permitted roles across workspace pages", () => {
+  const sidebarPages = [
+    "academics.html",
+    "books.html",
+    "dashboard.html",
+    "finance.html",
+    "front-desk.html",
+    "library.html",
+    "reports.html",
+    "settings.html",
+    "students.html",
+    "teachers.html",
+  ];
+
+  for (const page of sidebarPages) {
+    const pageHtml = fs.readFileSync(path.join(root, "html", page), "utf8");
+    assert.match(
+      pageHtml,
+      /<li class="parent-messages-role-only">\s*<a href="parent-messages\.html" data-spa="false">\s*<i class="fa-solid fa-comments"><\/i>\s*<span>Parent Messages<\/span>\s*<\/a>\s*<\/li>/,
+      `Missing Parent Messages sidebar button in html/${page}`,
+    );
+  }
+
+  const utilsCss = fs.readFileSync(path.join(root, "css", "utils.css"), "utf8");
+  const utilsJs = fs.readFileSync(path.join(root, "js", "utils.js"), "utf8");
+
+  assert.match(
+    utilsCss,
+    /\.parent-messages-role-only[\s\S]{0,80}display:\s*none\s*!important/,
+  );
+
+  const renderFnMatch = utilsJs.match(/function renderNavigation\(userRole\)\s*\{[\s\S]*?\r?\n\}/);
+  const rolesMatch = utilsJs.match(/const PARENT_MESSAGE_ROLES = new Set\([^)]+\);/);
+  assert.ok(renderFnMatch && rolesMatch, "Expected renderNavigation and PARENT_MESSAGE_ROLES in js/utils.js");
+
+  const createMockElement = () => {
+    const props = new Map();
+    return {
+      style: {
+        setProperty(name, value, priority) {
+          props.set(name, `${value}${priority ? ` !${priority}` : ""}`);
+        },
+        removeProperty(name) {
+          props.delete(name);
+        },
+        get(name) {
+          return props.get(name) || "";
+        },
+      },
+    };
+  };
+
+  const makeSandbox = () => {
+    const elementsBySelector = {
+      ".admin-only": [createMockElement()],
+      ".admin-accountant-only": [createMockElement()],
+      ".admin-receptionist-only": [createMockElement()],
+      ".admin-teacher-only": [createMockElement()],
+      ".teacher-only": [createMockElement()],
+      ".parent-messages-role-only": [createMockElement()],
+    };
+    const sandbox = {
+      Set,
+      document: {
+        querySelectorAll(selector) {
+          return elementsBySelector[selector] || [];
+        },
+      },
+      elementsBySelector,
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(`${rolesMatch[0]}\n${renderFnMatch[0]}`, sandbox);
+    return sandbox;
+  };
+
+  for (const allowedRole of ["admin", "teacher", "accountant", "librarian"]) {
+    const sb = makeSandbox();
+    sb.renderNavigation(allowedRole);
+    assert.equal(
+      sb.elementsBySelector[".parent-messages-role-only"][0].style.get("display"),
+      "list-item !important",
+      `Expected Parent Messages shown for ${allowedRole}`,
+    );
+  }
+
+  for (const hiddenRole of ["receptionist", null, ""]) {
+    const sb = makeSandbox();
+    sb.elementsBySelector[".parent-messages-role-only"][0].style.setProperty(
+      "display",
+      "list-item",
+      "important",
+    );
+    sb.renderNavigation(hiddenRole);
+    assert.equal(
+      sb.elementsBySelector[".parent-messages-role-only"][0].style.get("display"),
+      "",
+      `Expected Parent Messages hidden for ${hiddenRole}`,
+    );
+  }
+});

@@ -44,6 +44,7 @@ async function redirectIfAlreadySignedIn() {
     if (authContext.profileError) throw authContext.profileError;
 
     if (profile && window.isAccountExplicitlyInactive?.(profile.status)) {
+      await window.disablePushNotificationsForCurrentUser?.(client);
       await client.auth.signOut();
       window.clearAuthWelcome?.();
       document.body.classList.remove("login-auth-checking");
@@ -123,6 +124,7 @@ form.addEventListener("submit", async (e) => {
     }
 
     if (window.isAccountExplicitlyInactive?.(profile.status)) {
+      await window.disablePushNotificationsForCurrentUser?.(window.supabaseClient);
       await window.supabaseClient.auth.signOut();
       throw new Error(
         "Your account has been deactivated. Contact the system administrator.",
