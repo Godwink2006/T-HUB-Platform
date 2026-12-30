@@ -401,3 +401,67 @@ test("push notification edge function builds non-score parent pushes for sent re
   const gradeSheetFallback = context.buildParentReportBody("Alice", "grade_sheet", "");
   assert.equal(gradeSheetFallback, "Alice's new grade sheet is available in T-HUB.");
 });
+
+test("notifications center helpers categorize, group, format, and filter alerts accurately", async () => {
+  const source = await readFile(path.join(projectRoot, "js", "notifications.js"), "utf8");
+  const helperCode = source.slice(0, source.indexOf('document.addEventListener("DOMContentLoaded"'));
+  const context = vm.createContext({ globalThis: {}, Date, Intl });
+  vm.runInContext(
+    `${helperCode}
+    globalThis.__notifHelpers = {
+      getNotificationMeta,
+      getNotificationDayGroup,
+      formatNotificationRelativeTime,
+      filterNotificationItems,
+    };`,
+    context,
+  );
+
+  const {
+    getNotificationMeta,
+    getNotificationDayGroup,
+    formatNotificationRelativeTime,
+    filterNotificationItems,
+  } = context.globalThis.__notifHelpers;
+
+  assert.equal(getNotificationMeta("front_desk_visitor").category, "front_desk");
+  assert.equal(getNotificationMeta("front_desk_visitor").label, "Front Desk");
+  assert.equal(getNotificationMeta("parent_message_reply").category, "messages");
+  assert.equal(getNotificationMeta("report_card").category, "academics");
+  assert.equal(getNotificationMeta("attendance").category, "attendance");
+  assert.equal(getNotificationMeta("fees").category, "fees");
+  assert.equal(getNotificationMeta("library").category, "library");
+
+  const now = new Date("2026-12-29T18:00:00");
+  assert.equal(getNotificationDayGroup("2026-12-29T10:00:00", now), "Today");
+  assert.equal(getNotificationDayGroup("2026-12-28T15:00:00", now), "Yesterday");
+  assert.equal(getNotificationDayGroup("2026-12-20T09:00:00", now), "Earlier");
+  assert.equal(formatNotificationRelativeTime("2026-12-29T17:45:00", now), "15m ago");
+  assert.equal(formatNotificationRelativeTime("2026-12-29T15:00:00", now), "3h ago");
+
+  const sampleItems = [
+    {
+      id: "1",
+      type: "front_desk_visitor",
+      title: "Visitor Arrived at Front Desk",
+      message: "Mary Doe checked in for Fee inquiry.",
+      is_read: false,
+    },
+    {
+      id: "2",
+      type: "fees",
+      title: "Fee Payment Recorded",
+      message: "Receipt #104 completed.",
+      is_read: true,
+    },
+  ];
+  assert.equal(filterNotificationItems(sampleItems, { status: "unread" }).length, 1);
+  assert.equal(
+    filterNotificationItems(sampleItems, { status: "all", category: "front_desk" }).length,
+    1,
+  );
+  assert.equal(
+    filterNotificationItems(sampleItems, { status: "all", category: "all", search: "receipt" })[0].id,
+    "2",
+  );
+});

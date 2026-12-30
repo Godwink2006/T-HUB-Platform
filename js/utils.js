@@ -21,6 +21,7 @@ function renderNavigation(userRole) {
   const isAdmin = userRole === "admin";
   const isAccountant = userRole === "accountant";
   const isTeacher = userRole === "teacher";
+  const isReceptionist = userRole === "receptionist";
 
   if (isAdmin) {
     document.querySelectorAll(".admin-only").forEach((el) => {
@@ -30,6 +31,12 @@ function renderNavigation(userRole) {
 
   if (isAdmin || isAccountant) {
     document.querySelectorAll(".admin-accountant-only").forEach((el) => {
+      el.style.setProperty("display", "list-item", "important");
+    });
+  }
+
+  if (isAdmin || isReceptionist) {
+    document.querySelectorAll(".admin-receptionist-only").forEach((el) => {
       el.style.setProperty("display", "list-item", "important");
     });
   }
@@ -60,7 +67,6 @@ const ADMIN_ONLY_PAGES = [
   "system-users.html",
   "teacher-assignment.html",
   "teachers.html",
-  "timetable.html",
   "library.html",
   "library-reports.html",
   "reports.html",
@@ -89,6 +95,7 @@ const ADMIN_TEACHER_PAGES = [
 ];
 
 const TEACHER_ONLY_PAGES = ["my-assignments.html", "my-timetable.html"];
+const ADMIN_RECEPTIONIST_PAGES = ["front-desk.html", "timetable.html"];
 const PARENT_MESSAGE_PAGE = "parent-messages.html";
 const PARENT_MESSAGE_ROLES = new Set(["admin", "teacher", "accountant", "librarian"]);
 // Student, parent, and librarian accounts use their own dedicated apps.
@@ -500,10 +507,16 @@ async function checkPageAccess() {
   const isAdminOrAccountantOnly = ADMIN_ACCOUNTANT_PAGES.includes(currentPage);
   const isAdminOrTeacherOnly = ADMIN_TEACHER_PAGES.includes(currentPage);
   const isTeacherOnly = TEACHER_ONLY_PAGES.includes(currentPage);
+  const isAdminOrReceptionistOnly = ADMIN_RECEPTIONIST_PAGES.includes(currentPage);
   const isParentMessagePage = currentPage === PARENT_MESSAGE_PAGE;
 
   const isProtectedPage =
-    isAdminOnly || isAdminOrAccountantOnly || isAdminOrTeacherOnly || isTeacherOnly || isParentMessagePage;
+    isAdminOnly ||
+    isAdminOrAccountantOnly ||
+    isAdminOrTeacherOnly ||
+    isTeacherOnly ||
+    isAdminOrReceptionistOnly ||
+    isParentMessagePage;
 
   if (!isProtectedPage) {
     return;
@@ -559,6 +572,11 @@ async function checkPageAccess() {
   }
 
   if (isTeacherOnly && role !== "teacher") {
+    window.location.replace("/html/dashboard.html?error=access_denied");
+    return;
+  }
+
+  if (isAdminOrReceptionistOnly && role !== "admin" && role !== "receptionist") {
     window.location.replace("/html/dashboard.html?error=access_denied");
     return;
   }

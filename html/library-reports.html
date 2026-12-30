@@ -14,6 +14,7 @@
     />
     <title>Library Reports - HSMS</title>
     <link rel="stylesheet" href="/css/library-reports.css" />
+    <link rel="stylesheet" href="/css/utils.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -33,91 +34,210 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="library-report-page">
     <div class="librarys-report-container">
       <main class="librarys-report-main-content">
         <header class="topbar">
-          <div>
-            <h1>Library Reports</h1>
+          <div class="lr-topbar-left">
+            <div class="lr-topbar-title-row">
+              <h1>Library Reports</h1>
+              <span class="lr-scope-chip" id="lrScopeChip">All Departments · All Inventory</span>
+            </div>
             <p>Library book inventory, active borrowings, return statistics, and overdue tracking.</p>
           </div>
 
-          <button
-            type="button"
-            data-nav="reports.html"
-            class="back-librarys-report-btn"
-          >
-            <i class="fa-solid fa-chevron-left"></i>
-            Back
-          </button>
+          <div class="lr-topbar-actions">
+            <button
+              id="refreshLibraryReportsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh library reports"
+              title="Refresh library reports"
+            >
+              <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+
+            <button
+              type="button"
+              class="lr-top-action-btn lr-top-action-btn--print"
+              data-report-fn="printLibraryReport"
+              title="Print report"
+            >
+              <i class="fa-solid fa-print"></i>
+              <span>Print</span>
+            </button>
+
+            <button
+              type="button"
+              class="lr-top-action-btn lr-top-action-btn--pdf"
+              data-report-fn="printLibraryReport"
+              title="Save or print PDF"
+            >
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>PDF</span>
+            </button>
+
+            <button
+              type="button"
+              class="lr-top-action-btn lr-top-action-btn--excel"
+              data-report-fn="exportLibraryReport"
+              title="Export to Excel CSV"
+            >
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Excel</span>
+            </button>
+
+            <button
+              type="button"
+              data-nav="reports.html"
+              class="back-librarys-report-btn"
+            >
+              <i class="fa-solid fa-chevron-left"></i>
+              <span>Back</span>
+            </button>
+          </div>
         </header>
 
-        <section class="toolbar">
-          <select id="filterDepartment">
+        <!-- Executive KPI Strip -->
+        <section class="lr-kpis" aria-label="Library report key metrics">
+          <article class="lr-kpi-card">
+            <span class="lr-kpi-label">Total Catalog Copies</span>
+            <strong id="lrKpiTotalCopies">0</strong>
+            <small id="lrKpiTitlesSub">0 titles in catalog</small>
+          </article>
+
+          <article class="lr-kpi-card lr-kpi-card--available">
+            <span class="lr-kpi-label">Available Stock</span>
+            <strong id="lrKpiAvailable">0</strong>
+            <small id="lrKpiAvailableSub">0% copies ready on shelf</small>
+          </article>
+
+          <article class="lr-kpi-card lr-kpi-card--borrowed">
+            <span class="lr-kpi-label">Active Borrowings</span>
+            <strong id="lrKpiBorrowed">0</strong>
+            <small id="lrKpiReturnedSub">0 returned copies logged</small>
+          </article>
+
+          <article class="lr-kpi-card lr-kpi-card--overdue">
+            <span class="lr-kpi-label">Overdue Items</span>
+            <strong id="lrKpiOverdue">0</strong>
+            <small id="lrKpiOverdueSub">0 titles with overdue items</small>
+          </article>
+        </section>
+
+        <!-- Filter & Search Controls -->
+        <section class="toolbar" aria-label="Library report filters">
+          <div class="lr-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="search"
+              id="librarySearchInput"
+              placeholder="Search title, author, book code, shelf location, or department..."
+              aria-label="Search library books"
+            />
+          </div>
+
+          <select id="filterDepartment" aria-label="Filter by department">
             <option value="">All Departments</option>
           </select>
 
-          <select id="filterStatus">
+          <select id="filterStatus" aria-label="Filter by inventory status">
             <option value="">All Inventory Statuses</option>
             <option value="available">Available in Stock</option>
             <option value="borrowed">Currently Borrowed</option>
             <option value="overdue">Overdue Items</option>
           </select>
+
+          <button
+            type="button"
+            id="clearLibraryReportFiltersBtn"
+            class="lr-clear-btn"
+            hidden
+          >
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Reset</span>
+          </button>
         </section>
 
         <!-- Executive Summary Table -->
-        <section class="librarys-report-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Total Books</th>
-                <th>Borrowed Books</th>
-                <th>Returned Books</th>
-                <th>Overdue Books</th>
-                <th>Available Books</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="librarys-report-table-card lr-summary-section">
+          <div class="lr-card-header">
+            <div>
+              <h3>Executive Summary</h3>
+              <p>Live totals across inventory copies, checkouts, returns, and overdue items.</p>
+            </div>
+          </div>
 
-            <tbody id="librarySummaryBody">
-              <tr>
-                <td colspan="7" style="text-align: center; padding: 24px; color: #64748b;">
-                  <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i>
-                  Loading library metrics...
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="lr-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Total Books</th>
+                  <th>Borrowed Books</th>
+                  <th>Returned Books</th>
+                  <th>Overdue Books</th>
+                  <th>Available Books</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="librarySummaryBody">
+                <tr>
+                  <td colspan="6" class="lr-loading-cell">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    Loading library metrics...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <!-- Detailed Breakdown -->
         <section class="report-detail-section">
           <div class="report-detail-header">
-            <h3>Library Catalog & Borrowing Status</h3>
+            <div>
+              <h3>Library Catalog &amp; Borrowing Status</h3>
+              <p class="lr-detail-subtitle" id="detailSubtitle">
+                Per-title availability, department shelving, active loans, and overdue indicators.
+              </p>
+            </div>
             <span class="report-detail-count" id="detailRecordCount">0 titles</span>
           </div>
 
           <div class="librarys-report-table-card">
-            <table>
-              <thead>
-                <tr>
-                  <th>Book Title</th>
-                  <th>Author</th>
-                  <th>Department</th>
-                  <th>Total Copies</th>
-                  <th>Available</th>
-                  <th>Borrowed</th>
-                  <th>Inventory Status</th>
-                </tr>
-              </thead>
-              <tbody id="libraryDetailBody">
-                <tr>
-                  <td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">
-                    Loading book inventory...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="lr-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Book Title</th>
+                    <th>Author</th>
+                    <th>Department</th>
+                    <th>Total Copies</th>
+                    <th>Available</th>
+                    <th>Borrowed</th>
+                    <th>Inventory Status</th>
+                  </tr>
+                </thead>
+                <tbody id="libraryDetailBody">
+                  <tr>
+                    <td colspan="7" class="lr-loading-cell">
+                      Loading book inventory...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="lr-table-footer">
+              <span id="libraryDetailSummaryFooter">
+                Showing 0 titles across 0 copies.
+              </span>
+              <div class="lr-pagination" id="libraryPagination">
+                <button type="button" id="lrPrevPageBtn" disabled>Previous</button>
+                <span id="lrPageLabel">Page 1 of 1</span>
+                <button type="button" id="lrNextPageBtn" disabled>Next</button>
+              </div>
+            </div>
           </div>
         </section>
       </main>

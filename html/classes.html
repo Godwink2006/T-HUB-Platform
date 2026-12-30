@@ -12,84 +12,164 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>Classes - High School Management System</title>
     <link rel="stylesheet" href="/css/classes.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="classes-page">
     <div class="classes-container">
       <main class="classes-main-content">
         <header class="topbar">
-          <div>
-            <h1>Classes</h1>
-            <p>Manage all classes.</p>
+          <div class="cls-topbar-left">
+            <div class="cls-topbar-title-row">
+              <h1>Classes</h1>
+              <span id="clsActiveChip" class="cls-scope-chip" hidden>0 active</span>
+              <span id="clsCountChip" class="cls-count-chip" hidden>0 classes</span>
+            </div>
+            <p>
+              Configure class rooms, assign automatic school levels, set seat capacities, and manage active status.
+            </p>
+          </div>
+
+          <div class="cls-topbar-actions">
+            <button
+              id="refreshClassesBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh classes"
+              title="Refresh classes"
+            >
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+            </button>
 
             <button
               type="button"
               data-nav="settings.html"
               class="back-academic-settings-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+
+            <button id="addClass" type="button" class="add-classes-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add Class</span>
             </button>
           </div>
-
-          <button id="addClass" class="add-classes-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add Class
-          </button>
         </header>
 
-        <section class="toolbar">
-          <input
-            type="search"
-            id="classSearchInput"
-            placeholder="Search classes..."
-          />
+        <section class="cls-kpis" aria-label="Classes overview">
+          <article class="cls-kpi-card cls-kpi-card--total">
+            <span class="cls-kpi-label">Total Classes</span>
+            <strong id="clsKpiTotal">--</strong>
+            <small id="clsKpiTotalSub">0 Active · 0 Inactive</small>
+          </article>
 
-          <select id="statusFilter">
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          <article class="cls-kpi-card cls-kpi-card--active" id="clsKpiActiveCard">
+            <span class="cls-kpi-label">Active Classrooms</span>
+            <strong id="clsKpiActive">--</strong>
+            <small id="clsKpiActiveSub">Available for enrollment &amp; grading</small>
+          </article>
+
+          <article class="cls-kpi-card cls-kpi-card--capacity">
+            <span class="cls-kpi-label">Active Seat Capacity</span>
+            <strong id="clsKpiCapacity">--</strong>
+            <small id="clsKpiCapacitySub">Combined seats across active classes</small>
+          </article>
+
+          <article class="cls-kpi-card cls-kpi-card--levels">
+            <span class="cls-kpi-label">School Levels</span>
+            <strong id="clsKpiLevels">--</strong>
+            <small id="clsKpiLevelsSub">Active divisions configured</small>
+          </article>
         </section>
 
-        <section class="classes-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Class</th>
-                <th>School Level</th>
-                <th>Capacity</th>
-                <th>Status</th>
-                <th>Description</th>
-                <th>Created At</th>
-                <th>Updated At</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="toolbar" aria-label="Filter classes">
+          <div class="cls-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="classSearchInput"
+              placeholder="Search class name, level, or description..."
+              aria-label="Search classes"
+            />
+          </div>
 
-            <tbody id="classesTableBody"></tbody>
-          </table>
+          <div class="cls-filter-group">
+            <select id="levelFilter" aria-label="Filter by school level">
+              <option value="all">All Levels</option>
+              <option value="nursery">Nursery</option>
+              <option value="junior_primary">Junior Primary</option>
+              <option value="senior_primary">Senior Primary</option>
+              <option value="junior_secondary">Junior Secondary</option>
+              <option value="senior_secondary">Senior Secondary</option>
+            </select>
+
+            <select id="statusFilter" aria-label="Filter by status">
+              <option value="all">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+
+            <button
+              id="clsResetFiltersBtn"
+              type="button"
+              class="cls-reset-btn"
+              hidden
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+
+            <span id="clsShownPill" class="cls-shown-pill" hidden>0 shown</span>
+          </div>
+        </section>
+
+        <section class="classes-table-card" aria-label="Classes directory">
+          <div class="cls-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th>School Level</th>
+                  <th>Capacity</th>
+                  <th>Status</th>
+                  <th>Description</th>
+                  <th>Created At</th>
+                  <th>Updated At</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="classesTableBody"></tbody>
+            </table>
+          </div>
+
+          <div id="clsTableFooter" class="cls-table-footer">
+            <span id="clsFooterSummary">Loading classes...</span>
+            <span class="cls-footer-hint">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              Classes are ordered naturally from Nursery through Grade 12.
+            </span>
+          </div>
         </section>
       </main>
     </div>
@@ -97,13 +177,34 @@
     <div id="classModal" class="modal-class">
       <div class="class-modal-content">
         <div class="class-modal-header">
-          <h2>Add Class</h2>
+          <div class="cls-modal-title-wrap">
+            <span class="cls-modal-icon" aria-hidden="true">
+              <i class="fa-solid fa-chalkboard"></i>
+            </span>
+            <div>
+              <h2>Add Class</h2>
+              <p>Select a class name to assign its school level automatically.</p>
+            </div>
+          </div>
 
-          <button id="closeClassModal">&times;</button>
+          <button
+            id="closeClassModal"
+            type="button"
+            aria-label="Close Add Class modal"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="class-modal-body">
           <form id="classForm">
+            <div class="cls-modal-note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <span>
+                School Level fills automatically from the chosen class name. Set a positive seat capacity to enable seat tracking on dashboards and enrollment.
+              </span>
+            </div>
+
             <div class="form-grid">
               <div class="form-group">
                 <label for="className">Class Name *</label>
@@ -163,9 +264,8 @@
 
               <div class="form-group">
                 <label for="schoolLevel">School Level *</label>
-
                 <select id="schoolLevel" disabled required>
-                  <option value="">Select School Level</option>
+                  <option value="">Auto-assigned from Class</option>
                   <option value="nursery">Nursery</option>
                   <option value="junior_primary">Junior Primary</option>
                   <option value="senior_primary">Senior Primary</option>
@@ -185,7 +285,8 @@
                 <input
                   type="number"
                   id="capacity"
-                  placeholder="Enter capacity"
+                  min="1"
+                  placeholder="e.g. 40"
                   required
                 />
               </div>
@@ -202,8 +303,8 @@
                 <label for="description">Description (Optional)</label>
                 <textarea
                   id="description"
-                  rows="4"
-                  placeholder="Write description"
+                  rows="3"
+                  placeholder="Room location, track, or section notes"
                 ></textarea>
               </div>
             </div>
@@ -223,14 +324,35 @@
     <div id="editClassModal" class="edit-modal-class">
       <div class="edit-class-modal-content">
         <div class="edit-class-modal-header">
-          <h2>Edit Class</h2>
+          <div class="cls-modal-title-wrap">
+            <span class="cls-modal-icon cls-modal-icon--edit" aria-hidden="true">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </span>
+            <div>
+              <h2>Edit Class</h2>
+              <p>Adjust seat capacity, status, or description.</p>
+            </div>
+          </div>
 
-          <button id="closeEditClassModal">&times;</button>
+          <button
+            id="closeEditClassModal"
+            type="button"
+            aria-label="Close Edit Class modal"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="edit-class-modal-body">
           <form id="editClassForm">
             <input type="hidden" id="editClassId" />
+
+            <div class="cls-modal-note">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <span>
+                Class Name and School Level are locked after creation so existing enrollments, fees, and timetables remain aligned.
+              </span>
+            </div>
 
             <div class="form-grid">
               <div class="form-group">
@@ -304,6 +426,7 @@
                 <input
                   type="number"
                   id="editCapacity"
+                  min="1"
                   placeholder="Enter capacity"
                   required
                 />
@@ -321,8 +444,8 @@
                 <label for="editDescription">Description (Optional)</label>
                 <textarea
                   id="editDescription"
-                  rows="4"
-                  placeholder="Write description"
+                  rows="3"
+                  placeholder="Room location, track, or section notes"
                 ></textarea>
               </div>
             </div>
@@ -349,6 +472,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/classes.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Front Desk &amp; Visitor Log - T-HUB HSMS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+    <link rel="stylesheet" href="/css/utils.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/front-desk.css" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/apple-touch-icon.png"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="T-HUB" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#2563eb" />
+  </head>
+  <body>
+    <div class="front-desk-container">
+      <button
+        type="button"
+        class="menu-toggle"
+        id="menuToggle"
+        aria-label="Toggle Navigation"
+      >
+        <i class="fa-solid fa-bars"></i>
+      </button>
+
+      <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+      <aside class="sidebar">
+        <div class="logo">
+          <img
+            id="appHeaderLogo"
+            src="https://api.dicebear.com/7.x/initials/svg?seed=School"
+            alt="School Logo"
+          />
+          <h2>HSMS</h2>
+        </div>
+
+        <ul class="menu">
+          <li>
+            <a href="dashboard.html">
+              <i class="fa-solid fa-house"></i>
+              <span>Dashboard</span>
+            </a>
+          </li>
+
+          <li class="active">
+            <a href="#">
+              <i class="fa-solid fa-bell-concierge"></i>
+              <span>Front Desk</span>
+            </a>
+          </li>
+
+          <li class="admin-accountant-only">
+            <a href="students.html">
+              <i class="fa-solid fa-user-graduate"></i>
+              <span>Students</span>
+            </a>
+          </li>
+
+          <li>
+            <a href="books.html">
+              <i class="fa-solid fa-book-open"></i>
+              <span>Books</span>
+            </a>
+          </li>
+
+          <li class="admin-only">
+            <a href="teachers.html">
+              <i class="fa-solid fa-chalkboard-user"></i>
+              <span>Teachers</span>
+            </a>
+          </li>
+
+          <li>
+            <a href="academics.html">
+              <i class="fa-solid fa-book"></i>
+              <span>Academics</span>
+            </a>
+          </li>
+
+          <li class="admin-accountant-only">
+            <a href="finance.html">
+              <i class="fa-solid fa-money-bill-wave"></i>
+              <span>Finance</span>
+            </a>
+          </li>
+
+          <li class="admin-only">
+            <a href="library.html">
+              <i class="fa-solid fa-book-open"></i>
+              <span>Library</span>
+            </a>
+          </li>
+
+          <li class="admin-only">
+            <a href="reports.html">
+              <i class="fa-solid fa-chart-line"></i>
+              <span>Reports</span>
+            </a>
+          </li>
+
+          <li>
+            <a href="settings.html">
+              <i class="fa-solid fa-gear"></i>
+              <span>Settings</span>
+            </a>
+          </li>
+        </ul>
+      </aside>
+
+      <main class="front-desk-main-content">
+        <header class="fd-topbar">
+          <div>
+            <h1>Front Desk &amp; Visitor Log</h1>
+            <p>
+              Check visitors in and out, track who they are visiting, and print the daily front-desk log.
+            </p>
+          </div>
+
+          <div class="fd-topbar-actions">
+            <button
+              type="button"
+              id="refreshFrontDeskBtn"
+              class="page-refresh-button"
+              aria-label="Refresh visitor log"
+              title="Refresh visitor log"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              id="printFrontDeskBtn"
+              class="fd-btn fd-btn--primary"
+            >
+              <i class="fa-solid fa-print" aria-hidden="true"></i>
+              Print Log
+            </button>
+            <button
+              type="button"
+              id="openCheckInModalBtn"
+              class="fd-btn fd-btn--primary"
+            >
+              <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+              Check In Visitor
+            </button>
+          </div>
+        </header>
+
+        <div
+          id="frontDeskNotice"
+          class="fd-notice"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+
+        <section class="fd-kpis" aria-label="Front desk visit metrics">
+          <article class="fd-kpi-card fd-kpi-card--active">
+            <span class="fd-kpi-label">On Campus Now</span>
+            <strong id="fdKpiCheckedIn">0</strong>
+            <small>Currently checked in</small>
+          </article>
+          <article class="fd-kpi-card">
+            <span class="fd-kpi-label">Arrivals Today</span>
+            <strong id="fdKpiToday">0</strong>
+            <small>Visitors logged today</small>
+          </article>
+          <article class="fd-kpi-card">
+            <span class="fd-kpi-label">Checked Out Today</span>
+            <strong id="fdKpiCheckedOutToday">0</strong>
+            <small>Departures completed today</small>
+          </article>
+          <article class="fd-kpi-card">
+            <span class="fd-kpi-label">Matching View</span>
+            <strong id="fdKpiFiltered">0</strong>
+            <small>Visits matching active filters</small>
+          </article>
+        </section>
+
+        <section class="fd-toolbar" aria-label="Filter visitor log">
+          <div class="fd-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="frontDeskSearchInput"
+              placeholder="Search visitor, phone, purpose, host, department, or student / ID..."
+              aria-label="Search visitor log"
+            />
+          </div>
+
+          <select id="frontDeskStatusFilter" aria-label="Filter by visit status">
+            <option value="all">All Statuses</option>
+            <option value="checked_in">Checked In (On Campus)</option>
+            <option value="checked_out">Checked Out</option>
+          </select>
+
+          <select id="frontDeskDateFilter" aria-label="Filter by date range">
+            <option value="today">Today</option>
+            <option value="week">Last 7 Days</option>
+            <option value="month">This Month</option>
+            <option value="all">All Dates</option>
+            <option value="custom" hidden>Selected Date</option>
+          </select>
+
+          <input
+            type="date"
+            id="frontDeskSpecificDateInput"
+            aria-label="Filter by specific date"
+            title="Filter by specific date"
+          />
+
+          <button
+            type="button"
+            id="clearFrontDeskFiltersBtn"
+            class="fd-btn fd-btn--ghost fd-clear-btn"
+            hidden
+          >
+            Reset
+          </button>
+        </section>
+
+        <section class="fd-table-card" aria-label="Visitor log records">
+          <div class="fd-table-wrap">
+            <table class="fd-table">
+              <thead>
+                <tr>
+                  <th>Visitor</th>
+                  <th>Purpose</th>
+                  <th>Visiting / Regarding</th>
+                  <th>Check-In</th>
+                  <th>Check-Out</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="frontDeskTableBody">
+                <tr>
+                  <td colspan="7" class="fd-empty-cell">
+                    Loading visitor log...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="fd-pagination" aria-label="Visitor log pagination">
+            <span id="frontDeskPageSummary" class="fd-page-summary" aria-live="polite">
+              Showing 0 records
+            </span>
+            <div class="fd-page-buttons">
+              <button
+                type="button"
+                id="frontDeskPrevPageBtn"
+                class="fd-btn fd-btn--ghost fd-page-btn"
+                aria-label="Previous page"
+                disabled
+              >
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                Previous
+              </button>
+              <button
+                type="button"
+                id="frontDeskNextPageBtn"
+                class="fd-btn fd-btn--ghost fd-page-btn"
+                aria-label="Next page"
+                disabled
+              >
+                Next
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+              </button>
+            </div>
+          </footer>
+        </section>
+      </main>
+    </div>
+
+    <div
+      id="checkInVisitorModal"
+      class="fd-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="checkInModalTitle"
+      style="display: none"
+    >
+      <div class="fd-modal-content">
+        <div class="fd-modal-header">
+          <div>
+            <h2 id="checkInModalTitle">Check In Visitor</h2>
+            <p>Record visitor details, destination staff or department, and optional student reference.</p>
+          </div>
+          <button
+            type="button"
+            id="closeCheckInModalBtn"
+            class="fd-modal-close"
+            aria-label="Close Check In Visitor dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <form id="checkInVisitorForm" class="fd-modal-body" novalidate>
+          <p
+            id="checkInModalFeedback"
+            class="fd-modal-feedback"
+            role="alert"
+            hidden
+          ></p>
+
+          <div class="fd-form-grid">
+            <div class="fd-form-group">
+              <label for="visitorNameInput">Visitor Full Name *</label>
+              <input
+                type="text"
+                id="visitorNameInput"
+                maxlength="150"
+                placeholder="e.g. Mary Johnson"
+                required
+              />
+            </div>
+
+            <div class="fd-form-group">
+              <label for="visitorPhoneInput">Phone Number</label>
+              <input
+                type="tel"
+                id="visitorPhoneInput"
+                maxlength="40"
+                placeholder="e.g. 0770123456"
+              />
+            </div>
+
+            <div class="fd-form-group">
+              <label for="visitPurposePreset">Quick Purpose Category</label>
+              <select id="visitPurposePreset">
+                <option value="">Choose a quick purpose (optional)...</option>
+                <option value="Parent / Guardian Inquiry">Parent / Guardian Inquiry</option>
+                <option value="Fee / Finance Office">Fee / Finance Office</option>
+                <option value="Meet Teacher / Staff Member">Meet Teacher / Staff Member</option>
+                <option value="Student Pickup / Early Dismissal">Student Pickup / Early Dismissal</option>
+                <option value="Admissions / Enrollment Inquiry">Admissions / Enrollment Inquiry</option>
+                <option value="Delivery / Vendor / Maintenance">Delivery / Vendor / Maintenance</option>
+                <option value="Official / Administrative Visit">Official / Administrative Visit</option>
+              </select>
+            </div>
+
+            <div class="fd-form-group">
+              <label for="visitDepartmentInput">Department / Office</label>
+              <input
+                type="text"
+                id="visitDepartmentInput"
+                list="frontDeskDepartmentList"
+                maxlength="150"
+                placeholder="e.g. Front Office, Finance, Sciences"
+              />
+              <datalist id="frontDeskDepartmentList"></datalist>
+            </div>
+
+            <div class="fd-form-group fd-form-group--full">
+              <label for="visitPurposeInput">Visit Purpose *</label>
+              <input
+                type="text"
+                id="visitPurposeInput"
+                maxlength="500"
+                placeholder="Brief reason for visit (up to 500 characters)"
+                required
+              />
+            </div>
+
+            <div class="fd-form-group">
+              <label for="visitHostSelect">Staff Host (Optional)</label>
+              <select id="visitHostSelect">
+                <option value="">General Front Office / No specific host</option>
+              </select>
+            </div>
+
+            <div class="fd-form-group">
+              <label for="visitStudentSelect">Regarding Student (Optional)</label>
+              <select id="visitStudentSelect">
+                <option value="">No specific student</option>
+              </select>
+            </div>
+
+            <div class="fd-form-group fd-form-group--full">
+              <label for="visitNotesInput">Front Desk Notes</label>
+              <textarea
+                id="visitNotesInput"
+                rows="3"
+                maxlength="2000"
+                placeholder="Visitor badge number, ID checked, parcel details, or follow-up instructions..."
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="fd-modal-footer">
+            <button
+              type="button"
+              id="cancelCheckInModalBtn"
+              class="fd-btn fd-btn--dark"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              id="submitCheckInBtn"
+              class="fd-btn fd-btn--primary"
+            >
+              <i class="fa-solid fa-check" aria-hidden="true"></i>
+              Check In Visitor
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div
+      id="viewVisitModal"
+      class="fd-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="viewVisitModalTitle"
+      style="display: none"
+    >
+      <div class="fd-modal-content fd-modal-content--medium">
+        <div class="fd-modal-header">
+          <div>
+            <h2 id="viewVisitModalTitle">Visitor Record</h2>
+            <p>Front desk entry details and campus pass summary.</p>
+          </div>
+          <button
+            type="button"
+            id="closeViewVisitModalBtn"
+            class="fd-modal-close"
+            aria-label="Close Visitor Record dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="fd-modal-body">
+          <div id="viewVisitBody" class="fd-details-grid"></div>
+          <div class="fd-modal-footer">
+            <button
+              type="button"
+              id="closeViewVisitFooterBtn"
+              class="fd-btn fd-btn--dark"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              id="printSingleVisitBtn"
+              class="fd-btn fd-btn--primary"
+            >
+              <i class="fa-solid fa-print" aria-hidden="true"></i>
+              Print Pass
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="checkoutConfirmModal"
+      class="fd-modal"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="checkoutConfirmTitle"
+      aria-describedby="checkoutConfirmMessage"
+      style="display: none"
+    >
+      <div class="fd-confirm-modal">
+        <div class="fd-confirm-icon" aria-hidden="true">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </div>
+        <h2 id="checkoutConfirmTitle">Check out visitor?</h2>
+        <p id="checkoutConfirmMessage">
+          Record departure time and mark this visit as checked out.
+        </p>
+        <div class="fd-confirm-actions">
+          <button
+            type="button"
+            id="cancelCheckoutConfirmBtn"
+            class="fd-btn fd-btn--dark"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            id="confirmCheckoutBtn"
+            class="fd-btn fd-btn--success"
+          >
+            Confirm Check Out
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="frontDeskPrintSheet"
+      class="fd-print-sheet"
+      aria-hidden="true"
+    ></div>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/front-desk.js"></script>
+    <script src="/js/app-icons.js"></script>
+  </body>
+</html>

@@ -15,12 +15,11 @@
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/attendance.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -39,36 +38,76 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="attendance-page">
     <div class="attendances-container">
       <main class="attendances-main-content">
         <header class="topbar">
-          <div>
-            <h1>Attendance</h1>
-            <p>Manage attendance.</p>
+          <div class="att-topbar-left">
+            <div class="att-topbar-title-row">
+              <h1>Attendance</h1>
+              <span id="attendanceScopeChip" class="att-scope-chip" hidden></span>
+            </div>
+            <p>Record daily class attendance, monitor student percentages, and finalize drafts.</p>
+          </div>
 
+          <div class="top-right">
+            <button
+              id="refreshAttendanceBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh attendance"
+              title="Refresh attendance"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
             <button
               type="button"
               data-nav="academics.html"
               class="back-academics-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+            <button id="addAttendance" type="button" class="add-attendances-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Take Attendance</span>
             </button>
           </div>
-
-          <button id="addAttendance" class="add-attendances-btn">
-            <i class="fa-solid fa-plus"></i>
-            Take Attendance
-          </button>
         </header>
 
-        <section class="toolbar">
-          <input
-            type="search"
-            id="attendanceSearchInput"
-            placeholder="Search class or subject..."
-          />
+        <section class="attendances-kpis" aria-label="Attendance overview">
+          <article class="att-kpi-card">
+            <span class="att-kpi-label">Loaded Sessions</span>
+            <strong id="attKpiTotal">--</strong>
+            <small id="attKpiTotalSub">In current view</small>
+          </article>
+          <article class="att-kpi-card att-kpi-card--submitted">
+            <span class="att-kpi-label">Submitted</span>
+            <strong id="attKpiSubmitted">--</strong>
+            <small id="attKpiSubmittedSub">Finalized class logs</small>
+          </article>
+          <article class="att-kpi-card att-kpi-card--drafts">
+            <span class="att-kpi-label">Drafts Pending</span>
+            <strong id="attKpiDrafts">--</strong>
+            <small id="attKpiDraftsSub">Awaiting final submission</small>
+          </article>
+          <article class="att-kpi-card">
+            <span class="att-kpi-label">Students Marked</span>
+            <strong id="attKpiStudents">--</strong>
+            <small id="attKpiStudentsSub">Across loaded sessions</small>
+          </article>
+        </section>
+
+        <section class="toolbar" aria-label="Filter attendance sessions">
+          <div class="att-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="attendanceSearchInput"
+              placeholder="Search class or subject..."
+              aria-label="Search attendance by class or subject"
+            />
+          </div>
 
           <select id="attendanceClassFilter" aria-label="Filter by class"></select>
 
@@ -91,7 +130,21 @@
             <option value="drafted">Drafted</option>
           </select>
 
-          <input type="date" id="attendanceDateFilter" />
+          <input
+            type="date"
+            id="attendanceDateFilter"
+            aria-label="Filter by date"
+          />
+
+          <button
+            type="button"
+            id="clearAttendanceFiltersBtn"
+            class="att-clear-btn"
+            data-no-auto-icon="true"
+            hidden
+          >
+            Reset
+          </button>
         </section>
 
         <section
@@ -130,28 +183,50 @@
 
         <section class="studentAttendance-table-card">
           <div class="bulk-status-toolbar" id="attendanceBulkToolbar" hidden>
-            <label class="bulk-select-all"><input type="checkbox" id="selectAllDraftAttendance" /> Select visible drafts</label>
+            <label class="bulk-select-all">
+              <input type="checkbox" id="selectAllDraftAttendance" />
+              Select visible drafts
+            </label>
             <span id="attendanceBulkSelectionCount" aria-live="polite">0 selected</span>
-            <button type="button" class="bulk-submit-btn" id="submitSelectedAttendance">Submit selected</button>
+            <button type="button" class="bulk-submit-btn" id="submitSelectedAttendance">
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+              <span>Submit selected</span>
+            </button>
           </div>
-          <table>
-            <thead>
-              <tr>
-                <th class="bulk-select-column"><input type="checkbox" id="selectAllDraftAttendanceHeader" aria-label="Select visible drafted attendance" /></th>
-                <th>Class</th>
-                <th>Subject</th>
-                <th>Academic Year</th>
-                <th>Semester</th>
-                <th>Date</th>
-                <th>Students</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="attendanceTableBody"></tbody>
-          </table>
-          <div style="display:flex; justify-content:center; padding:16px;">
-            <button id="loadMoreAttendance" type="button" class="attendance-pagination-btn" hidden>
+          <div class="att-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="bulk-select-column">
+                    <input
+                      type="checkbox"
+                      id="selectAllDraftAttendanceHeader"
+                      aria-label="Select visible drafted attendance"
+                    />
+                  </th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Academic Year</th>
+                  <th scope="col">Semester</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Students</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="att-text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="attendanceTableBody"></tbody>
+            </table>
+          </div>
+          <div class="att-table-footer">
+            <span id="attendanceTableSummary" class="att-page-summary" aria-live="polite">
+              Showing 0 attendance sessions
+            </span>
+            <button
+              id="loadMoreAttendance"
+              type="button"
+              class="attendance-pagination-btn"
+              hidden
+            >
               Next
             </button>
           </div>
@@ -163,12 +238,24 @@
       <div class="attendance-modal-content modern-view-modal__content">
         <div class="attendance-modal-header modern-view-modal__header">
           <h2>Take Attendance</h2>
-          <button id="closeAttendanceModal">&times;</button>
+          <button
+            type="button"
+            id="closeAttendanceModal"
+            aria-label="Close take attendance dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="attendance-modal-body modern-view-modal__body">
           <form id="attendanceForm">
-            <div id="attendanceSetupFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
+            <div
+              id="attendanceSetupFeedback"
+              class="modal-inline-feedback"
+              role="alert"
+              aria-live="polite"
+              hidden
+            ></div>
             <div class="form-grid">
               <div class="form-group">
                 <label for="attendanceClassSelect">Class *</label>
@@ -191,11 +278,13 @@
                 class="cancel-btn"
                 id="cancelAttendanceModal"
               >
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
 
               <button type="button" class="save-btn" id="loadStudentAttendance">
-                Load Students
+                <i class="fa-solid fa-users" aria-hidden="true"></i>
+                <span>Load Students</span>
               </button>
             </div>
           </form>
@@ -207,7 +296,13 @@
       <div class="view-attendance-modal-content modern-view-modal__content">
         <div class="view-attendance-modal-header modern-view-modal__header">
           <h2>Attendance Details</h2>
-          <button id="closeViewAttendanceModal">&times;</button>
+          <button
+            type="button"
+            id="closeViewAttendanceModal"
+            aria-label="Close attendance details"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="view-attendance-body modern-view-modal__body">
@@ -255,7 +350,7 @@
             </div>
           </div>
 
-          <section class="studentAttendance-table-card">
+          <section class="studentAttendance-table-card att-modal-roster-card">
             <table>
               <thead>
                 <tr>
@@ -269,7 +364,10 @@
           </section>
 
           <div class="view-modal-footer">
-            <button id="closeViewBtn" class="cancel-btn">Close</button>
+            <button type="button" id="closeViewBtn" class="cancel-btn">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+              <span>Close</span>
+            </button>
           </div>
         </div>
       </div>
@@ -279,14 +377,24 @@
       <div class="studentAttendance-modal-content modern-view-modal__content">
         <div class="studentAttendance-modal-header modern-view-modal__header">
           <h2>Take Attendance</h2>
-          <button type="button" id="closeStudentAttendanceModal">
-            &times;
+          <button
+            type="button"
+            id="closeStudentAttendanceModal"
+            aria-label="Close student roster"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
         <div class="studentAttendance-modal-body modern-view-modal__body">
           <form id="studentAttendanceForm">
-            <div id="studentAttendanceFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
+            <div
+              id="studentAttendanceFeedback"
+              class="modal-inline-feedback"
+              role="alert"
+              aria-live="polite"
+              hidden
+            ></div>
             <div class="details-grid">
               <div class="details-item">
                 <label>Class</label>
@@ -322,7 +430,29 @@
               </div>
             </div>
 
-            <section class="studentAttendance-table-card">
+            <div class="att-roster-quick-actions" aria-label="Quick mark roster">
+              <span class="att-quick-label">Quick mark:</span>
+              <button
+                type="button"
+                id="markAllPresentBtn"
+                class="att-quick-btn att-quick-btn--present"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                All Present
+              </button>
+              <button
+                type="button"
+                id="markAllAbsentBtn"
+                class="att-quick-btn att-quick-btn--absent"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-ban" aria-hidden="true"></i>
+                All Absent
+              </button>
+            </div>
+
+            <section class="studentAttendance-table-card att-modal-roster-card">
               <table>
                 <thead>
                   <tr>
@@ -340,11 +470,13 @@
                 class="cancel-btn"
                 id="cancelStudentAttendanceModal"
               >
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
 
               <button type="submit" class="save-btn" id="submitAttendanceBtn">
-                Save Attendance
+                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                <span>Save Attendance</span>
               </button>
             </div>
           </form>
@@ -356,8 +488,13 @@
       <div class="edit-draft-modal-content modern-view-modal__content">
         <div class="modal-header modern-view-modal__header">
           <h2>Edit Drafted Attendance</h2>
-          <button type="button" id="closeEditAttendanceModal" class="close-btn">
-            &times;
+          <button
+            type="button"
+            id="closeEditAttendanceModal"
+            class="close-btn"
+            aria-label="Close edit attendance"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
@@ -401,7 +538,29 @@
               </div>
             </div>
 
-            <section class="studentAttendance-table-card">
+            <div class="att-roster-quick-actions" aria-label="Quick mark draft roster">
+              <span class="att-quick-label">Quick mark:</span>
+              <button
+                type="button"
+                id="editMarkAllPresentBtn"
+                class="att-quick-btn att-quick-btn--present"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                All Present
+              </button>
+              <button
+                type="button"
+                id="editMarkAllAbsentBtn"
+                class="att-quick-btn att-quick-btn--absent"
+                data-no-auto-icon="true"
+              >
+                <i class="fa-solid fa-ban" aria-hidden="true"></i>
+                All Absent
+              </button>
+            </div>
+
+            <section class="studentAttendance-table-card att-modal-roster-card">
               <table>
                 <thead>
                   <tr>
@@ -419,14 +578,16 @@
                 id="cancelEditAttendanceModal"
                 class="cancel-btn"
               >
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
               <button
                 type="submit"
                 id="saveEditAttendanceBtn"
                 class="save-btn"
               >
-                Update Attendance
+                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                <span>Update Attendance</span>
               </button>
             </div>
           </form>

@@ -9,15 +9,14 @@
     <meta http-equiv="Expires" content="0" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>High School Management System</title>
+    <title>Audit Logs - High School Management System</title>
     <link rel="stylesheet" href="/css/audit-logs.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -36,107 +35,289 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="audit-logs-page">
     <div class="audit-log-container">
       <main class="audit-log-main-content">
         <header class="topbar">
-          <div>
-            <h1>Audit Logs</h1>
-            <p>Review recorded changes made in your school.</p>
+          <div class="audit-topbar-left">
+            <div class="audit-topbar-title-row">
+              <h1>Audit Logs</h1>
+              <span id="auditScopeChip" class="audit-scope-chip">Admin Trail</span>
+              <span id="auditCountChip" class="audit-count-chip" hidden>0 records</span>
+            </div>
+            <p>
+              Review recorded school changes, actor history, and redacted before-and-after diffs.
+            </p>
+          </div>
+
+          <div class="audit-topbar-actions">
+            <button
+              id="refreshAuditLogsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh audit logs"
+              title="Refresh audit logs"
+            >
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+            </button>
 
             <button
               type="button"
               data-nav="settings.html"
               class="back-audit-logs-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+
+            <button
+              id="exportAuditCsvBtn"
+              type="button"
+              class="audit-export-btn"
+              disabled
+            >
+              <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
+              <span>Export CSV</span>
             </button>
           </div>
         </header>
 
-        <section class="toolbar">
-          <label class="audit-filter">
-            <span>Search description</span>
-            <input
-              id="auditSearchInput"
-              type="search"
-              placeholder="Search descriptions..."
-            />
-          </label>
+        <section class="audit-kpis" aria-label="Audit trail overview">
+          <article class="audit-kpi-card audit-kpi-card--total">
+            <span class="audit-kpi-label">Matching Records</span>
+            <strong id="auditKpiTotal">--</strong>
+            <small id="auditKpiTotalSub">Querying recorded events</small>
+          </article>
 
-          <label class="audit-filter">
-            <span>User</span>
-            <input
-              id="auditUserInput"
-              type="search"
-              placeholder="Filter by user name..."
-            />
-          </label>
+          <article class="audit-kpi-card audit-kpi-card--creates">
+            <span class="audit-kpi-label">Creates &amp; Payments</span>
+            <strong id="auditKpiCreates">--</strong>
+            <small id="auditKpiCreatesSub">New records &amp; fee receipts in page</small>
+          </article>
 
-          <label class="audit-filter">
-            <span>Module</span>
-            <select id="auditModuleFilter">
-              <option value="">All modules</option>
-              <option value="Accounts">Accounts</option>
-              <option value="School Settings">Schools</option>
-              <option value="Academics">Academics</option>
-              <option value="Announcements">Announcements</option>
-              <option value="Assessments">Assessments</option>
-              <option value="Students">Students</option>
-              <option value="Enrollment">Enrollment</option>
-              <option value="Grades">Grades</option>
-              <option value="Attendance">Attendance</option>
-              <option value="Finance">Finance</option>
-              <option value="Library">Library</option>
-              <option value="Notifications">Notifications</option>
-              <option value="Parents">Parents</option>
-              <option value="Staff">Staff</option>
-              <option value="Transfers">Transfers</option>
-              <option value="Timetable">Timetable</option>
-              <option value="Billing">Billing</option>
-              <option value="Reports">Reports</option>
-            </select>
-          </label>
+          <article class="audit-kpi-card audit-kpi-card--updates">
+            <span class="audit-kpi-label">Updates &amp; Moves</span>
+            <strong id="auditKpiUpdates">--</strong>
+            <small id="auditKpiUpdatesSub">Edits, promotions &amp; transfers in page</small>
+          </article>
 
-          <label class="audit-filter">
-            <span>Action</span>
-            <select id="auditActionFilter">
-              <option value="">All actions</option>
-              <option value="INSERT">Create</option>
-              <option value="UPDATE">Update</option>
-              <option value="DELETE">Delete</option>
-              <option value="PROMOTE">Promote</option>
-              <option value="TRANSFER">Transfer</option>
-              <option value="PAYMENT">Payment</option>
-            </select>
-          </label>
-
-          <label class="audit-filter">
-            <span>From</span>
-            <input id="auditDateFrom" type="date" />
-          </label>
-
-          <label class="audit-filter">
-            <span>To</span>
-            <input id="auditDateTo" type="date" />
-          </label>
-
-          <button id="clearAuditFilters" class="audit-clear-btn" type="button">
-            Clear filters
-          </button>
+          <article class="audit-kpi-card audit-kpi-card--deletes" id="auditKpiDeletesCard">
+            <span class="audit-kpi-label">Deletions &amp; Actors</span>
+            <strong id="auditKpiDeletes">--</strong>
+            <small id="auditKpiDeletesSub">Unique staff / actors in page view</small>
+          </article>
         </section>
 
-        <section class="audit-logs-table-card">
+        <section class="audit-controls-card" aria-label="Filter audit logs">
+          <div class="audit-quick-row">
+            <div class="audit-quick-group" aria-label="Quick action filter">
+              <span class="audit-quick-label">Action</span>
+              <div class="audit-chip-list">
+                <button
+                  type="button"
+                  class="audit-chip is-active"
+                  data-action-chip=""
+                  data-no-auto-icon="true"
+                >
+                  All Actions
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-action-chip="INSERT"
+                  data-no-auto-icon="true"
+                >
+                  Creates
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-action-chip="UPDATE"
+                  data-no-auto-icon="true"
+                >
+                  Updates
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-action-chip="DELETE"
+                  data-no-auto-icon="true"
+                >
+                  Deletions
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-action-chip="PAYMENT"
+                  data-no-auto-icon="true"
+                >
+                  Payments
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-action-chip="PROMOTE"
+                  data-no-auto-icon="true"
+                >
+                  Promotions
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-action-chip="TRANSFER"
+                  data-no-auto-icon="true"
+                >
+                  Transfers
+                </button>
+              </div>
+            </div>
+
+            <div class="audit-quick-group" aria-label="Quick date range">
+              <span class="audit-quick-label">Window</span>
+              <div class="audit-chip-list">
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-date-preset="today"
+                  data-no-auto-icon="true"
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-date-preset="7d"
+                  data-no-auto-icon="true"
+                >
+                  Last 7 Days
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip"
+                  data-date-preset="30d"
+                  data-no-auto-icon="true"
+                >
+                  Last 30 Days
+                </button>
+                <button
+                  type="button"
+                  class="audit-chip is-active"
+                  data-date-preset="all"
+                  data-no-auto-icon="true"
+                >
+                  All Dates
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <label class="audit-filter audit-filter--search">
+              <span>Search description</span>
+              <div class="audit-input-icon">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input
+                  id="auditSearchInput"
+                  type="search"
+                  placeholder="Search descriptions..."
+                />
+              </div>
+            </label>
+
+            <label class="audit-filter audit-filter--user">
+              <span>User</span>
+              <div class="audit-input-icon">
+                <i class="fa-solid fa-user" aria-hidden="true"></i>
+                <input
+                  id="auditUserInput"
+                  type="search"
+                  placeholder="Filter by user name..."
+                />
+              </div>
+            </label>
+
+            <label class="audit-filter">
+              <span>Module</span>
+              <select id="auditModuleFilter">
+                <option value="">All modules</option>
+                <option value="Accounts">Accounts</option>
+                <option value="School Settings">Schools</option>
+                <option value="Academics">Academics</option>
+                <option value="Announcements">Announcements</option>
+                <option value="Assessments">Assessments</option>
+                <option value="Students">Students</option>
+                <option value="Enrollment">Enrollment</option>
+                <option value="Grades">Grades</option>
+                <option value="Attendance">Attendance</option>
+                <option value="Finance">Finance</option>
+                <option value="Library">Library</option>
+                <option value="Notifications">Notifications</option>
+                <option value="Parents">Parents</option>
+                <option value="Staff">Staff</option>
+                <option value="Transfers">Transfers</option>
+                <option value="Timetable">Timetable</option>
+                <option value="Billing">Billing</option>
+                <option value="Reports">Reports</option>
+              </select>
+            </label>
+
+            <label class="audit-filter">
+              <span>Action</span>
+              <select id="auditActionFilter">
+                <option value="">All actions</option>
+                <option value="INSERT">Create</option>
+                <option value="UPDATE">Update</option>
+                <option value="DELETE">Delete</option>
+                <option value="PROMOTE">Promote</option>
+                <option value="TRANSFER">Transfer</option>
+                <option value="PAYMENT">Payment</option>
+              </select>
+            </label>
+
+            <label class="audit-filter">
+              <span>From</span>
+              <input id="auditDateFrom" type="date" />
+            </label>
+
+            <label class="audit-filter">
+              <span>To</span>
+              <input id="auditDateTo" type="date" />
+            </label>
+
+            <button
+              id="clearAuditFilters"
+              class="audit-clear-btn"
+              type="button"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Clear</span>
+              <span id="auditFilterBadge" class="audit-filter-badge" hidden>0</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="audit-logs-table-card" aria-label="Audit events table">
+          <div class="audit-table-header">
+            <div class="audit-table-title">
+              <h2>Activity Log</h2>
+              <span id="auditActiveFilterPill" class="audit-shown-pill">All recorded changes</span>
+            </div>
+            <p class="audit-privacy-note">
+              <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+              Sensitive credentials and personal tokens are automatically redacted.
+            </p>
+          </div>
+
           <div class="audit-table-scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>User</th>
+                  <th>Date &amp; Time</th>
+                  <th>Actor</th>
                   <th>Module</th>
-                  <th>Actions</th>
-                  <th>Description</th>
+                  <th>Action</th>
+                  <th>Description &amp; Diff</th>
                 </tr>
               </thead>
 
@@ -149,13 +330,16 @@
               </tbody>
             </table>
           </div>
+
           <footer class="audit-pagination">
-            <label for="auditPageSize">Rows per page</label>
-            <select id="auditPageSize">
-              <option value="25">25</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-            </select>
+            <div class="audit-page-size-group">
+              <label for="auditPageSize">Rows per page</label>
+              <select id="auditPageSize">
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </div>
             <span id="auditPageSummary" aria-live="polite">Loading…</span>
             <div class="audit-page-buttons">
               <button
@@ -163,15 +347,80 @@
                 type="button"
                 aria-label="Previous page"
               >
-                Previous
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                <span>Previous</span>
               </button>
-              <button id="auditNextPage" type="button" aria-label="Next page">
-                Next
+              <button
+                id="auditNextPage"
+                type="button"
+                aria-label="Next page"
+                data-no-auto-icon="true"
+              >
+                <span>Next</span>
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
               </button>
             </div>
           </footer>
         </section>
       </main>
+    </div>
+
+    <div
+      id="auditInspectorModal"
+      class="audit-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auditInspectorTitle"
+      hidden
+    >
+      <div class="audit-modal-card">
+        <div class="audit-modal-header">
+          <div>
+            <h2 id="auditInspectorTitle">Audit Record Inspector</h2>
+            <p id="auditInspectorSubtitle" class="audit-modal-subtitle">
+              Side-by-side record snapshot comparison
+            </p>
+          </div>
+          <button
+            id="closeAuditInspectorBtn"
+            type="button"
+            class="audit-modal-close"
+            aria-label="Close inspector"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div id="auditInspectorMeta" class="audit-inspector-meta"></div>
+
+        <div class="audit-inspector-controls">
+          <span id="auditInspectorSummaryPill" class="audit-diff-summary-pill">
+            0 field differences
+          </span>
+          <button
+            id="auditDiffChangedOnlyToggle"
+            type="button"
+            class="audit-chip"
+            aria-pressed="false"
+            data-no-auto-icon="true"
+          >
+            Changed Fields Only
+          </button>
+        </div>
+
+        <div id="auditInspectorBody" class="audit-inspector-body"></div>
+
+        <div class="audit-modal-footer">
+          <button
+            id="auditInspectorDismissBtn"
+            type="button"
+            class="audit-modal-btn"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            <span>Close</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div id="toastContainer" class="toast-container"></div>

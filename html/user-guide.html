@@ -36,7 +36,7 @@
         <div class="ug-topbar-left">
           <button type="button" class="ug-btn" data-nav="settings.html">
             <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-            Back to Settings
+            Back
           </button>
           <a id="openSetupChecklistLink" class="ug-btn ug-btn--secondary" href="school-onboarding-guide.html" hidden>
             <i class="fa-solid fa-list-check" aria-hidden="true"></i>
@@ -44,6 +44,10 @@
           </a>
         </div>
         <div class="ug-topbar-actions">
+          <button type="button" id="ugToggleCompactBtn" class="ug-btn ug-btn--secondary" aria-pressed="false">
+            <i class="fa-solid fa-compress" aria-hidden="true"></i>
+            Compact View
+          </button>
           <button type="button" class="ug-btn ug-btn--primary" data-print-page="true">
             <i class="fa-solid fa-print" aria-hidden="true"></i>
             Print / Save PDF
@@ -53,10 +57,10 @@
 
       <header class="ug-hero">
         <div class="ug-hero-top">
-          <div>
+          <div class="ug-hero-copy">
             <span class="ug-hero-badge">
               <i class="fa-solid fa-book-open-reader" aria-hidden="true"></i>
-              In-App Documentation
+              In-App Documentation &amp; Page Reference
             </span>
             <h1>T-HUB HSMS Staff User Guide</h1>
             <p>
@@ -65,25 +69,90 @@
             </p>
           </div>
           <div class="ug-hero-role-box">
-            <span>Signed-in Role</span>
+            <span class="ug-role-box-eyebrow">Signed-in Context</span>
             <strong id="guideCurrentRoleLabel">Checking account...</strong>
-            <span id="guideSchoolLabel">T-HUB Platform</span>
+            <span id="guideSchoolLabel" class="ug-role-box-school">T-HUB Platform</span>
+            <button type="button" id="ugFilterMyRoleBtn" class="ug-hero-role-btn" hidden>
+              <i class="fa-solid fa-filter" aria-hidden="true"></i>
+              Focus on My Role
+            </button>
           </div>
         </div>
       </header>
 
+      <section class="ug-kpis" aria-label="Documentation overview">
+        <article class="ug-kpi-card">
+          <div class="ug-kpi-head">
+            <span>Total Guides</span>
+            <span class="ug-kpi-icon is-blue" aria-hidden="true">
+              <i class="fa-solid fa-book"></i>
+            </span>
+          </div>
+          <strong id="ugKpiTotal" class="ug-kpi-value">0</strong>
+          <p id="ugKpiTotalSub" class="ug-kpi-sub">6 workflow categories</p>
+        </article>
+
+        <article id="ugKpiRoleCard" class="ug-kpi-card">
+          <div class="ug-kpi-head">
+            <span>Your Role Guides</span>
+            <span class="ug-kpi-icon is-green" aria-hidden="true">
+              <i class="fa-solid fa-user-shield"></i>
+            </span>
+          </div>
+          <strong id="ugKpiRoleCount" class="ug-kpi-value">0</strong>
+          <p id="ugKpiRoleSub" class="ug-kpi-sub">Relevant to your role</p>
+        </article>
+
+        <article class="ug-kpi-card">
+          <div class="ug-kpi-head">
+            <span>Documented Actions</span>
+            <span class="ug-kpi-icon is-amber" aria-hidden="true">
+              <i class="fa-solid fa-bolt"></i>
+            </span>
+          </div>
+          <strong id="ugKpiActions" class="ug-kpi-value">0</strong>
+          <p id="ugKpiActionsSub" class="ug-kpi-sub">0 validation rules covered</p>
+        </article>
+
+        <article class="ug-kpi-card">
+          <div class="ug-kpi-head">
+            <span>Current Filter View</span>
+            <span class="ug-kpi-icon is-teal" aria-hidden="true">
+              <i class="fa-solid fa-layer-group"></i>
+            </span>
+          </div>
+          <strong id="ugKpiMatched" class="ug-kpi-value">0</strong>
+          <p id="ugKpiMatchedSub" class="ug-kpi-sub">Showing all modules</p>
+        </article>
+      </section>
+
       <section class="ug-controls" aria-label="Filter documentation">
         <div class="ug-search-row">
           <div class="ug-search-wrap">
-            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <i class="fa-solid fa-magnifying-glass ug-search-icon" aria-hidden="true"></i>
             <input
               id="guideSearchInput"
               class="ug-search-input"
               type="search"
-              placeholder="Search any page, button, CSV import, error message, or rule (e.g. Grade 9, historical, receipt, draft)..."
+              placeholder="Search any page, button, CSV import, error message, or rule (press / to focus)..."
               autocomplete="off"
+              aria-label="Search staff user guide"
             />
+            <kbd class="ug-kbd" aria-hidden="true">/</kbd>
+            <button
+              type="button"
+              id="guideClearSearchBtn"
+              class="ug-clear-search"
+              aria-label="Clear search"
+              hidden
+            >
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
           </div>
+          <button type="button" id="ugResetFiltersBtn" class="ug-reset-btn" hidden>
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            Reset Filters
+          </button>
           <span id="guideResultCount" class="ug-result-count">Loading guide...</span>
         </div>
 
@@ -112,13 +181,29 @@
 
       <div class="ug-layout">
         <aside class="ug-toc" aria-label="Documentation contents">
-          <h2>Quick Jump</h2>
+          <div class="ug-toc-head">
+            <h2>Quick Jump</h2>
+            <button type="button" id="ugTocTopBtn" class="ug-toc-top-btn" title="Scroll to top">
+              <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+              Top
+            </button>
+          </div>
           <nav id="guideToc" class="ug-toc-list"></nav>
         </aside>
 
         <main id="guideContent" class="ug-content" tabindex="-1"></main>
       </div>
     </div>
+
+    <button
+      type="button"
+      id="ugBackToTopBtn"
+      class="ug-back-top-btn"
+      aria-label="Scroll back to top"
+      hidden
+    >
+      <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+    </button>
 
     <div id="toastContainer" class="toast-container"></div>
 

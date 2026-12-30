@@ -129,7 +129,7 @@ test("take-attendance modal displays the current teacher photo and staff ID", as
   const source = await readFile(path.join(projectRoot, "js", "attendance.js"), "utf8");
   const html = await readFile(path.join(projectRoot, "html", "attendance.html"), "utf8");
 
-  assert.match(source, /\.select\("full_name, school_id, photo_url, teachers\(staff_id\)"\)/);
+  assert.match(source, /\.select\("[^"]*full_name, school_id, photo_url, teachers\(staff_id\)"\)/);
   assert.match(source, /teacherStaffId: profile\?\.teachers\?\.staff_id/);
   assert.match(source, /teacherPhotoUrl: profile\?\.photo_url/);
   assert.match(source, /Staff ID: \$\{escapeHtml\(currentAttendanceSession\.teacherStaffId/);
@@ -455,4 +455,71 @@ test("attendance summary batches record fetches in parallel and reuses cached se
   await ctx.ensureCounts(rows);
   assert.equal(rows[0]._studentCount, 42);
   assert.equal(queriedBatches.length, preQueriedCount + countQueries);
+});
+
+test("upgraded attendance workspace markup, quick mark controls, and KPI helper work", async () => {
+  const html = await readFile(path.join(projectRoot, "html", "attendance.html"), "utf8");
+  const css = await readFile(path.join(projectRoot, "css", "attendance.css"), "utf8");
+  const source = await readFile(path.join(projectRoot, "js", "attendance.js"), "utf8");
+
+  assert.match(html, /<body\s+class="attendance-page"/);
+  for (const id of [
+    "attendanceScopeChip",
+    "refreshAttendanceBtn",
+    "attKpiTotal",
+    "attKpiSubmitted",
+    "attKpiDrafts",
+    "attKpiStudents",
+    "clearAttendanceFiltersBtn",
+    "attendanceTableSummary",
+    "markAllPresentBtn",
+    "markAllAbsentBtn",
+    "editMarkAllPresentBtn",
+    "editMarkAllAbsentBtn",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Missing #${id} in html/attendance.html`);
+  }
+
+  assert.match(css, /body\.attendance-page/);
+  assert.match(css, /\.attendances-kpis/);
+  assert.match(css, /\.att-class-pill/);
+  assert.match(css, /\.att-roster-quick-actions/);
+
+  const summaryFn = source.match(
+    /function summarizeAttendanceSessionRows\(list = \[\]\) \{[\s\S]*?\r?\n\}/,
+  )?.[0];
+  assert.ok(summaryFn, "summarizeAttendanceSessionRows helper exists");
+
+  const ctx = vm.createContext({});
+  vm.runInContext(
+    `${summaryFn}\nglobalThis.summarize = summarizeAttendanceSessionRows;`,
+    ctx,
+  );
+
+  assert.deepEqual(
+    { ...ctx.summarize([]) },
+    {
+      total: 0,
+      submitted: 0,
+      drafted: 0,
+      totalStudents: 0,
+    },
+  );
+
+  assert.deepEqual(
+    {
+      ...ctx.summarize([
+        { status: "submitted", _studentCount: 28 },
+        { status: "Submitted", _studentCount: 22 },
+        { status: "drafted", _studentCount: 15 },
+        { status: "drafted" },
+      ]),
+    },
+    {
+      total: 4,
+      submitted: 2,
+      drafted: 2,
+      totalStudents: 65,
+    },
+  );
 });

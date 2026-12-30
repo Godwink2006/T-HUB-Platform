@@ -5,6 +5,7 @@
     {
       key: "basic",
       name: "Basic",
+      icon: "fa-layer-group",
       summary: "Core staff administration, academic records, finance & reporting.",
       features: [
         "Admin, Accountant, Teacher & Receptionist staff operations",
@@ -17,6 +18,7 @@
     {
       key: "standard",
       name: "Standard",
+      icon: "fa-users",
       summary: "Adds full Parent Portal viewing and two-way Parent Messaging.",
       features: [
         "Everything included in Basic",
@@ -29,6 +31,7 @@
     {
       key: "premium",
       name: "Premium",
+      icon: "fa-graduation-cap",
       summary: "Full suite adding Student Self-Service Portal & Library Portal.",
       features: [
         "Everything included in Standard",
@@ -85,6 +88,92 @@
     return overdue === 1 ? "Expired 1 day ago" : `Expired ${overdue} days ago`;
   }
 
+  function filterSubscriptionHistory(rows = [], statusFilter = "") {
+    const list = Array.isArray(rows) ? rows : [];
+    const filter = String(statusFilter || "").trim().toLowerCase();
+    if (!filter) return list;
+    return list.filter((row) => {
+      const status = String(row?.status || "").trim().toLowerCase();
+      if (filter === "active") return status === "active";
+      return status !== "active";
+    });
+  }
+
+  function computeWindowProgress(startDate, endDate, nowMs = Date.now()) {
+    if (!startDate || !endDate) {
+      return { percent: 0, label: "Open / Unscheduled Window", tone: "" };
+    }
+    const startMs = new Date(startDate).getTime();
+    const endMs = new Date(endDate).getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+      return { percent: 100, label: "Window Complete", tone: "is-expired" };
+    }
+    const total = endMs - startMs;
+    const elapsed = Math.min(Math.max(nowMs - startMs, 0), total);
+    const percent = Math.round((elapsed / total) * 100);
+    const remainingDays = Math.ceil((endMs - nowMs) / 86_400_000);
+    const tone = remainingDays < 0 ? "is-expired" : remainingDays <= 7 ? "is-warning" : "";
+    return {
+      percent,
+      label:
+        remainingDays < 0
+          ? "Subscription / Trial Window Elapsed"
+          : `${percent}% of current period elapsed`,
+      tone,
+    };
+  }
+
+  function summarizeSubscriptionState({
+    school = {},
+    accessFlags = {},
+    subscriptions = [],
+    trialDays = 30,
+    isInTrialWindow = false,
+    trialDaysRemaining = null,
+  } = {}) {
+    const flags = accessFlags || {};
+    const rows = Array.isArray(subscriptions) ? subscriptions : [];
+    const unlockedTierCount = ["basic", "standard", "premium"].filter(
+      (tier) => flags[tier] === true,
+    ).length;
+
+    const activeRecordsCount = rows.filter(
+      (row) => String(row?.status || "").trim().toLowerCase() === "active",
+    ).length;
+    const pastRecordsCount = Math.max(rows.length - activeRecordsCount, 0);
+
+    const schoolStatusNorm = String(school?.status || "Active").trim().toLowerCase();
+    const isSchoolActive = schoolStatusNorm === "active";
+
+    return {
+      unlockedTierCount,
+      unlockedSummary:
+        unlockedTierCount === 3
+          ? "All Staff, Parent, Student & Library portals"
+          : unlockedTierCount === 2
+            ? "Staff & Parent portals unlocked"
+            : unlockedTierCount === 1
+              ? "Core Staff portal unlocked"
+              : "Portal writes restricted",
+      trialSummary: isInTrialWindow ? "Trial Active" : "Trial Completed",
+      trialSub: isInTrialWindow
+        ? `${formatDaysRemaining(trialDaysRemaining)} (${trialDays}-day grace)`
+        : `${trialDays}-day trial window closed`,
+      totalRecordsCount: rows.length,
+      activeRecordsCount,
+      pastRecordsCount,
+      complianceLabel: isSchoolActive ? "Verified Active" : String(school?.status || "Inactive"),
+      complianceSub: isSchoolActive
+        ? "Tenant writes enabled"
+        : "Read-only guard active",
+      isSchoolActive,
+    };
+  }
+
+  let cachedHistoryRows = [];
+  let cachedHistoryBlockedMessage = "";
+  let cachedSchoolCode = "";
+
   function showNotice(message, type = "info") {
     const noticeEl = document.getElementById("subscriptionNotice");
     if (!noticeEl) return;
@@ -102,8 +191,33 @@
   function setLoadingState(loading) {
     const loader = document.getElementById("subscriptionLoader");
     const content = document.getElementById("subscriptionContent");
+    const refreshBtn = document.getElementById("refreshSubscriptionBtn");
     if (loader) loader.hidden = !loading;
     if (content) content.hidden = loading;
+    if (refreshBtn) refreshBtn.disabled = loading;
+  }
+
+  function renderPortalAccessPills(accessFlags = {}) {
+    const wrap = document.getElementById("subPortalAccessPills");
+    if (!wrap) return;
+
+    const portals = [
+      { label: "Staff", unlocked: Boolean(accessFlags.basic) },
+      { label: "Parent", unlocked: Boolean(accessFlags.standard) },
+      { label: "Student", unlocked: Boolean(accessFlags.premium) },
+      { label: "Library", unlocked: Boolean(accessFlags.premium) },
+    ];
+
+    wrap.innerHTML = portals
+      .map(
+        (portal) => `
+          <span class="sub-portal-pill${portal.unlocked ? " is-unlocked" : ""}">
+            <i class="fa-solid ${portal.unlocked ? "fa-circle-check" : "fa-lock"}" aria-hidden="true"></i>
+            ${escapeText(portal.label)}
+          </span>
+        `,
+      )
+      .join("");
   }
 
   function renderTierCards(accessFlags, activePlanKey, isInTrialWindow) {
@@ -130,7 +244,12 @@
       return `
         <article class="sub-tier-card${unlocked ? " is-unlocked" : ""}${isCurrentPlan ? " is-current" : ""}">
           <div class="sub-tier-top">
-            <h3 class="sub-tier-name">${escapeText(tier.name)}</h3>
+            <div class="sub-tier-title-wrap">
+              <span class="sub-tier-icon" aria-hidden="true">
+                <i class="fa-solid ${escapeText(tier.icon)}"></i>
+              </span>
+              <h3 class="sub-tier-name">${escapeText(tier.name)}</h3>
+            </div>
             <span class="sub-tier-badge ${badgeClass}">
               <i class="fa-solid ${badgeIcon}" aria-hidden="true"></i>
               ${escapeText(badgeText)}
@@ -147,9 +266,12 @@
 
   function renderHistoryTable(rows, readBlockedMessage) {
     const tbody = document.getElementById("subHistoryTableBody");
+    const footerEl = document.getElementById("subHistoryFooter");
+    const footerTextEl = document.getElementById("subHistoryFooterText");
     if (!tbody) return;
 
     if (readBlockedMessage) {
+      if (footerEl) footerEl.hidden = true;
       tbody.innerHTML = `
         <tr>
           <td colspan="6" class="sub-table-empty">${escapeText(readBlockedMessage)}</td>
@@ -158,18 +280,32 @@
       return;
     }
 
-    if (!rows.length) {
+    const statusFilter = document.getElementById("subHistoryStatusFilter")?.value || "";
+    const filtered = filterSubscriptionHistory(rows, statusFilter);
+
+    if (!filtered.length) {
+      if (footerEl) footerEl.hidden = rows.length === 0;
+      if (footerTextEl && rows.length > 0) {
+        footerTextEl.textContent = `Showing 0 of ${rows.length} subscription record${rows.length === 1 ? "" : "s"}`;
+      }
       tbody.innerHTML = `
         <tr>
           <td colspan="6" class="sub-table-empty">
-            No subscription rows have been recorded for this school yet.
+            ${rows.length ? "No subscription records match the selected status filter." : "No subscription rows have been recorded for this school yet."}
           </td>
         </tr>
       `;
       return;
     }
 
-    tbody.innerHTML = rows
+    if (footerEl) footerEl.hidden = false;
+    if (footerTextEl) {
+      footerTextEl.textContent = statusFilter
+        ? `Showing ${filtered.length} of ${rows.length} subscription record${rows.length === 1 ? "" : "s"}`
+        : `Showing all ${rows.length} subscription record${rows.length === 1 ? "" : "s"}`;
+    }
+
+    tbody.innerHTML = filtered
       .map((row) => {
         const planRaw = String(row.plan || "unknown").trim().toLowerCase();
         const planText = PLAN_LABELS[planRaw] || (planRaw ? planRaw : "Unknown");
@@ -300,7 +436,11 @@
       let subsReadWarning = "";
       if (subsRes.error) {
         const msg = String(subsRes.error.message || "").toLowerCase();
-        if (subsRes.error.code === "42501" || msg.includes("row-level security") || msg.includes("permission")) {
+        if (
+          subsRes.error.code === "42501" ||
+          msg.includes("row-level security") ||
+          msg.includes("permission")
+        ) {
           subsReadWarning =
             "Subscription history rows are currently restricted by database RLS. Apply migration 20261229000000_admin_read_own_school_subscriptions.sql to let school admins read their own subscription rows.";
         } else {
@@ -342,7 +482,7 @@
       if (isInTrialWindow) {
         if (activeSub && rawPlan && rawPlan !== "trial") {
           displayPlanTitle = `${PLAN_LABELS[rawPlan] || rawPlan} (Trial Bonus Active)`;
-          displayPlanDesc = `Your school has an active ${PLAN_LABELS[rawPlan] || rawPlan} and is within 30 days of creation, so all tiers remain unlocked until ${formatDateDisplay(trialEndsDate)}.`;
+          displayPlanDesc = `Your school has an active ${PLAN_LABELS[rawPlan] || rawPlan} and is within ${trialDays} days of creation, so all tiers remain unlocked until ${formatDateDisplay(trialEndsDate)}.`;
         } else {
           displayPlanTitle = `${trialDays}-Day Automatic Free Trial`;
           displayPlanDesc = `Your school is within ${trialDays} days of creation, so Basic, Standard, and Premium portals are unlocked automatically until ${formatDateDisplay(trialEndsDate)}.`;
@@ -379,27 +519,78 @@
           : effectiveTier;
       }
 
-      // When on a trial subscription, anchor the hero countdown/date to the
-      // 30-day automatic trial window enforced by check_school_access so all
-      // trial dates match cleanly; paid plans use the subscription's end_date.
       const relevantEndDate = isInTrialWindow
         ? activeSub && rawPlan && rawPlan !== "trial" && activeSubEndDate
           ? activeSubEndDate
           : trialEndsDate
         : latestSubEndDate || trialEndsDate;
+      const relevantStartDate = isInTrialWindow
+        ? schoolCreatedAt
+        : activeSub?.start_date || latestSub?.start_date || schoolCreatedAt;
       const relevantDaysLeft = relevantEndDate ? daysBetweenNowAnd(relevantEndDate) : null;
 
       if (periodEndEl) periodEndEl.textContent = formatDateDisplay(relevantEndDate);
       if (daysRemainingEl) daysRemainingEl.textContent = formatDaysRemaining(relevantDaysLeft);
 
+      const progressInfo = computeWindowProgress(relevantStartDate, relevantEndDate);
+      const progressLabelEl = document.getElementById("subWindowProgressLabel");
+      const progressPctEl = document.getElementById("subWindowProgressPct");
+      const progressFillEl = document.getElementById("subWindowProgressFill");
+      if (progressLabelEl) progressLabelEl.textContent = progressInfo.label;
+      if (progressPctEl) progressPctEl.textContent = `${progressInfo.percent}%`;
+      if (progressFillEl) {
+        progressFillEl.style.width = `${progressInfo.percent}%`;
+        progressFillEl.className = `sub-progress-fill${progressInfo.tone ? ` ${progressInfo.tone}` : ""}`;
+      }
+
+      const kpiSummary = summarizeSubscriptionState({
+        school,
+        accessFlags,
+        subscriptions,
+        trialDays,
+        isInTrialWindow,
+        trialDaysRemaining,
+      });
+
+      const historyChipEl = document.getElementById("subHistoryCountChip");
+      const kpiUnlockedEl = document.getElementById("subKpiUnlocked");
+      const kpiUnlockedSubEl = document.getElementById("subKpiUnlockedSub");
+      const kpiTrialEl = document.getElementById("subKpiTrial");
+      const kpiTrialSubEl = document.getElementById("subKpiTrialSub");
+      const kpiRecordsEl = document.getElementById("subKpiRecords");
+      const kpiRecordsSubEl = document.getElementById("subKpiRecordsSub");
+      const kpiCompCard = document.getElementById("subKpiComplianceCard");
+      const kpiCompEl = document.getElementById("subKpiCompliance");
+      const kpiCompSubEl = document.getElementById("subKpiComplianceSub");
+
+      if (historyChipEl) {
+        historyChipEl.textContent = `${kpiSummary.totalRecordsCount} Record${kpiSummary.totalRecordsCount === 1 ? "" : "s"}`;
+      }
+      if (kpiUnlockedEl) kpiUnlockedEl.textContent = `${kpiSummary.unlockedTierCount} of 3`;
+      if (kpiUnlockedSubEl) kpiUnlockedSubEl.textContent = kpiSummary.unlockedSummary;
+      if (kpiTrialEl) kpiTrialEl.textContent = kpiSummary.trialSummary;
+      if (kpiTrialSubEl) kpiTrialSubEl.textContent = kpiSummary.trialSub;
+      if (kpiRecordsEl) kpiRecordsEl.textContent = String(kpiSummary.totalRecordsCount);
+      if (kpiRecordsSubEl) {
+        kpiRecordsSubEl.textContent = `${kpiSummary.activeRecordsCount} active · ${kpiSummary.pastRecordsCount} past`;
+      }
+      if (kpiCompCard) {
+        kpiCompCard.classList.toggle("is-healthy", kpiSummary.isSchoolActive);
+      }
+      if (kpiCompEl) kpiCompEl.textContent = kpiSummary.complianceLabel;
+      if (kpiCompSubEl) kpiCompSubEl.textContent = kpiSummary.complianceSub;
+
       const schoolNameEl = document.getElementById("subSchoolName");
       const schoolCodeEl = document.getElementById("subSchoolCode");
+      const copyCodeBtn = document.getElementById("subCopyCodeBtn");
       const schoolStatusEl = document.getElementById("subSchoolStatus");
       const trialEndsEl = document.getElementById("subTrialEndsAt");
       const supportEmailEl = document.getElementById("subSupportEmail");
 
+      cachedSchoolCode = school.code || "";
       if (schoolNameEl) schoolNameEl.textContent = school.school_name || "Your School";
-      if (schoolCodeEl) schoolCodeEl.textContent = school.code || "—";
+      if (schoolCodeEl) schoolCodeEl.textContent = cachedSchoolCode || "—";
+      if (copyCodeBtn) copyCodeBtn.hidden = !cachedSchoolCode;
       if (schoolStatusEl) schoolStatusEl.textContent = school.status || "Active";
       if (trialEndsEl) {
         trialEndsEl.textContent = trialEndsDate
@@ -428,8 +619,14 @@
         );
       }
 
+      cachedHistoryRows = subscriptions;
+      cachedHistoryBlockedMessage = subsReadWarning
+        ? "Subscription history requires the admin SELECT policy."
+        : "";
+
+      renderPortalAccessPills(accessFlags);
       renderTierCards(accessFlags, rawPlan, isInTrialWindow);
-      renderHistoryTable(subscriptions, subsReadWarning ? "Subscription history requires the admin SELECT policy." : "");
+      renderHistoryTable(cachedHistoryRows, cachedHistoryBlockedMessage);
     } catch (error) {
       console.error("Failed to load subscription details:", error);
       showNotice(
@@ -448,8 +645,33 @@
     document
       .getElementById("refreshSubscriptionBtn")
       ?.addEventListener("click", loadSubscriptionDetails);
+
+    document
+      .getElementById("subHistoryStatusFilter")
+      ?.addEventListener("change", () => {
+        renderHistoryTable(cachedHistoryRows, cachedHistoryBlockedMessage);
+      });
+
+    document
+      .getElementById("subCopyCodeBtn")
+      ?.addEventListener("click", async () => {
+        if (!cachedSchoolCode) return;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(cachedSchoolCode);
+            window.showToast?.("School code copied to clipboard.", "success");
+          } else {
+            window.showToast?.(`School Code: ${cachedSchoolCode}`, "info");
+          }
+        } catch {
+          window.showToast?.(`School Code: ${cachedSchoolCode}`, "info");
+        }
+      });
+
     loadSubscriptionDetails();
   }
 
-  document.addEventListener("DOMContentLoaded", initSubscriptionPage);
+  if (typeof document !== "undefined") {
+    document.addEventListener("DOMContentLoaded", initSubscriptionPage);
+  }
 })();

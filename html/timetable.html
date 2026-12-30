@@ -15,82 +15,117 @@
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/timetable.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="timetable-page">
     <div class="timetables-container">
       <main class="timetables-main-content">
-        <header>
-          <div>
-            <h1>Timetable</h1>
-            <p>Manage timetables.</p>
-
-            <div class="topbar">
-              <button
-                type="button"
-                data-nav="academics.html"
-                class="back-academics-btn"
-              >
-                <i class="fa-solid fa-chevron-left"></i>
-                Back
-              </button>
-
-              <div class="top-right">
-                <input
-                  type="file"
-                  id="timetableImportFile"
-                  accept=".csv,text/csv"
-                  hidden
-                />
-                <button
-                  type="button"
-                  id="downloadTimetableTemplateBtn"
-                  class="import-template-btn"
-                >
-                  <i class="fa-solid fa-download"></i>
-                  Template
-                </button>
-                <button
-                  type="button"
-                  id="importTimetableCsvBtn"
-                  class="import-timetable-btn"
-                >
-                  <i class="fa-solid fa-file-import"></i>
-                  Import CSV
-                </button>
-                <button id="addTimetable" class="add-timetables-btn">
-                  <i class="fa-solid fa-plus"></i>
-                  Create Timetable
-                </button>
-              </div>
+        <header class="topbar">
+          <div class="tt-topbar-left">
+            <div class="tt-topbar-title-row">
+              <h1>Timetable</h1>
+              <span id="timetableScopeChip" class="tt-scope-chip" hidden></span>
             </div>
+            <p>Create, review, import, and print weekly class schedules and bell periods.</p>
+          </div>
+
+          <div class="top-right">
+            <button
+              id="refreshTimetablesBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh timetables"
+              title="Refresh timetables"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              data-nav="academics.html"
+              class="back-academics-btn"
+            >
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+            <input
+              type="file"
+              id="timetableImportFile"
+              accept=".csv,text/csv"
+              hidden
+            />
+            <button
+              type="button"
+              id="downloadTimetableTemplateBtn"
+              class="import-template-btn tt-btn--secondary"
+            >
+              <i class="fa-solid fa-download" aria-hidden="true"></i>
+              <span>Template</span>
+            </button>
+            <button
+              type="button"
+              id="importTimetableCsvBtn"
+              class="import-timetable-btn tt-btn--secondary"
+            >
+              <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+              <span>Import CSV</span>
+            </button>
+            <button id="addTimetable" type="button" class="add-timetables-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Create Timetable</span>
+            </button>
           </div>
         </header>
 
-        <section class="toolbar">
-          <input
-            type="search"
-            id="timetableSearchInput"
-            placeholder="Search timetables..."
-          />
+        <section class="timetables-kpis" aria-label="Timetable overview">
+          <article class="tt-kpi-card">
+            <span class="tt-kpi-label">Timetables In View</span>
+            <strong id="ttKpiTotal">--</strong>
+            <small id="ttKpiTotalSub">Loaded class schedules</small>
+          </article>
+          <article class="tt-kpi-card tt-kpi-card--active">
+            <span class="tt-kpi-label">Active Schedules</span>
+            <strong id="ttKpiActive">--</strong>
+            <small id="ttKpiActiveSub">Published for school</small>
+          </article>
+          <article class="tt-kpi-card">
+            <span class="tt-kpi-label">Classes Covered</span>
+            <strong id="ttKpiClasses">--</strong>
+            <small id="ttKpiClassesSub">Distinct classes in view</small>
+          </article>
+          <article class="tt-kpi-card">
+            <span class="tt-kpi-label">Academic Year</span>
+            <strong id="ttKpiYear">--</strong>
+            <small id="ttKpiYearSub">Selected filter scope</small>
+          </article>
+        </section>
+
+        <section class="toolbar" aria-label="Filter timetables">
+          <div class="tt-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="timetableSearchInput"
+              placeholder="Search by class or academic year..."
+              aria-label="Search timetables"
+            />
+          </div>
 
           <select id="academicYearFilter" aria-label="Filter by academic year"></select>
 
@@ -99,21 +134,36 @@
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
+
+          <button
+            type="button"
+            id="clearTimetableFiltersBtn"
+            class="tt-clear-btn"
+            data-no-auto-icon="true"
+            hidden
+          >
+            Reset
+          </button>
         </section>
 
         <section class="timetables-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Class</th>
-                <th>Academic Year</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+          <div class="tt-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Class</th>
+                  <th scope="col">Academic Year</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
 
-            <tbody id="timetablesTableBody"></tbody>
-          </table>
+              <tbody id="timetablesTableBody"></tbody>
+            </table>
+          </div>
+          <div class="tt-table-footer">
+            <span id="timetablesTableSummary" class="tt-page-summary" aria-live="polite">Showing 0 timetables</span>
+          </div>
         </section>
       </main>
     </div>
@@ -158,7 +208,7 @@
                 <th>Status</th>
                 <th>Lessons &amp; Breaks</th>
                 <th>Count</th>
-                <th style="text-align: right;">Action</th>
+                <th class="tt-text-right">Action</th>
               </tr>
             </thead>
             <tbody id="timetableImportPreviewBody"></tbody>
@@ -192,11 +242,13 @@
       </section>
     </div>
 
-    <div id="timetableModal" class="modal-timetable modern-view-modal">
+    <div id="timetableModal" class="modal-timetable modern-view-modal" role="dialog" aria-modal="true" aria-labelledby="createTimetableModalTitle">
       <div class="timetable-modal-content modern-view-modal__content">
         <div class="timetable-modal-header modern-view-modal__header">
-          <h2>Create Timetable</h2>
-          <button type="button" id="closeTimetableModal">&times;</button>
+          <h2 id="createTimetableModalTitle">Create Timetable</h2>
+          <button type="button" id="closeTimetableModal" aria-label="Close Create Timetable modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="timetable-modal-body modern-view-modal__body">
@@ -234,7 +286,7 @@
               </div>
             </div>
 
-            <h2>Lessons</h2>
+            <h3 class="tt-modal-section-heading">Lessons</h3>
 
             <section class="timetable-table-card">
               <table id="timetableLessonsTable">
@@ -250,7 +302,7 @@
                 </thead>
                 <tbody id="timetableLessonsTbody">
                   <tr>
-                    <td colspan="6" style="text-align: center">
+                    <td colspan="6" class="tt-empty-cell">
                       No lessons added yet.
                     </td>
                   </tr>
@@ -259,7 +311,7 @@
             </section>
 
             <button type="button" id="addLessonBtn" class="add-lessons-btn">
-              <i class="fa-solid fa-plus"></i> Add Lesson
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Lesson
             </button>
 
             <div class="timetable-modal-footer view-modal-footer">
@@ -279,11 +331,13 @@
       </div>
     </div>
 
-    <div id="lessonModal" class="lesson-modal modern-view-modal">
+    <div id="lessonModal" class="lesson-modal modern-view-modal" role="dialog" aria-modal="true" aria-labelledby="addLessonModalTitle">
       <div class="lesson-modal-content modern-view-modal__content">
         <div class="lesson-modal-header modern-view-modal__header">
-          <h2>Add Lesson</h2>
-          <button type="button" id="closeLessonModalHeaderBtn">&times;</button>
+          <h2 id="addLessonModalTitle">Add Lesson</h2>
+          <button type="button" id="closeLessonModalHeaderBtn" aria-label="Close Add Lesson modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="lesson-modal-body modern-view-modal__body">
@@ -324,7 +378,7 @@
 
               <div class="form-group">
                 <label>Time</label>
-                <p id="addLessonTimeDisplay">--:--</p>
+                <p id="addLessonTimeDisplay" class="tt-time-preview">--:--</p>
               </div>
 
               <div class="form-group">
@@ -359,16 +413,16 @@
       </div>
     </div>
 
-    <div id="editLessonModal" class="edit-lesson-modal">
-      <div class="edit-lesson-modal-content">
-        <div class="edit-lesson-modal-header">
-          <h2>Edit Lesson</h2>
-          <button type="button" id="closeEditLessonModalHeaderBtn">
-            &times;
+    <div id="editLessonModal" class="edit-lesson-modal modern-view-modal" role="dialog" aria-modal="true" aria-labelledby="editLessonModalTitle">
+      <div class="edit-lesson-modal-content modern-view-modal__content">
+        <div class="edit-lesson-modal-header modern-view-modal__header">
+          <h2 id="editLessonModalTitle">Edit Lesson</h2>
+          <button type="button" id="closeEditLessonModalHeaderBtn" aria-label="Close Edit Lesson modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
-        <div class="edit-lesson-modal-body">
+        <div class="edit-lesson-modal-body modern-view-modal__body">
           <form id="editLessonForm">
             <div id="editLessonFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="form-grid">
@@ -406,7 +460,7 @@
 
               <div class="form-group">
                 <label>Time</label>
-                <p id="editLessonTimeDisplay">--:--</p>
+                <p id="editLessonTimeDisplay" class="tt-time-preview">--:--</p>
               </div>
 
               <div class="form-group">
@@ -424,7 +478,7 @@
               </div>
             </div>
 
-            <div class="edit-lesson-modal-footer">
+            <div class="edit-lesson-modal-footer view-modal-footer">
               <button
                 type="button"
                 class="cancel-btn"
@@ -441,11 +495,13 @@
       </div>
     </div>
 
-    <div id="editTimetableModal" class="edit-modal-timetable modern-view-modal">
+    <div id="editTimetableModal" class="edit-modal-timetable modern-view-modal" role="dialog" aria-modal="true" aria-labelledby="editTimetableModalTitle">
       <div class="edit-timetable-modal-content modern-view-modal__content">
         <div class="edit-timetable-modal-header modern-view-modal__header">
-          <h2>Edit Timetable</h2>
-          <button type="button" id="closeEditTimetableModal">&times;</button>
+          <h2 id="editTimetableModalTitle">Edit Timetable</h2>
+          <button type="button" id="closeEditTimetableModal" aria-label="Close Edit Timetable modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="edit-timetable-modal-body modern-view-modal__body">
@@ -471,9 +527,9 @@
               </div>
             </div>
 
-            <h2>Lessons</h2>
+            <h3 class="tt-modal-section-heading">Lessons</h3>
 
-            <section class="edit-timetable-table-card" style="border-radius: 15px">
+            <section class="edit-timetable-table-card">
               <table>
                 <thead>
                   <tr>
@@ -490,7 +546,7 @@
             </section>
 
             <button type="button" id="addLessonEditBtn" class="add-lessons-btn">
-              <i class="fa-solid fa-plus"></i> Add Lesson
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Lesson
             </button>
 
             <div class="edit-timetable-modal-footer view-modal-footer">
@@ -512,12 +568,15 @@
       id="viewTimetableModal"
       class="view-timetable-modal modern-view-modal"
       style="display: none"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="viewTimetableModalTitle"
     >
       <div class="view-timetable-modal-content modern-view-modal__content">
         <div class="view-timetable-modal-header modern-view-modal__header">
-          <h2>View Timetable</h2>
-          <button id="closeViewTimetableModal" class="close-modal-btn">
-            &times;
+          <h2 id="viewTimetableModalTitle">View Timetable</h2>
+          <button type="button" id="closeViewTimetableModal" class="close-modal-btn" aria-label="Close View Timetable modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
@@ -534,8 +593,8 @@
             </div>
           </div>
 
-          <section class="timetable-table-card">
-            <table>
+          <section class="timetable-table-card tt-weekly-grid-card">
+            <table class="tt-weekly-grid-table">
               <thead>
                 <tr>
                   <th>Time</th>
@@ -552,13 +611,13 @@
           </section>
 
           <div class="view-timetable-modal-footer">
-            <button id="closeViewBtn" class="cancel-btn">Close</button>
+            <button type="button" id="closeViewBtn" class="cancel-btn">Close</button>
             <button
               type="button"
               id="printViewTimetableBtn"
               class="save-btn print-timetable-btn"
             >
-              <i class="fa-solid fa-print"></i> Print
+              <i class="fa-solid fa-print" aria-hidden="true"></i> Print
             </button>
           </div>
         </div>
@@ -573,6 +632,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/timetable.js?v=20261223-delete-lessons"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

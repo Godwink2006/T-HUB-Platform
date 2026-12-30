@@ -12,67 +12,158 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>Departments - High School Management System</title>
     <link rel="stylesheet" href="/css/department.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/apple-touch-icon.png"
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="department-page">
     <div class="department-container">
       <main class="department-main-content">
         <header class="topbar">
-          <div>
-            <h1>Departments</h1>
-            <p>Manage Departments.</p>
+          <div class="dept-topbar-left">
+            <div class="dept-topbar-title-row">
+              <h1>Departments</h1>
+              <span id="deptActiveChip" class="dept-scope-chip" hidden>0 active</span>
+              <span id="deptCountChip" class="dept-count-chip" hidden>0 departments</span>
+            </div>
+            <p>
+              Organize academic faculty units, track linked subjects and teachers, and control department availability.
+            </p>
+          </div>
+
+          <div class="dept-topbar-actions">
+            <button
+              id="refreshDepartmentsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh departments"
+              title="Refresh departments"
+            >
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+            </button>
 
             <button
+              type="button"
               data-nav="settings.html"
               class="back-departments-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+
+            <button id="addDepartment" type="button" class="add-departments-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add Department</span>
             </button>
           </div>
-
-          <button id="addDepartment" class="add-departments-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add Department
-          </button>
         </header>
 
-        <section class="departments-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Department Name</th>
-                <th>Description</th>
-                <th>Status</th>
-                <th>Created At</th>
-                <th>Updated At</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="dept-kpis" aria-label="Department overview">
+          <article class="dept-kpi-card dept-kpi-card--total">
+            <span class="dept-kpi-label">Total Departments</span>
+            <strong id="deptKpiTotal">--</strong>
+            <small id="deptKpiTotalSub">0 Active · 0 Inactive</small>
+          </article>
 
-            <tbody id="departmentsTableBody"></tbody>
-          </table>
+          <article class="dept-kpi-card dept-kpi-card--active" id="deptKpiActiveCard">
+            <span class="dept-kpi-label">Active Units</span>
+            <strong id="deptKpiActive">--</strong>
+            <small id="deptKpiActiveSub">Selectable for staff &amp; subjects</small>
+          </article>
+
+          <article class="dept-kpi-card dept-kpi-card--subjects">
+            <span class="dept-kpi-label">Linked Subjects</span>
+            <strong id="deptKpiSubjects">--</strong>
+            <small id="deptKpiSubjectsSub">Subjects assigned to departments</small>
+          </article>
+
+          <article class="dept-kpi-card dept-kpi-card--teachers">
+            <span class="dept-kpi-label">Linked Teachers</span>
+            <strong id="deptKpiTeachers">--</strong>
+            <small id="deptKpiTeachersSub">Faculty members organized by unit</small>
+          </article>
+        </section>
+
+        <section class="toolbar" aria-label="Filter departments">
+          <div class="dept-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="deptSearchInput"
+              placeholder="Search department name or description..."
+              aria-label="Search departments"
+            />
+          </div>
+
+          <div class="dept-filter-group">
+            <select id="deptStatusFilter" aria-label="Filter by department status">
+              <option value="all">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+
+            <button
+              id="deptResetFiltersBtn"
+              type="button"
+              class="dept-reset-btn"
+              hidden
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+
+            <span id="deptShownPill" class="dept-shown-pill" hidden>0 shown</span>
+          </div>
+        </section>
+
+        <section class="departments-table-card" aria-label="Departments list">
+          <div class="dept-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Department Name</th>
+                  <th>Description</th>
+                  <th>Linked Resources</th>
+                  <th>Status</th>
+                  <th>Created At</th>
+                  <th>Updated At</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="departmentsTableBody"></tbody>
+            </table>
+          </div>
+
+          <div id="deptTableFooter" class="dept-table-footer">
+            <span id="deptFooterSummary">Loading departments...</span>
+            <span class="dept-footer-hint">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              Setting a department to Inactive keeps existing teacher and subject links intact.
+            </span>
+          </div>
         </section>
       </main>
     </div>
@@ -80,41 +171,60 @@
     <div id="departmentModal" class="modal-department">
       <div class="department-modal-content">
         <div class="department-modal-header">
-          <h2>Add Department</h2>
+          <div class="dept-modal-title-wrap">
+            <span class="dept-modal-icon" aria-hidden="true">
+              <i class="fa-solid fa-building"></i>
+            </span>
+            <div>
+              <h2>Add Department</h2>
+              <p>Create an academic unit to group related subjects and faculty.</p>
+            </div>
+          </div>
 
-          <button id="closeDepartmentModal">&times;</button>
+          <button
+            id="closeDepartmentModal"
+            type="button"
+            aria-label="Close Add Department modal"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="department-modal-body">
           <form id="departmentForm">
+            <div class="dept-modal-note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <span>
+                Department names must be unique within your school. Set status to <strong>Active</strong> to assign subjects and teachers right away.
+              </span>
+            </div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label>Department Name *</label>
-
+                <label for="departmentName">Department Name *</label>
                 <input
                   id="departmentName"
                   type="text"
-                  placeholder="Enter department name"
+                  placeholder="e.g. Sciences, Humanities, Mathematics"
+                  required
                 />
               </div>
 
               <div class="form-group">
-                <label>Description (Optional)</label>
-
-                <input
-                  id="departmentDescription"
-                  type="text"
-                  placeholder="Optional"
-                />
-              </div>
-
-              <div class="form-group">
-                <label>Status *</label>
-
-                <select id="departmentStatus">
+                <label for="departmentStatus">Status *</label>
+                <select id="departmentStatus" required>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
+              </div>
+
+              <div class="form-group full-width">
+                <label for="departmentDescription">Description (Optional)</label>
+                <textarea
+                  id="departmentDescription"
+                  rows="3"
+                  placeholder="Scope, faculty focus, or office notes"
+                ></textarea>
               </div>
             </div>
 
@@ -127,7 +237,7 @@
                 Cancel
               </button>
 
-              <button type="submit" class="save-btn">Save</button>
+              <button type="submit" class="save-btn">Save Department</button>
             </div>
           </form>
         </div>
@@ -137,42 +247,55 @@
     <div id="editDepartmentModal" class="edit-modal-department">
       <div class="edit-department-modal-content">
         <div class="edit-department-modal-header">
-          <h2>Edit Department</h2>
+          <div class="dept-modal-title-wrap">
+            <span class="dept-modal-icon dept-modal-icon--edit" aria-hidden="true">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </span>
+            <div>
+              <h2>Edit Department</h2>
+              <p>Update department name, description, or active status.</p>
+            </div>
+          </div>
 
-          <button id="closeEditDepartmentModal">&times;</button>
+          <button
+            id="closeEditDepartmentModal"
+            type="button"
+            aria-label="Close Edit Department modal"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="edit-department-modal-body">
           <form id="editDepartmentForm">
             <input type="hidden" id="editDepartmentId" />
+
             <div class="form-grid">
               <div class="form-group">
-                <label>Department Name *</label>
-
+                <label for="editDepartmentName">Department Name *</label>
                 <input
                   id="editDepartmentName"
                   type="text"
                   placeholder="Enter department name"
+                  required
                 />
               </div>
 
               <div class="form-group">
-                <label>Description (Optional)</label>
-
-                <input
-                  id="editDescription"
-                  type="text"
-                  placeholder="Optional"
-                />
-              </div>
-
-              <div class="form-group">
-                <label>Status *</label>
-
-                <select id="editStatus">
+                <label for="editStatus">Status *</label>
+                <select id="editStatus" required>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
+              </div>
+
+              <div class="form-group full-width">
+                <label for="editDescription">Description (Optional)</label>
+                <textarea
+                  id="editDescription"
+                  rows="3"
+                  placeholder="Scope, faculty focus, or office notes"
+                ></textarea>
               </div>
             </div>
 
@@ -185,7 +308,7 @@
                 Cancel
               </button>
 
-              <button type="submit" class="edit-btn">Update</button>
+              <button type="submit" class="edit-btn">Update Department</button>
             </div>
           </form>
         </div>
@@ -198,6 +321,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/department.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

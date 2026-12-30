@@ -12,66 +12,159 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
-    <link rel="stylesheet" href="/css/academic-settings.css" />
+    <title>Semesters - High School Management System</title>
+    <link rel="stylesheet" href="/css/semester.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
-    <div class="academic-settings-container">
-      <main class="academic-main-content">
+  <body class="semester-page">
+    <div class="semester-container">
+      <main class="semester-main-content">
         <header class="topbar">
-          <div>
-            <h2>Semesters.</h2>
+          <div class="sem-topbar-left">
+            <div class="sem-topbar-title-row">
+              <h1>Semesters</h1>
+              <span id="semActiveChip" class="sem-scope-chip" hidden>No Active Semester</span>
+              <span id="semCountChip" class="sem-count-chip" hidden>0 semesters</span>
+            </div>
+            <p class="sem-subtitle">
+              Manage 1st and 2nd semester dates, link academic years, and control which term is active across the school.
+            </p>
+          </div>
+
+          <div class="sem-topbar-actions">
             <button
+              id="refreshSemestersBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh semesters"
+              title="Refresh semesters"
+            >
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+            </button>
+
+            <button
+              type="button"
               data-nav="settings.html"
               class="back-academic-settings-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+
+            <button id="addTerm" type="button" class="add-terms-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add Semester</span>
             </button>
           </div>
-
-          <button id="addTerm" class="add-terms-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add Semester
-          </button>
         </header>
-        <section class="terms-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Semester</th>
-                <th>Academic Year</th>
-                <th>Status</th>
-                <th>Start Date</th>
-                <th>End Date</th>
-                <th>Created At</th>
-                <th>Updated At</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
 
-            <tbody></tbody>
-          </table>
+        <section class="sem-kpis" aria-label="Semester overview">
+          <article class="sem-kpi-card sem-kpi-card--active" id="semKpiActiveCard">
+            <span class="sem-kpi-label">Active Semester</span>
+            <strong id="semKpiActiveName">--</strong>
+            <small id="semKpiActiveSub">Loading current semester...</small>
+          </article>
+
+          <article class="sem-kpi-card sem-kpi-card--dates">
+            <span class="sem-kpi-label">Active Date Window</span>
+            <strong id="semKpiActiveWindow">--</strong>
+            <small id="semKpiActiveProgress">Start and end schedule</small>
+          </article>
+
+          <article class="sem-kpi-card sem-kpi-card--total">
+            <span class="sem-kpi-label">Configured Terms</span>
+            <strong id="semKpiTotal">--</strong>
+            <small id="semKpiTotalSub">Active and archived terms</small>
+          </article>
+
+          <article class="sem-kpi-card sem-kpi-card--years">
+            <span class="sem-kpi-label">Academic Years</span>
+            <strong id="semKpiYears">--</strong>
+            <small id="semKpiYearsSub">Sessions with semester schedules</small>
+          </article>
+        </section>
+
+        <section class="sem-controls-bar" aria-label="Filter semesters">
+          <div class="sem-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="semSearchInput"
+              placeholder="Search semester name, year, or date..."
+              aria-label="Search semesters"
+            />
+          </div>
+
+          <div class="sem-filter-group">
+            <select id="semYearFilter" aria-label="Filter by academic year">
+              <option value="all">All Academic Years</option>
+            </select>
+
+            <select id="semStatusFilter" aria-label="Filter by semester status">
+              <option value="all">All Statuses</option>
+              <option value="Active">Active Only</option>
+              <option value="Inactive">Inactive Only</option>
+            </select>
+
+            <button
+              id="semResetFiltersBtn"
+              type="button"
+              class="sem-reset-btn"
+              hidden
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+
+            <span id="semShownPill" class="sem-shown-pill" hidden>0 shown</span>
+          </div>
+        </section>
+
+        <section class="terms-table-card" aria-label="Semesters list">
+          <div class="sem-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Semester</th>
+                  <th>Academic Year</th>
+                  <th>Status</th>
+                  <th>Start Date</th>
+                  <th>End Date</th>
+                  <th>Duration</th>
+                  <th>Last Updated</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div id="semTableFooter" class="sem-table-footer">
+            <span id="semFooterSummary">Loading semesters...</span>
+            <span class="sem-footer-hint">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              Only one semester can be Active per school at a time.
+            </span>
+          </div>
         </section>
       </main>
     </div>
@@ -79,47 +172,59 @@
     <div id="termModal" class="modal-terms">
       <div class="terms-modal-content">
         <div class="terms-modal-header">
-          <h2>Add Semester</h2>
+          <div class="sem-modal-title-wrap">
+            <span class="sem-modal-icon" aria-hidden="true">
+              <i class="fa-solid fa-calendar-plus"></i>
+            </span>
+            <div>
+              <h2>Add Semester</h2>
+              <p>Create a semester period under an active academic year.</p>
+            </div>
+          </div>
 
-          <button id="closeTermModal">&times;</button>
+          <button id="closeTermModal" type="button" aria-label="Close Add Semester modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="terms-modal-body">
           <form id="termForm">
+            <div class="sem-modal-note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <span>
+                Setting status to <strong>Active</strong> automatically sets other semesters to Inactive. A 2nd Semester must start after the 1st Semester ends.
+              </span>
+            </div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label>Academic Year *</label>
-
-                <select id="addAcademicYearSelect">
+                <label for="addAcademicYearSelect">Academic Year *</label>
+                <select id="addAcademicYearSelect" required>
                   <option value="">Loading active years...</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label>Semester Name *</label>
-
-                <select id="addSemesterNameSelect">
+                <label for="addSemesterNameSelect">Semester Name *</label>
+                <select id="addSemesterNameSelect" required>
                   <option>1st Semester</option>
                   <option>2nd Semester</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label>Start Date *</label>
-
-                <input type="date" id="addStartDate" />
+                <label for="addStartDate">Start Date *</label>
+                <input type="date" id="addStartDate" required />
               </div>
 
               <div class="form-group">
-                <label>End Date *</label>
-
-                <input type="date" id="addEndDate" />
+                <label for="addEndDate">End Date *</label>
+                <input type="date" id="addEndDate" required />
               </div>
 
-              <div class="form-group">
-                <label>Status *</label>
-
-                <select id="addStatusSelect">
+              <div class="form-group full-width">
+                <label for="addStatusSelect">Status *</label>
+                <select id="addStatusSelect" required>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
@@ -141,25 +246,40 @@
     <div id="editTermModal" class="edit-modal-terms">
       <div class="edit-terms-modal-content">
         <div class="edit-terms-modal-header">
-          <h2>Edit Semester</h2>
+          <div class="sem-modal-title-wrap">
+            <span class="sem-modal-icon sem-modal-icon--edit" aria-hidden="true">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </span>
+            <div>
+              <h2>Edit Semester</h2>
+              <p>Adjust semester dates or switch active status.</p>
+            </div>
+          </div>
 
-          <button id="closeEditTermModal">&times;</button>
+          <button id="closeEditTermModal" type="button" aria-label="Close Edit Semester modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="edit-terms-modal-body">
           <form id="editTermForm">
+            <div class="sem-modal-note">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <span>
+                Academic Year and Semester Name are locked once created. You can adjust dates or switch the Active semester anytime.
+              </span>
+            </div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label>Academic Year *</label>
-
+                <label for="editAcademicYearSelect">Academic Year *</label>
                 <select id="editAcademicYearSelect">
                   <option value="">Loading active years...</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label>Semester Name *</label>
-
+                <label for="editSemesterNameSelect">Semester Name *</label>
                 <select id="editSemesterNameSelect">
                   <option>1st Semester</option>
                   <option>2nd Semester</option>
@@ -167,21 +287,18 @@
               </div>
 
               <div class="form-group">
-                <label>Start Date *</label>
-
-                <input type="date" id="editStartDate" />
+                <label for="editStartDate">Start Date *</label>
+                <input type="date" id="editStartDate" required />
               </div>
 
               <div class="form-group">
-                <label>End Date *</label>
-
-                <input type="date" id="editEndDate" />
+                <label for="editEndDate">End Date *</label>
+                <input type="date" id="editEndDate" required />
               </div>
 
-              <div class="form-group">
-                <label>Status *</label>
-
-                <select id="editStatusSelect">
+              <div class="form-group full-width">
+                <label for="editStatusSelect">Status *</label>
+                <select id="editStatusSelect" required>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
@@ -206,6 +323,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/semester.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

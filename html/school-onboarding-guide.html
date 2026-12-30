@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>New School Onboarding Guide - T-HUB HSMS</title>
@@ -14,543 +20,407 @@
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-    <style>
-      :root {
-        font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        color: #0f172a;
-        background: #f1f5f9;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        margin: 0;
-        padding: 28px 16px 48px;
-      }
-
-      .guide-toolbar {
-        max-width: 920px;
-        margin: 0 auto 18px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
-
-      .guide-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 16px;
-        font: inherit;
-        font-size: 13px;
-        font-weight: 600;
-        text-decoration: none;
-        cursor: pointer;
-        border: 1px solid #cbd5e1;
-        background: #1f2937;
-  color: #f9fafb;
-        transition: background-color 0.15s ease, box-shadow 0.15s ease;
-      }
-
-      .guide-btn:hover {
-        background: #111827;
-      }
-
-      .guide-btn--primary {
-        border: 0;
-        background: #2563eb;
-        color: #ffffff;
-        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
-      }
-
-      .guide-btn--primary:hover {
-        background: #1d4ed8;
-      }
-
-      .guide-sheet {
-        max-width: 920px;
-        margin: 0 auto;
-        background: #ffffff;
-        border-top: 6px solid #1e40af;
-        padding: 38px 42px;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-      }
-
-      .guide-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 20px;
-        padding-bottom: 20px;
-        border-bottom: 1.5px solid #e2e8f0;
-        margin-bottom: 26px;
-      }
-
-      .guide-badge {
-        display: inline-block;
-        padding: 4px 11px;
-        background: #eff6ff;
-        color: #1d4ed8;
-        font-size: 10.5px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        margin-bottom: 8px;
-      }
-
-      .guide-header h1 {
-        margin: 0;
-        font-size: 26px;
-        color: #0f172a;
-        letter-spacing: -0.02em;
-      }
-
-      .guide-header p {
-        margin: 6px 0 0;
-        font-size: 13.5px;
-        color: #475569;
-        max-width: 620px;
-        line-height: 1.6;
-      }
-
-      .guide-meta-box {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        padding: 12px 16px;
-        font-size: 12px;
-        color: #334155;
-        min-width: 210px;
-      }
-
-      .guide-meta-box strong {
-        display: block;
-        color: #0f172a;
-        margin-bottom: 4px;
-      }
-
-      .section-heading {
-        margin: 28px 0 14px;
-        padding-left: 11px;
-        border-left: 4px solid #2563eb;
-        font-size: 15px;
-        font-weight: 700;
-        color: #0f172a;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-
-      .phase-grid {
-        display: grid;
-        gap: 14px;
-      }
-
-      .step-card {
-        border: 1px solid #e2e8f0;
-        padding: 16px 18px;
-        background: #ffffff;
-        break-inside: avoid;
-      }
-
-      .step-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 8px;
-        flex-wrap: wrap;
-      }
-
-      .step-title {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .step-num {
-        width: 28px;
-        height: 28px;
-        background: #eff6ff;
-        color: #1d4ed8;
-        font-size: 13px;
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-      }
-
-      .step-title h3 {
-        margin: 0;
-        font-size: 15px;
-        color: #0f172a;
-      }
-
-      .step-path {
-        font-size: 11.5px;
-        font-weight: 600;
-        color: #475569;
-        background: #f1f5f9;
-        padding: 4px 10px;
-      }
-
-      .step-card p {
-        margin: 0 0 8px;
-        font-size: 13px;
-        color: #334155;
-        line-height: 1.55;
-      }
-
-      .step-checklist {
-        margin: 0;
-        padding-left: 18px;
-        font-size: 12.5px;
-        color: #475569;
-        line-height: 1.65;
-      }
-
-      .roles-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-      }
-
-      .role-card {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        padding: 14px 16px;
-        break-inside: avoid;
-      }
-
-      .role-card h4 {
-        margin: 0 0 6px;
-        font-size: 13.5px;
-        color: #1e3a8a;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .role-card p {
-        margin: 0;
-        font-size: 12.5px;
-        color: #475569;
-        line-height: 1.55;
-      }
-
-      .tips-box {
-        margin-top: 22px;
-        background: #f0fdf4;
-        border: 1px solid #bbf7d0;
-        padding: 16px 18px;
-        break-inside: avoid;
-      }
-
-      .tips-box h4 {
-        margin: 0 0 8px;
-        font-size: 13.5px;
-        color: #166534;
-      }
-
-      .tips-box ul {
-        margin: 0;
-        padding-left: 18px;
-        font-size: 12.5px;
-        color: #14532d;
-        line-height: 1.65;
-      }
-
-      .guide-footer {
-        margin-top: 28px;
-        padding-top: 12px;
-        border-top: 1px solid #e2e8f0;
-        display: flex;
-        justify-content: space-between;
-        font-size: 11px;
-        color: #64748b;
-      }
-
-      @media (max-width: 700px) {
-        .guide-sheet {
-          padding: 22px 18px;
-        }
-        .guide-header {
-          flex-direction: column;
-        }
-        .roles-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      @media print {
-        @page {
-          size: A4 portrait;
-          margin: 12mm;
-        }
-        * {
-          -webkit-print-color-adjust: exact !important;
-          print-color-adjust: exact !important;
-        }
-        body {
-          background: #ffffff;
-          padding: 0;
-        }
-        .guide-toolbar {
-          display: none !important;
-        }
-        .guide-sheet {
-          max-width: none;
-          box-shadow: none;
-          border-radius: 0;
-          padding: 14px 0 0;
-        }
-      }
-
-     .tips-box,
-            .role-card,
-            .step-path,
-            .step-num ,
-            .step-card,
-            .guide-meta-box,
-            .guide-badge,
-            .guide-sheet,
-            .guide-btn {
-    border-radius: 15px !important;
-  }
-    </style>
+    <link rel="stylesheet" href="/css/utils.css" />
+    <link rel="stylesheet" href="/css/school-onboarding-guide.css" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="T-HUB" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#2563eb" />
   </head>
-  <body>
-    <div class="guide-toolbar">
-      <a class="guide-btn" href="settings.html">
-        <i class="fa-solid fa-chevron-left"></i>
-        Back
-      </a>
-      <a class="guide-btn" href="user-guide.html">
-        <i class="fa-solid fa-book-open-reader"></i>
-        Full User Guide
-      </a>
-      <button type="button" class="guide-btn guide-btn--primary" data-print-page="true">
-        <i class="fa-solid fa-print"></i>
-        Print / Save PDF
-      </button>
+  <body class="onboarding-guide-page">
+    <div class="og-shell">
+      <div class="guide-toolbar">
+        <div class="guide-toolbar-left">
+          <a class="guide-btn guide-btn--dark" href="settings.html">
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            Back
+          </a>
+          <a class="guide-btn guide-btn--secondary" href="user-guide.html">
+            <i class="fa-solid fa-book-open-reader" aria-hidden="true"></i>
+            Full User Guide
+          </a>
+        </div>
+
+        <div class="guide-toolbar-actions">
+          <button type="button" id="ogResetProgressBtn" class="guide-btn guide-btn--secondary">
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            Reset Checklist
+          </button>
+          <button type="button" class="guide-btn guide-btn--primary" data-print-page="true">
+            <i class="fa-solid fa-print" aria-hidden="true"></i>
+            Print / Save PDF
+          </button>
+        </div>
+      </div>
+
+      <section class="og-kpis" aria-label="Onboarding checklist progress">
+        <article id="ogKpiProgressCard" class="og-kpi-card">
+          <div class="og-kpi-head">
+            <span>Setup Progress</span>
+            <span class="og-kpi-icon is-blue" aria-hidden="true">
+              <i class="fa-solid fa-list-check"></i>
+            </span>
+          </div>
+          <strong id="ogKpiProgress" class="og-kpi-value">0%</strong>
+          <p id="ogKpiProgressSub" class="og-kpi-sub">0 of 10 steps completed</p>
+        </article>
+
+        <article class="og-kpi-card">
+          <div class="og-kpi-head">
+            <span>Estimated Remaining</span>
+            <span class="og-kpi-icon is-amber" aria-hidden="true">
+              <i class="fa-solid fa-clock"></i>
+            </span>
+          </div>
+          <strong id="ogKpiTime" class="og-kpi-value">~40 mins</strong>
+          <p id="ogKpiTimeSub" class="og-kpi-sub">Initial setup before student entry</p>
+        </article>
+
+        <article class="og-kpi-card">
+          <div class="og-kpi-head">
+            <span>Next Step</span>
+            <span class="og-kpi-icon is-teal" aria-hidden="true">
+              <i class="fa-solid fa-forward-step"></i>
+            </span>
+          </div>
+          <strong id="ogKpiNextStep" class="og-kpi-value">Step 1</strong>
+          <p id="ogKpiNextPath" class="og-kpi-sub">Complete School Information</p>
+        </article>
+
+        <article class="og-kpi-card">
+          <div class="og-kpi-head">
+            <span>Campus Context</span>
+            <span class="og-kpi-icon is-green" aria-hidden="true">
+              <i class="fa-solid fa-school"></i>
+            </span>
+          </div>
+          <strong id="ogKpiSchoolName" class="og-kpi-value">T-HUB School</strong>
+          <p id="ogKpiYearSem" class="og-kpi-sub">Setup workspace ready</p>
+        </article>
+      </section>
+
+      <section class="og-controls" aria-label="Filter setup phases">
+        <div class="og-progress-wrap">
+          <div class="og-progress-meta">
+            <span>Interactive Setup Tracker (saved on this browser)</span>
+            <span id="ogProgressLabel">0 / 10 completed</span>
+          </div>
+          <div class="og-progress-track" aria-hidden="true">
+            <div id="ogProgressFill" class="og-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="og-filter-bar">
+          <div class="og-filter-pills" role="group" aria-label="Phase filter">
+            <button type="button" class="og-chip is-active" data-phase-filter="all" data-no-auto-icon="true">
+              All Phases
+            </button>
+            <button type="button" class="og-chip" data-phase-filter="phase-1" data-no-auto-icon="true">
+              Phase 1 · Calendar
+            </button>
+            <button type="button" class="og-chip" data-phase-filter="phase-2" data-no-auto-icon="true">
+              Phase 2 · Staff &amp; Fees
+            </button>
+            <button type="button" class="og-chip" data-phase-filter="phase-3" data-no-auto-icon="true">
+              Phase 3 · Students
+            </button>
+          </div>
+
+          <button type="button" id="ogHideDoneToggle" class="og-chip" aria-pressed="false" data-no-auto-icon="true">
+            Hide Completed
+          </button>
+        </div>
+      </section>
+
+      <main class="guide-sheet">
+        <header class="guide-header">
+          <div>
+            <span class="guide-badge">
+              <i class="fa-solid fa-rocket" aria-hidden="true"></i>
+              School Onboarding Checklist
+            </span>
+            <h1>New School Setup Guide</h1>
+            <p>
+              Follow these steps in order when setting up a new school on T-HUB HSMS.
+              Completing Phase 1 and Phase 2 first ensures classes, fees, timetables,
+              attendance, and grades all connect smoothly.
+            </p>
+          </div>
+          <div class="guide-meta-box">
+            <strong>Estimated Setup Time</strong>
+            30–45 minutes for initial school configuration before adding students.
+          </div>
+        </header>
+
+        <div id="ogPhase1Block" class="og-phase-block" data-phase="phase-1">
+          <h2 class="section-heading">Phase 1 — School &amp; Academic Calendar Setup</h2>
+          <section class="phase-grid">
+            <article class="step-card" data-step="1" data-phase="phase-1">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="1" aria-label="Mark Step 1 Complete School Information as done" />
+                  <span class="step-num">1</span>
+                  <h3>Complete School Information</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Settings → School Information</span>
+                  <a class="step-open-link" href="school-information.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Upload your school logo, motto, address, and contact details.</p>
+              <ul class="step-checklist">
+                <li>This logo and school header automatically appear on printable <strong>Fee Structures</strong>, <strong>Timetables</strong>, and <strong>Student Report Cards</strong>.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="2" data-phase="phase-1">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="2" aria-label="Mark Step 2 Create &amp; Activate the Academic Year as done" />
+                  <span class="step-num">2</span>
+                  <h3>Create &amp; Activate the Academic Year</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Settings → Academic Years</span>
+                  <a class="step-open-link" href="academic-year.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Add the current school year (for example, <code>2026/2027</code>) and set its status to <strong>Active</strong>.</p>
+              <ul class="step-checklist">
+                <li>Only one academic year should be <strong>Active</strong> at a time; Filters across Finance, Enrollments, Attendance, Grades, and Timetables default to this active year.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="3" data-phase="phase-1">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="3" aria-label="Mark Step 3 Create Semesters as done" />
+                  <span class="step-num">3</span>
+                  <h3>Create Semesters</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Settings → Semesters</span>
+                  <a class="step-open-link" href="semester.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Add your semesters (e.g., <code>1st Semester</code>, <code>2nd Semester</code>) under the active academic year.</p>
+              <ul class="step-checklist">
+                <li>Mark the current semester as <strong>Active</strong> so Enrollments, Finance, Attendance, and Grades open directly to the active semester.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="4" data-phase="phase-1">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="4" aria-label="Mark Step 4 Academic Building Blocks as done" />
+                  <span class="step-num">4</span>
+                  <h3>Add Departments, Classes, Subjects, Periods, Assessments periods &amp; Categories</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Settings &amp; Academics</span>
+                  <a class="step-open-link" href="assessments.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Set up the core academic building blocks before enrolling students or assigning teachers:</p>
+              <ul class="step-checklist">
+                <li><strong>Departments</strong> (e.g., Sciences, Language Arts, Social Studies, Religious Education ETC.).</li>
+                <li><strong>Classes</strong> (e.g., Grade 7, Grade 8, Grade 10) with capacities and <strong>Active</strong> status.</li>
+                <li><strong>Subjects</strong> (e.g., Mathematics, English, Biology)</li>
+                <li><strong>Class Periods</strong> (start/end times + Break periods for timetable management).</li>
+                <li><strong>Assessment Periods</strong> (for example, 1st Period, 2nd Period <strong>&amp; categories:</strong> Exams, Quizzes, Assignments) under <strong>Settings → Assessments</strong>.</li>
+              </ul>
+            </article>
+          </section>
+        </div>
+
+        <div id="ogPhase2Block" class="og-phase-block" data-phase="phase-2">
+          <h2 class="section-heading">Phase 2 — Staff, Fee Structures &amp; Timetables</h2>
+          <section class="phase-grid">
+            <article class="step-card" data-step="5" data-phase="phase-2">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="5" aria-label="Mark Step 5 Add Teachers &amp; Staff Accounts as done" />
+                  <span class="step-num">5</span>
+                  <h3>Add Teachers &amp; Staff Accounts</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Teachers / Settings → System Users</span>
+                  <a class="step-open-link" href="system-users.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Create teacher profiles (with Staff IDs) and any Accountant / Librarian / Receptionist accounts your school needs.</p>
+            </article>
+
+            <article class="step-card" data-step="6" data-phase="phase-2">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="6" aria-label="Mark Step 6 Assign Teachers as done" />
+                  <span class="step-num">6</span>
+                  <h3>Assign Teachers to Classes &amp; Subjects</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Academics → Teacher Assignments</span>
+                  <a class="step-open-link" href="teacher-assignment.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Link each teacher to the subjects and classes they teach for the active academic year, and mark the Class Teacher where applicable. Use <strong>Quick Bulk Import (CSV)</strong> to batch-assign teachers across classes and subjects faster.</p>
+              <ul class="step-checklist">
+                <li>Teachers only see classes and subjects they are assigned to when taking <strong>Attendance</strong> or entering <strong>Grades</strong>.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="7" data-phase="phase-2">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="7" aria-label="Mark Step 7 Create Fee Structures as done" />
+                  <span class="step-num">7</span>
+                  <h3>Create Fee Structures (USD / LRD)</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Settings → Fee Structures</span>
+                  <a class="step-open-link" href="structures.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Define tuition and fee items (<code>LRD</code> or <code>USD</code>) for each class, academic year, and semester. <strong>Required before registering students</strong> because enrollment auto-assigns student fees.</p>
+              <ul class="step-checklist">
+                <li>Use <strong>All Classes (Apply to All)</strong> in Create Fee Structure if multiple classes share the same fees (note: <code>WASSCE</code> / <code>WAEC</code> items only apply to Grades 6, 9, or 12).</li>
+                <li>Check rows in the table and click <strong>Print Selected</strong> to print a clean class-by-class fee schedule.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="8" data-phase="phase-2">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="8" aria-label="Mark Step 8 Build Class Timetables as done" />
+                  <span class="step-num">8</span>
+                  <h3>Build Class Timetables</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Academics → Timetable</span>
+                  <a class="step-open-link" href="timetable.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Create the weekly Monday–Friday schedule for each class using the assigned teachers, subjects, and periods.</p>
+              <ul class="step-checklist">
+                <li>Click <strong>View → Print</strong> to print or save any class timetable as a PDF.</li>
+              </ul>
+            </article>
+          </section>
+        </div>
+
+        <div id="ogPhase3Block" class="og-phase-block" data-phase="phase-3">
+          <h2 class="section-heading">Phase 3 — Students, Enrollments, Parents &amp; Daily Use</h2>
+          <section class="phase-grid">
+            <article class="step-card" data-step="9" data-phase="phase-3">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="9" aria-label="Mark Step 9 Register Students &amp; Confirm Enrollments as done" />
+                  <span class="step-num">9</span>
+                  <h3>Register Students &amp; Confirm Enrollments</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Students → Enrollments</span>
+                  <a class="step-open-link" href="students.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Add students with their Student IDs and verify their enrollment in the active academic year and semester.</p>
+              <ul class="step-checklist">
+                <li>Once enrolled with a matching active Fee Structure, student fee balances appear automatically under <strong>Finance</strong>.</li>
+              </ul>
+            </article>
+
+            <article class="step-card" data-step="10" data-phase="phase-3">
+              <div class="step-top">
+                <div class="step-title">
+                  <input type="checkbox" class="og-step-check" data-step-check="10" aria-label="Mark Step 10 Invite Parents as done" />
+                  <span class="step-num">10</span>
+                  <h3>Invite Parents (Optional)</h3>
+                </div>
+                <div class="step-top-right">
+                  <span class="step-path">Students → Invite Parents</span>
+                  <a class="step-open-link" href="parent-invitations.html">
+                    Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+              <p>Send parent portal invitations so parents/guardians can track their child's attendance, grades, and fee balances.</p>
+            </article>
+          </section>
+        </div>
+
+        <aside class="tips-box">
+          <h4><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Mid-Year Onboarding, CSV Bulk Imports &amp; Report Cards</h4>
+          <ul class="step-checklist">
+            <li><strong>Joining Mid-Year (2nd Semester):</strong> Enroll students only in the live term (<strong>2nd Semester</strong>) and skip 1st-Semester fee billing, timetable slots, and assessment creation. Enter approved paper results once under <strong>Reports → Student Report Cards → Historical Records</strong> (no spam notifications), record live 2nd-Semester grades/attendance normally, and publish complete annual report cards.</li>
+            <li><strong>Quick CSV Bulk Imports:</strong> Batch import templates are available for <strong>Fee Structures</strong>, <strong>Teachers</strong>, <strong>Teacher Assignments</strong>, <strong>Timetables</strong>, and <strong>Students</strong> (Batch Student Entry).</li>
+            <li><strong>Parents, Plans &amp; Staff Roles:</strong> New schools get a <strong>30-day full trial</strong>; afterward <strong>Standard+</strong> unlocks Parent Portal &amp; <strong>Parent Messages</strong> (routes to <strong>Admin</strong>, active <strong>Class Teacher</strong>, <strong>Accountant</strong>, or <strong>Librarian</strong>), while <strong>Premium</strong> unlocks <strong>Student</strong> &amp; <strong>Library</strong> Portals. Use <strong>Offline Contacts</strong> for families without portal accounts.</li>
+            <li><strong>Account Rules &amp; Assessment Windows:</strong> Staff logins require <code>@gmail.com</code>, unique <code>077</code>/<code>088</code> phone numbers, 12–20 char passwords, and only one active <strong>Admin</strong>, <strong>Accountant</strong>, <strong>Librarian</strong>, or <strong>Receptionist</strong> per school. Set an active Assessment Period with valid <strong>Start/End Dates</strong> before live Attendance/Grade entry.</li>
+            <li><strong>Full Action Reference:</strong> Open the <a href="user-guide.html"><strong>User Guide &amp; Page Docs</strong></a> for step-by-step button, filter, validation, and troubleshooting details across every page.</li>
+          </ul>
+        </aside>
+
+        <h2 class="section-heading">Who Does What — Role Quick Reference</h2>
+        <section class="roles-grid">
+          <div class="role-card">
+            <h4><i class="fa-solid fa-user-shield" aria-hidden="true"></i> Administrator</h4>
+            <p>Sets up school profile, academic years, semesters, classes, subjects, teacher assignments, timetables, and system users.</p>
+          </div>
+          <div class="role-card">
+            <h4><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i> Accountant</h4>
+            <p>Configures fee structures (USD/LRD), records student fee payments, prints receipts/schedules, and reviews financial reports.</p>
+          </div>
+          <div class="role-card">
+            <h4><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> Teacher</h4>
+            <p>Views personal schedule in <strong>My Timetable</strong>, takes period <strong>Attendance</strong>, and submits <strong>Grades</strong> for assigned classes.</p>
+          </div>
+          <div class="role-card">
+            <h4><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Reports &amp; Report Cards</h4>
+            <p>Print individual <strong>Student Report Cards</strong>, attendance summaries, grade sheets, and financial reports from <strong>Reports</strong>.</p>
+          </div>
+        </section>
+
+        <aside class="tips-box">
+          <h4><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Quick Tips for Smooth Operations</h4>
+          <ul>
+            <li>Always keep <strong>one Active Academic Year</strong> and <strong>one Active Semester</strong> and <strong>one Active Assessment Period</strong>—all main tables default to those automatically.</li>
+            <li>When moving to a new semester, use <strong>Move to 2nd Semester</strong> in <strong>Enrollments</strong> and <strong>Copy to active academic year</strong> in <strong>Teacher Assignments</strong> / <strong>Timetable</strong> instead of re-entering everything from scratch.</li>
+            <li>If attendance was already taken for a class, subject, period, and date, edit the existing record in <strong>Attendance</strong> instead of creating a duplicate.</li>
+          </ul>
+        </aside>
+
+        <footer class="guide-footer">
+          <span>T-HUB High School Management System</span>
+          <span>New School Onboarding Guidelines</span>
+        </footer>
+      </main>
     </div>
 
-    <main class="guide-sheet">
-      <header class="guide-header">
-        <div>
-          <span class="guide-badge">School Onboarding Checklist</span>
-          <h1>New School Setup Guide</h1>
-          <p>
-            Follow these steps in order when setting up a new school on T-HUB HSMS.
-            Completing Phase 1 and Phase 2 first ensures classes, fees, timetables,
-            attendance, and grades all connect smoothly.
-          </p>
-        </div>
-        <div class="guide-meta-box">
-          <strong>Estimated Setup Time</strong>
-          30–45 minutes for initial school configuration before adding students.
-        </div>
-      </header>
-
-      <h2 class="section-heading">Phase 1 — School &amp; Academic Calendar Setup</h2>
-      <section class="phase-grid">
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">1</span>
-              <h3>Complete School Information</h3>
-            </div>
-            <span class="step-path">Settings → School Information</span>
-          </div>
-          <p>Upload your school logo, motto, address, and contact details.</p>
-          <ul class="step-checklist">
-            <li>This logo and school header automatically appear on printable <strong>Fee Structures</strong>, <strong>Timetables</strong>, and <strong>Student Report Cards</strong>.</li>
-          </ul>
-        </article>
-
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">2</span>
-              <h3>Create &amp; Activate the Academic Year</h3>
-            </div>
-            <span class="step-path">Settings → Academic Years</span>
-          </div>
-          <p>Add the current school year (for example, <code>2026/2027</code>) and set its status to <strong>Active</strong>.</p>
-          <ul class="step-checklist">
-            <li>Only one academic year should be <strong>Active</strong> at a time; Filters across Finance, Enrollments, Attendance, Grades, and Timetables default to this active year.</li>
-          </ul>
-        </article>
-
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">3</span>
-              <h3>Create Semesters</h3>
-            </div>
-            <span class="step-path">Settings → Semesters</span>
-          </div>
-          <p>Add your semesters (e.g., <code>1st Semester</code>, <code>2nd Semester</code>) under the active academic year.</p>
-          <ul class="step-checklist">
-            <li>Mark the current semester as <strong>Active</strong> so Enrollments, Finance, Attendance, and Grades open directly to the active semester.</li>
-          </ul>
-        </article>
-
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">4</span>
-              <h3>Add Departments, Classes, Subjects, Periods, Assessments periods &amp; Categories</h3>
-            </div>
-            <span class="step-path">Settings &amp; Academics</span>
-          </div>
-          <p>Set up the core academic building blocks before enrolling students or assigning teachers:</p>
-          <ul class="step-checklist">
-            <li><strong>Departments</strong> (e.g., Sciences, Language Arts, Social Studies, Religious Education ETC.).</li>
-            <li><strong>Classes</strong> (e.g., Grade 7, Grade 8, Grade 10) with capacities and <strong>Active</strong> status.</li>
-            <li><strong>Subjects</strong> (e.g., Mathematics, English, Biology)</li>
-            <li><strong>Class Periods</strong> (start/end times + Break periods for timetable management).</li>
-            <li><strong>Assessment Periods</strong> (for example, 1st Period, 2nd Period <strong>&amp; categories:</strong> Exams, Quizzes, Assignments) under <strong>Settings → Assessments</strong>.</li>
-          </ul>
-        </article>
-      </section>
-
-      <h2 class="section-heading">Phase 2 — Staff, Fee Structures &amp; Timetables</h2>
-      <section class="phase-grid">
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">5</span>
-              <h3>Add Teachers &amp; Staff Accounts</h3>
-            </div>
-            <span class="step-path">Teachers / Settings → System Users</span>
-          </div>
-          <p>Create teacher profiles (with Staff IDs) and any Accountant / Librarian accounts your school needs.</p>
-        </article>
-
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">6</span>
-              <h3>Assign Teachers to Classes &amp; Subjects</h3>
-            </div>
-            <span class="step-path">Academics → Teacher Assignments</span>
-          </div>
-          <p>Link each teacher to the subjects and classes they teach for the active academic year, and mark the Class Teacher where applicable. Use <strong>Quick Bulk Import (CSV)</strong> to batch-assign teachers across classes and subjects faster.</p>
-          <ul class="step-checklist">
-            <li>Teachers only see classes and subjects they are assigned to when taking <strong>Attendance</strong> or entering <strong>Grades</strong>.</li>
-          </ul>
-        </article>
-
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">7</span>
-              <h3>Create Fee Structures (USD / LRD)</h3>
-            </div>
-            <span class="step-path">Settings → Fee Structures</span>
-          </div>
-          <p>Define tuition and fee items (<code>LRD</code> or <code>USD</code>) for each class, academic year, and semester. <strong>Required before registering students</strong> because enrollment auto-assigns student fees.</p>
-          <ul class="step-checklist">
-            <li>Use <strong>All Classes (Apply to All)</strong> in Create Fee Structure if multiple classes share the same fees (note: <code>WASSCE</code> / <code>WAEC</code> items only apply to Grades 6, 9, or 12).</li>
-            <li>Check rows in the table and click <strong>Print Selected</strong> to print a clean class-by-class fee schedule.</li>
-          </ul>
-        </article>
-
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">8</span>
-              <h3>Build Class Timetables</h3>
-            </div>
-            <span class="step-path">Academics → Timetable</span>
-          </div>
-          <p>Create the weekly Monday–Friday schedule for each class using the assigned teachers, subjects, and periods.</p>
-          <ul class="step-checklist">
-            <li>Click <strong>View → Print</strong> to print or save any class timetable as a PDF.</li>
-          </ul>
-        </article>
-      </section>
-
-      <h2 class="section-heading">Phase 3 — Students, Enrollments, Parents &amp; Daily Use</h2>
-      <section class="phase-grid">
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">9</span>
-              <h3>Register Students &amp; Confirm Enrollments</h3>
-            </div>
-            <span class="step-path">Students → Enrollments</span>
-          </div>
-          <p>Add students with their Student IDs and verify their enrollment in the active academic year and semester.</p>
-          <ul class="step-checklist">
-            <li>Once enrolled with a matching active Fee Structure, student fee balances appear automatically under <strong>Finance</strong>.</li>
-          </ul>
-        </article>
-
-        <article class="step-card">
-          <div class="step-top">
-            <div class="step-title">
-              <span class="step-num">10</span>
-              <h3>Invite Parents (Optional)</h3>
-            </div>
-            <span class="step-path">Students → Invite Parents</span>
-          </div>
-          <p>Send parent portal invitations so parents/guardians can track their child's attendance, grades, and fee balances.</p>
-        </article>
-      </section>
-
-      <aside class="tips-box">
-        <h4><i class="fa-solid fa-layer-group"></i> Mid-Year Onboarding, CSV Bulk Imports &amp; Report Cards</h4>
-        <ul class="step-checklist">
-          <li><strong>Joining Mid-Year (2nd Semester):</strong> Enroll students only in the live term (<strong>2nd Semester</strong>) and skip 1st-Semester fee billing, timetable slots, and assessment creation. Enter approved paper results once under <strong>Reports → Student Report Cards → Historical Records</strong> (no spam notifications), record live 2nd-Semester grades/attendance normally, and publish complete annual report cards.</li>
-          <li><strong>Quick CSV Bulk Imports:</strong> Batch import templates are available for <strong>Fee Structures</strong>, <strong>Teachers</strong>, <strong>Teacher Assignments</strong>, <strong>Timetables</strong>, and <strong>Students</strong> (Batch Student Entry).</li>
-          <li><strong>Parents, Plans &amp; Staff Roles:</strong> New schools get a <strong>30-day full trial</strong>; afterward <strong>Standard+</strong> unlocks Parent Portal &amp; <strong>Parent Messages</strong> (routes to <strong>Admin</strong>, active <strong>Class Teacher</strong>, <strong>Accountant</strong>, or <strong>Librarian</strong>), while <strong>Premium</strong> unlocks <strong>Student</strong> &amp; <strong>Library</strong> Portals. Use <strong>Offline Contacts</strong> for families without portal accounts.</li>
-          <li><strong>Account Rules &amp; Assessment Windows:</strong> Staff logins require <code>@gmail.com</code>, unique <code>077</code>/<code>088</code> phone numbers, 12–20 char passwords, and only one active <strong>Admin</strong>, <strong>Accountant</strong>, <strong>Librarian</strong>, or <strong>Receptionist</strong> per school. Set an active Assessment Period with valid <strong>Start/End Dates</strong> before live Attendance/Grade entry.</li>
-          <li><strong>Full Action Reference:</strong> Open the <a href="user-guide.html"><strong>User Guide &amp; Page Docs</strong></a> for step-by-step button, filter, validation, and troubleshooting details across every page.</li>
-        </ul>
-      </aside>
-
-      <h2 class="section-heading">Who Does What — Role Quick Reference</h2>
-      <section class="roles-grid">
-        <div class="role-card">
-          <h4><i class="fa-solid fa-user-shield"></i> Administrator</h4>
-          <p>Sets up school profile, academic years, semesters, classes, subjects, teacher assignments, timetables, and system users.</p>
-        </div>
-        <div class="role-card">
-          <h4><i class="fa-solid fa-money-bill-wave"></i> Accountant</h4>
-          <p>Configures fee structures (USD/LRD), records student fee payments, prints receipts/schedules, and reviews financial reports.</p>
-        </div>
-        <div class="role-card">
-          <h4><i class="fa-solid fa-chalkboard-user"></i> Teacher</h4>
-          <p>Views personal schedule in <strong>My Timetable</strong>, takes period <strong>Attendance</strong>, and submits <strong>Grades</strong> for assigned classes.</p>
-        </div>
-        <div class="role-card">
-          <h4><i class="fa-solid fa-file-lines"></i> Reports &amp; Report Cards</h4>
-          <p>Print individual <strong>Student Report Cards</strong>, attendance summaries, grade sheets, and financial reports from <strong>Reports</strong>.</p>
-        </div>
-      </section>
-
-      <aside class="tips-box">
-        <h4><i class="fa-solid fa-circle-check"></i> Quick Tips for Smooth Operations</h4>
-        <ul>
-          <li>Always keep <strong>one Active Academic Year</strong> and <strong>one Active Semester</strong> and <strong>one Active Assessment Period</strong>—all main tables default to those automatically.</li>
-          <li>When moving to a new semester, use <strong>Move to 2nd Semester</strong> in <strong>Enrollments</strong> and <strong>Copy to active academic year</strong> in <strong>Teacher Assignments</strong> / <strong>Timetable</strong> instead of re-entering everything from scratch.</li>
-          <li>If attendance was already taken for a class, subject, period, and date, edit the existing record in <strong>Attendance</strong> instead of creating a duplicate.</li>
-        </ul>
-      </aside>
-
-      <footer class="guide-footer">
-        <span>T-HUB High School Management System</span>
-        <span>New School Onboarding Guidelines</span>
-      </footer>
-    </main>
+    <div id="toastContainer" class="toast-container"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
+    <script src="/js/school-onboarding-guide.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

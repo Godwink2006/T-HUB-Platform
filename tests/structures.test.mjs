@@ -849,3 +849,94 @@ test("smart CSV template pulls active academic year, semesters, and active class
   assert.ok(fallbackParsed.length > 1);
   assert.equal(toasts[1].type, "info");
 });
+
+test("fee structures page exposes modern layout, KPIs, multi-currency summary helper, and safe patterns", async () => {
+  const html = await readFile(path.join(projectRoot, "html", "structures.html"), "utf8");
+  const css = await readFile(path.join(projectRoot, "css", "structures.css"), "utf8");
+  const source = await readFile(path.join(projectRoot, "js", "structures.js"), "utf8");
+
+  assert.match(html, /<body\s+class="structures-page"/);
+  assert.ok(html.includes("https://fonts.googleapis.com"), "Uses valid Google Fonts preconnect URL");
+
+  for (const id of [
+    "strActiveChip",
+    "strCountChip",
+    "refreshStructuresBtn",
+    "downloadFeeStructureTemplateBtn",
+    "importFeeStructuresBtn",
+    "printAllStructuresBtn",
+    "addStructure",
+    "strKpiTotal",
+    "strKpiTotalSub",
+    "strKpiActiveCard",
+    "strKpiActive",
+    "strKpiActiveSub",
+    "strKpiLrdTotal",
+    "strKpiLrdSub",
+    "strKpiUsdTotal",
+    "strKpiUsdSub",
+    "searchStructureInput",
+    "filterSemesterSelect",
+    "filterClassSelect",
+    "filterAcademicYearSelect",
+    "filterStatusSelect",
+    "strResetFiltersBtn",
+    "strShownPill",
+    "selectAllStructures",
+    "feeStructuresBody",
+    "strTableFooter",
+    "strFooterSummary",
+    "strSelectionBadge",
+    "strSelectionCount",
+    "strClearSelectionBtn",
+    "feeImportPreviewModal",
+    "structureModal",
+    "editStructureModal",
+    "addItemModal",
+    "viewStructureModal",
+    "copyStructureModal",
+    "structurePrintSheet",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Missing #${id} in html/structures.html`);
+  }
+
+  assert.doesNotMatch(html, /\son[a-z]+\s*=/i, "No inline event handlers in html/structures.html");
+  assert.doesNotMatch(html, /<script(?![^>]*src=)[^>]*>/i, "No inline scripts in html/structures.html");
+
+  assert.match(css, /body\.structures-page/);
+  assert.match(css, /\.str-kpis/);
+  assert.match(css, /\.str-table-scroll/);
+  assert.match(css, /\.str-money-pill/);
+  assert.match(css, /\.structures-status-active/);
+  assert.match(css, /\.structures-status-inactive/);
+  assert.match(css, /@media\s+print[\s\S]*\.structure-print-sheet/);
+
+  assert.doesNotMatch(source, /\.catch\(/);
+  assert.doesNotMatch(
+    source,
+    /\bon(?:blur|change|click|dblclick|error|focus|input|keydown|keypress|keyup|load|mousedown|mouseup|reset|select|submit)\s*=\s*["']/i,
+  );
+  assert.match(source, /window\.bindPageRefreshButton\("refreshStructuresBtn",\s*async/);
+
+  const match = source.match(/function summarizeFeeStructureRecords\([^)]*\) \{[\s\S]*?\n\}/);
+  assert.ok(match?.[0], "expected summarizeFeeStructureRecords helper to exist");
+
+  const ctx = vm.createContext({});
+  vm.runInContext(`${match[0]}\nglobalThis.summarize = summarizeFeeStructureRecords;`, ctx);
+
+  const summary = ctx.summarize([
+    { id: "1", status: "Active", currency_code: "LRD", total_amount: 12500 },
+    { id: "2", status: "Active", currency_code: "USD", total_amount: 450.5 },
+    { id: "3", status: "Inactive", currency_code: "LRD", total_amount: 8000 },
+    { id: "4", status: "Active", currency_code: "USD", total_amount: 300 },
+  ]);
+
+  assert.equal(summary.total, 4);
+  assert.equal(summary.activeCount, 3);
+  assert.equal(summary.inactiveCount, 1);
+  assert.equal(summary.lrdCount, 2);
+  assert.equal(summary.lrdTotal, 20500);
+  assert.equal(summary.usdCount, 2);
+  assert.equal(summary.usdTotal, 750.5);
+  assert.equal(summary.otherCount, 0);
+});

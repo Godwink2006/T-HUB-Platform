@@ -5,8 +5,9 @@
   font-family: "Poppins", sans-serif;
 }
 
-body {
-  background: rgb(231, 226, 226);
+body.timetable-page {
+  background: #f4f7fb;
+  color: #0f172a;
 }
 
 .edit-lesson {
@@ -38,11 +39,9 @@ body {
   position: fixed;
   top: 0;
   left: 0;
-
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.45);
-
+  background: rgba(15, 23, 42, 0.56);
   display: none;
   justify-content: center;
   align-items: center;
@@ -53,50 +52,20 @@ body {
   overflow: auto;
   width: 850px;
   max-width: 95%;
-  background: #ffff;
-  animation: modalShow 0.25s ease;
-  height: 500px;
+  background: #ffffff;
+  animation: modalShow 0.22s ease;
+  height: auto;
 }
 
 @keyframes modalShow {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
-
   to {
     opacity: 1;
     transform: scale(1);
   }
-}
-
-.topbar h1 {
-  font-size: 32px;
-  color: #1f2937;
-}
-
-.topbar p {
-  color: #6b7280;
-  margin-top: 5px;
-}
-
-.toolbar {
-  display: flex;
-  gap: 15px;
-  margin: 25px 0;
-}
-
-.toolbar input,
-.toolbar select {
-  height: 48px;
-  border: 0.5px solid rgb(219, 215, 215);
-  padding: 0 15px;
-  outline: none;
-  background: #ffff;
-}
-
-.toolbar input {
-  width: 320px;
 }
 
 .timetables-container {
@@ -105,18 +74,331 @@ body {
 
 .timetables-main-content {
   width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
   min-height: 100vh;
-  padding: 10px;
+  padding: 22px 24px 36px;
 }
 
-.lesson-modal-body {
-  padding: 25px;
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  margin-bottom: 18px;
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.tt-topbar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tt-topbar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.topbar h1 {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.topbar p {
+  color: #64748b;
+  font-size: 13.5px;
+  margin-top: 2px;
+}
+
+.tt-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  color: #ffff;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tt-scope-chip[hidden] {
+  display: none !important;
+}
+
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.back-academics-btn {
+  width: auto;
+  height: 40px;
+  padding: 0 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  color: #ffff;
+  background: #1e293b;
+  border: 1px solid #cbd5e1;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.back-academics-btn:hover {
+  background: #0f172a;
+}
+
+.import-template-btn,
+.import-timetable-btn {
+  align-items: center;
+  border: 1px solid #1d4ed8;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 8px;
+  height: 40px;
+  justify-content: center;
+  padding: 0 15px;
+  background: #1d4ed8;
+  color: #ffffff;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tt-btn--secondary,
+.import-template-btn.tt-btn--secondary,
+.import-timetable-btn.tt-btn--secondary {
+ background: #1d4ed8;
+  color: #ffffff;
+}
+
+.tt-btn--secondary i {
+  color: #1d4ed8;
+}
+
+.tt-btn--secondary:hover:not(:disabled) {
+  background: #1e40af;
+  border-color: #1e40af;
+}
+
+.import-template-btn:disabled,
+.import-timetable-btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.add-timetables-btn {
+  width: auto;
+  height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid #1d4ed8;
+  cursor: pointer;
+  background: #1d4ed8;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.add-timetables-btn:hover {
+  background: #1e40af;
+  border-color: #1e40af;
+}
+
+.timetables-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.tt-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  padding: 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.tt-kpi-card--active {
+  border-color: #bfdbfe;
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+}
+
+.tt-kpi-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.tt-kpi-card strong {
+  font-size: 25px;
+  line-height: 1.15;
+  color: #0f172a;
+}
+
+.tt-kpi-card small {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.toolbar {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 18px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.tt-search-wrap {
+  position: relative;
+  flex: 1 1 260px;
+}
+
+.tt-search-wrap i {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 13.5px;
+  pointer-events: none;
+}
+
+.toolbar input,
+.toolbar select {
+  height: 40px;
+  border: 1px solid #cbd5e1;
+  border-radius: 11px;
+  padding: 0 12px;
+  outline: none;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13.5px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.toolbar input[type="search"] {
+  width: 100%;
+  padding-left: 36px;
+}
+
+.toolbar input:focus,
+.toolbar select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.tt-clear-btn {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 11px;
+  background: #334155;
+  color: #ffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tt-clear-btn:hover {
+  background: #0f172a;
+}
+
+.tt-clear-btn[hidden] {
+  display: none !important;
 }
 
 .timetables-table-card {
-  background: #ffff;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   overflow: hidden;
-  border-radius: 15px !important;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.tt-table-wrap {
+  overflow-x: auto;
+}
+
+.tt-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid #f1f5f9;
+  background: #ffffff;
+}
+
+.tt-page-summary {
+  font-size: 12.5px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.tt-text-right {
+  text-align: right;
+}
+
+.tt-empty-cell {
+  text-align: center;
+  color: #64748b;
+  padding: 24px 14px;
+}
+
+.tt-class-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  color: #ffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .timetable-teacher {
@@ -128,7 +410,7 @@ body {
 
 .timetable-teacher small {
   color: #64748b;
-  font-size: 0.82em;
+  font-size: 11px;
 }
 
 table {
@@ -138,55 +420,83 @@ table {
 
 thead {
   background: #f8fafc;
-  border: 0.5px solid rgb(219, 215, 215);
 }
 
 th {
-  padding: 18px;
+  padding: 14px 16px;
   text-align: left;
-  font-size: 14px;
-  color: #6b7280;
-  border: 0.5px solid rgb(219, 215, 215);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 td {
-  padding: 18px;
+  padding: 13px 16px;
+  font-size: 13.5px;
+  color: #1e293b;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
 }
 
-tr {
-  border: 0.5px solid rgb(219, 215, 215);
+tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .status {
-  padding: 6px 14px;
-  font-size: 13px;
-  font-weight: 500;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .timetables-status-active {
-  background: #dcfce7;
-  color: #166534;
-  padding: 10px;
+  display: inline-flex;
+  align-items: center;
+  background: #047857;
+  color: #ffff;
+  border: 1px solid #a7f3d0;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .timetables-status-inactive {
-  background: #fcdcdc;
-  color: #651616;
-  padding: 10px;
+  display: inline-flex;
+  align-items: center;
+  background: #b91c1c;
+  color: #ffff;
+  border: 1px solid #fecaca;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .timetables-actions-btn {
-  width: 38px;
-  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   border: none;
   cursor: pointer;
   margin-right: 6px;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.timetables-actions-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(0.96);
 }
 
 .details-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
+  gap: 16px;
 }
 
 .details-item {
@@ -195,20 +505,28 @@ tr {
 }
 
 .details-item label {
-  font-size: 13px;
-  color: #6b7280;
-  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 4px;
 }
 
 .details-item p {
-  font-weight: 500;
-  color: #111827;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.tt-modal-section-heading {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 18px 0 10px;
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
+  gap: 16px;
 }
 
 .form-group {
@@ -217,190 +535,296 @@ tr {
 }
 
 .form-group label {
-  margin-bottom: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #374151;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
 }
 
 .form-group input,
 .form-group select {
   width: 100%;
-  padding: 12px 15px;
-  border: 0.5px solid rgb(219, 215, 215);
+  padding: 10px 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 11px;
   outline: none;
-  font-size: 15px;
+  font: inherit;
+  font-size: 14px;
+  color: #0f172a;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.lesson-modal-footer {
+.form-group input:focus,
+.form-group select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.tt-time-preview {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.lesson-modal-body,
+.edit-lesson-modal-body,
+.timetable-modal-body,
+.edit-timetable-modal-body {
+  padding: 22px 24px;
+}
+
+.lesson-modal-footer,
+.edit-lesson-modal-footer,
+.timetable-modal-footer,
+.edit-timetable-modal-footer,
+.view-timetable-modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 15px;
-  margin-top: 30px;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
 }
 
-.lesson-modal-header {
+.lesson-modal-header,
+.edit-lesson-modal-header,
+.timetable-modal-header,
+.edit-timetable-modal-header,
+.view-timetable-modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 25px;
-  border: 0.5px solid rgb(219, 215, 215);
+  padding: 18px 24px;
+  border-bottom: 1px solid #e8edf4;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 }
 
-.lesson-modal-header h2 {
-  font-size: 22px;
+.lesson-modal-header h2,
+.edit-lesson-modal-header h2,
+.timetable-modal-header h2,
+.edit-timetable-modal-header h2,
+.view-timetable-modal-header h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
-.lesson-modal-header button {
+.lesson-modal-header button,
+.edit-lesson-modal-header button,
+.timetable-modal-header button,
+.edit-timetable-modal-header button,
+.view-timetable-modal-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   background: #1f2937;
-  border: 0.5px solid rgb(219, 215, 215);
   color: #f9fafb;
   border: none;
-  height: 40px;
-  width: 40px;
-  font-size: 22px;
+  border-radius: 11px;
+  height: 36px;
+  width: 36px;
+  font-size: 17px;
+  transition: background-color 0.15s ease;
+}
+
+.lesson-modal-header button:hover,
+.edit-lesson-modal-header button:hover,
+.timetable-modal-header button:hover,
+.edit-timetable-modal-header button:hover,
+.view-timetable-modal-header button:hover {
+  background: #334155;
 }
 
 .add-lessons-btn {
   width: auto;
   height: 40px;
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  background: #2563eb;
-    color: #ffffff;
-  margin-top: 10px;
-}
-
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 30px;
-  width: 100%;
-}
-
-.back-academics-btn {
-  width: auto;
-  height: 48px;
-  padding: 0 20px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  color: #ffffff;
-  background: #1f2937;
-  border: 0.5px solid rgb(219, 215, 215);
-}
-
-.top-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-left: auto;
-}
-
-.import-template-btn,
-.import-timetable-btn {
-  align-items: center;
-  border: 1px solid #cbd5e1;
-  border-radius: 15px !important;
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  gap: 8px;
-  height: 48px;
-  justify-content: center;
   padding: 0 16px;
-  background: #2563eb;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #1d4ed8;
+  border-radius: 11px;
+  cursor: pointer;
+  background: #1d4ed8;
   color: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-top: 14px;
 }
 
-.import-template-btn:disabled,
-.import-timetable-btn:disabled {
-  cursor: wait;
-  opacity: 0.65;
+.add-lessons-btn:hover {
+  background: #1e40af;
 }
 
-.add-timetables-btn {
-  width: auto;
-  height: 48px;
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
- background: #2563eb;
-    color: #ffffff;
-}
-
-.edit-lesson-modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 15px;
-  margin-top: 30px;
-}
-
-.edit-lesson-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 25px;
-  border: 0.5px solid rgb(219, 215, 215);
-}
-
-.edit-lesson-modal-header h2 {
-  font-size: 22px;
-}
-
-.edit-lesson-modal-header button {
-  cursor: pointer;
-  background: #1f2937;
-  border: 0.5px solid rgb(219, 215, 215);
-  color: #f9fafb;
-  border: none;
-  height: 40px;
-  width: 40px;
-  font-size: 22px;
-}
-
-.edit-lesson-modal-body {
-  padding: 25px;
-}
-
-.edit-lesson-modal {
+.edit-lesson-modal,
+.modal-timetable,
+.edit-modal-timetable,
+.view-timetable-modal {
   position: fixed;
   top: 0;
   left: 0;
-
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.45);
-
+  background: rgba(15, 23, 42, 0.56);
   display: none;
   justify-content: center;
   align-items: center;
   z-index: 1000;
 }
 
-.edit-lesson-modal-content {
+.edit-lesson-modal-content,
+.timetable-modal-content,
+.edit-timetable-modal-content {
   overflow: auto;
   width: 850px;
   max-width: 95%;
-  background: #ffff;
-  animation: modalShow 0.25s ease;
-  height: 500px;
+  background: #ffffff;
+  animation: modalShow 0.22s ease;
+  height: auto;
+}
+
+.view-timetable-modal-content {
+  width: 100%;
+  max-width: 1080px;
+  background: #ffffff;
+  overflow: auto;
+  height: auto;
+  animation: modalShow 0.22s ease;
+}
+
+.view-timetable-body {
+  padding: 22px 24px;
+  overflow-x: hidden;
+}
+
+.timetable-table-card,
+.edit-timetable-table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.tt-weekly-grid-table th {
+  background: #f8fafc;
+  color: #334155;
+  text-align: center;
+  font-size: 12px;
+}
+
+.tt-weekly-grid-table th:first-child {
+  text-align: left;
+  min-width: 118px;
+}
+
+.tt-weekly-grid-table td {
+  border-right: 1px solid #f1f5f9;
+  vertical-align: top;
+}
+
+.tt-weekly-grid-table td:last-child {
+  border-right: none;
+}
+
+.tt-time-cell {
+  background: #f8fafc;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.tt-break-cell {
+  background: #ecfdf5;
+  text-align: center;
+  vertical-align: middle !important;
+  padding: 12px 14px;
+}
+
+.tt-break-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #065f46;
+  border: 1px solid #a7f3d0;
+  color: #ffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tt-lesson-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.tt-lesson-subject {
+  font-weight: 700;
+  font-size: 13px;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.tt-empty-slot {
+  display: block;
+  text-align: center;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.cancel-btn {
+  padding: 10px 20px;
+  border: 1px solid #1f2937;
+  border-radius: 11px;
+  background: #1f2937;
+  color: #f9fafb;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancel-btn:hover {
+  background: #334155;
+}
+
+.save-btn {
+  padding: 10px 20px;
+  border: 1px solid #1d4ed8;
+  border-radius: 11px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.save-btn:hover {
+  background: #1e40af;
 }
 
 .confirm-modal {
   width: 430px;
-  background: #ffff;
+  background: #ffffff;
   padding: 35px;
   text-align: center;
   animation: modalShow 0.25s ease;
@@ -428,205 +852,15 @@ tr {
   color: #6b7280;
 }
 
-.modal-timetable {
-  position: fixed;
-  top: 0;
-  left: 0;
-
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.45);
-
-  display: none;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-.timetable-modal-content {
-  overflow: auto;
-  width: 850px;
-  max-width: 95%;
-  background: #ffff;
-  animation: modalShow 0.25s ease;
-  height: 500px;
-}
-
-.timetable-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 25px;
-  border: 0.5px solid rgb(219, 215, 215);
-}
-
-.timetable-modal-header h2 {
-  font-size: 22px;
-}
-
-.timetable-modal-header button {
-  cursor: pointer;
-  background: #1f2937;
-  border: 0.5px solid rgb(219, 215, 215);
-  color: #f9fafb;
-  border: none;
-  height: 40px;
-  width: 40px;
-  font-size: 22px;
-}
-
-.timetable-modal-body {
-  padding: 25px;
-}
-
-.timetable-modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 15px;
-  margin-top: 30px;
-}
-
-.cancel-btn {
-  padding: 12px 22px;
-  border: none;
-  background: #1f2937;
-  border: 0.5px solid rgb(219, 215, 215);
-  color: #f9fafb;
-  cursor: pointer;
-}
-
-.save-btn {
-  padding: 12px 22px;
-  border: none;
-  background: #2563eb;
-  color: #ffff;
-  cursor: pointer;
-}
-
-.edit-timetable-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 25px;
-  border: 0.5px solid rgb(219, 215, 215);
-}
-
-.edit-timetable-modal-header h2 {
-  font-size: 22px;
-}
-
-.edit-timetable-modal-header button {
-  cursor: pointer;
-  background: #1f2937;
-  border: 0.5px solid rgb(219, 215, 215);
-  color: #f9fafb;
-  border: none;
-  height: 40px;
-  width: 40px;
-  font-size: 22px;
-}
-
-.edit-timetable-modal-body {
-  padding: 25px;
-}
-
-.edit-timetable-modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 15px;
-  margin-top: 30px;
-}
-
-.edit-modal-timetable {
-  position: fixed;
-  top: 0;
-  left: 0;
-
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.45);
-
-  display: none;
-  justify-content: center;
-  align-items: center;
-  z-index: 100;
-}
-
-.edit-timetable-modal-content {
-  overflow: auto;
-  width: 850px;
-  max-width: 95%;
-  background: #ffff;
-  animation: modalShow 0.25s ease;
-  height: 500px;
-}
-
-.view-timetable-modal-content {
-  width: 100%;
-  max-width: 900px;
-  background: #ffff;
-  overflow: auto;
-  height: 550px;
-  animation: modalShow 0.25s ease;
-}
-
-.view-timetable-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.45);
-
-  display: none;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-.view-timetable-body {
-  padding: 30px;
-}
-
-.view-timetable-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 25px;
-  border: 0.5px solid rgb(219, 215, 215);
-}
-
-.view-timetable-modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 15px;
-  margin-top: 30px;
-}
-
-.view-timetable-modal-header button {
-  cursor: pointer;
-  background: #1f2937;
-  border: none;
-  color: #f9fafb;
-  height: 40px;
-  width: 40px;
-  font-size: 22px;
+@media screen and (max-width: 1024px) {
+  .timetables-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media screen and (max-width: 768px) {
-  .timetable-modal-header,
-  .edit-timetable-modal-header,
-  .view-timetable-modal-header,
-  .lesson-modal-header,
-  .edit-lesson-modal-header {
-    gap: 12px;
-  }
-
-  th,
-  td {
-    padding: 12px 14px !important;
-    font-size: 14px !important;
+  .timetables-main-content {
+    padding: 14px 14px 28px;
   }
 
   .topbar {
@@ -635,18 +869,17 @@ tr {
     justify-content: space-between !important;
     gap: 12px !important;
     align-items: center !important;
-    margin-bottom: 20px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
     width: 100%;
   }
 
   .topbar h1 {
-    grid-column: 1 / -1;
-    font-size: 24px;
+    font-size: 22px;
     margin: 0;
   }
 
   .topbar p {
-    grid-column: 1 / -1;
     font-size: 13px;
     margin-top: 2px;
   }
@@ -667,38 +900,38 @@ tr {
     width: auto !important;
     height: 40px !important;
     padding: 0 12px;
-    font-size: 13px;
+    font-size: 12.5px;
     white-space: nowrap;
   }
 
   .back-academics-btn {
     width: auto !important;
     height: 40px !important;
-    padding: 0 16px;
+    padding: 0 14px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: 12.5px;
     white-space: nowrap;
   }
 
   .add-timetables-btn {
     width: auto !important;
     height: 40px !important;
-    padding: 0 16px;
+    padding: 0 14px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 12.5px;
+    font-weight: 600;
     white-space: nowrap;
   }
 
   .add-lessons-btn {
     height: 40px !important;
-    padding: 0 12px;
+    padding: 0 14px;
     font-size: 13px;
   }
 
@@ -707,24 +940,32 @@ tr {
     flex-wrap: wrap;
     flex-direction: row;
     gap: 8px;
-    margin: 10px 0;
+    margin: 0 0 14px;
+    padding: 10px;
     width: 100%;
+  }
+
+  .tt-search-wrap {
+    flex: 1 1 100%;
   }
 
   .toolbar input,
   .toolbar select {
     height: 40px;
-    border: 0.5px solid rgb(219, 215, 215);
-    padding: 0 8px;
-    outline: none;
-    background: #ffffff;
-    font-size: 12px;
-    flex: 1;
+    padding: 0 10px;
+    font-size: 14px;
+    flex: 1 1 130px;
     min-width: 0;
   }
 
-  .timetables-table-card {
-    background: #ffffff;
+  .toolbar input[type="search"] {
+    padding-left: 36px;
+  }
+
+  .timetable-table-card,
+  .timetables-table-card,
+  .edit-timetable-table-card {
+    max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     width: 100%;
@@ -733,41 +974,24 @@ tr {
   table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 500px;
+    min-width: 520px;
   }
 
   th,
   td {
-    padding: 8px 10px;
-    font-size: 12px;
+    padding: 10px 12px !important;
+    font-size: 13px !important;
     white-space: nowrap;
   }
 
-  .timetable-modal-content,
-  .edit-timetable-modal-content,
-  .lesson-modal-content,
-  .edit-lesson-modal-content {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 95% !important;
-    height: auto;
-    max-height: 650px !important;
-    background: #ffffff;
-    animation: modalShow 0.25s ease;
-    overflow: hidden;
+  .timetables-status-active,
+  .timetables-status-inactive {
+    padding: 4px 10px;
   }
 
-  .view-timetable-modal-content {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 95% !important;
-    height: min(650px, calc(100dvh - 20px));
-    max-height: calc(100vh - 20px) !important;
-    background: #ffffff;
-    animation: modalShow 0.25s ease;
-    overflow: hidden;
+  .timetables-actions-btn {
+    width: 36px;
+    height: 36px;
   }
 
   .modal-timetable,
@@ -775,7 +999,7 @@ tr {
   .lesson-modal,
   .edit-lesson-modal,
   .view-timetable-modal {
-    padding: 10px;
+    padding: 12px;
   }
 
   .timetable-modal-header,
@@ -786,8 +1010,8 @@ tr {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 14px 20px;
-    border-bottom: 0.5px solid rgb(219, 215, 215);
+    padding: 14px 18px;
+    gap: 12px;
     flex-shrink: 0;
   }
 
@@ -804,13 +1028,9 @@ tr {
   .view-timetable-modal-header button,
   .lesson-modal-header button,
   .edit-lesson-modal-header button {
-    cursor: pointer;
-    color: #f9fafb;
-    border: 0.5px solid rgb(219, 215, 215);
     height: 34px;
     width: 34px;
     font-size: 16px;
-    background: #1f2937;
   }
 
   .timetable-modal-body,
@@ -818,35 +1038,11 @@ tr {
   .view-timetable-body,
   .lesson-modal-body,
   .edit-lesson-modal-body {
-    padding: 20px;
+    padding: 18px;
     overflow-y: auto;
     overflow-x: hidden;
     flex: 1;
     min-height: 0;
-  }
-
-  .timetable-modal-footer,
-  .edit-timetable-modal-footer,
-  .view-timetable-modal-footer,
-  .lesson-modal-footer,
-  .edit-lesson-modal-footer {
-    position: sticky;
-    bottom: 0;
-    background: #ffffff;
-  }
-
-  .view-timetable-modal-footer {
-    position: static;
-    flex-shrink: 0;
-    margin-top: 16px;
-  }
-
-  .timetable-table-card,
-  .timetables-table-card,
-  .edit-timetable-table-card {
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
   }
 
   .form-grid,
@@ -859,17 +1055,12 @@ tr {
   .form-group label {
     margin-bottom: 4px;
     font-size: 12px;
-    font-weight: 500;
-    color: #374151;
   }
 
   .form-group input,
   .form-group select {
-    width: 100%;
     padding: 10px;
-    border: 0.5px solid rgb(219, 215, 215);
-    outline: none;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .timetable-modal-footer,
@@ -882,19 +1073,9 @@ tr {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding: 14px 20px;
-    border-top: 0.5px solid rgb(219, 215, 215);
-    margin-top: 0;
+    padding: 14px 0 0;
+    margin-top: 16px;
     flex-shrink: 0;
-  }
-
-  .timetable-modal-footer,
-  .edit-timetable-modal-footer,
-  .view-timetable-modal-footer,
-  .lesson-modal-footer,
-  .edit-lesson-modal-footer {
-    position: static;
-    bottom: auto;
   }
 
   .form-group .lesson-break-toggle {
@@ -919,22 +1100,9 @@ tr {
   .save-btn {
     flex: 1;
     padding: 10px 16px;
-    border: none;
-    cursor: pointer;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
     text-align: center;
-  }
-
-  .cancel-btn {
-    background: #1f2937;
-    border: 0.5px solid rgb(219, 215, 215);
-    color: #f9fafb;
-  }
-
-  .save-btn {
-    background: #2563eb;
-    color: #ffffff;
   }
 
   .modal-timetable.modern-view-modal,
@@ -944,7 +1112,7 @@ tr {
   .edit-lesson-modal.modern-view-modal {
     align-items: center;
     justify-content: center;
-    padding: 10px;
+    padding: 12px;
   }
 
   .modal-timetable .timetable-modal-content,
@@ -953,45 +1121,41 @@ tr {
   .lesson-modal .lesson-modal-content,
   .edit-lesson-modal .edit-lesson-modal-content {
     border-radius: 15px !important;
-    height: calc(100vh - 20px);
-    height: calc(100dvh - 20px);
+    height: calc(100vh - 24px);
+    height: calc(100dvh - 24px);
     margin: 0;
-    max-height: calc(100vh - 20px) !important;
-    max-height: calc(100dvh - 20px) !important;
+    max-height: calc(100vh - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
     max-width: 100% !important;
     width: 100%;
   }
 }
 
-  .timetables-status-active,
-  .timetables-status-inactive,
-  .timetables-actions-btn,
-  .confirm-icon,
-  .cancel-btn,
-  .save-btn,
-   .form-group input,
-  .form-group select,
-    .timetable-modal-header button,
-  .edit-timetable-modal-header button,
-  .view-timetable-modal-header button,
-  .lesson-modal-header button,
-  .edit-lesson-modal-header button,
-  .toolbar input,
-  .toolbar select,
-    .view-timetable-modal-content,
-   .timetable-modal-content,
-  .edit-timetable-modal-content,
-  .lesson-modal-content,
-  .edit-lesson-modal-content,
-  .timetables-table-card,
-    .add-lessons-btn,
-   .add-timetables-btn,
-   .back-academics-btn,
-  .timetables-table-card,
-  .edit-timetable-table-card,
-  .timetable-table-card{
-    border-radius: 15px !important;
-  }
+.confirm-icon,
+.cancel-btn,
+.save-btn,
+.form-group input,
+.form-group select,
+.timetable-modal-header button,
+.edit-timetable-modal-header button,
+.view-timetable-modal-header button,
+.lesson-modal-header button,
+.edit-lesson-modal-header button,
+.toolbar input,
+.toolbar select,
+.view-timetable-modal-content,
+.timetable-modal-content,
+.edit-timetable-modal-content,
+.lesson-modal-content,
+.edit-lesson-modal-content,
+.timetables-table-card,
+.add-lessons-btn,
+.add-timetables-btn,
+.back-academics-btn,
+.edit-timetable-table-card,
+.timetable-table-card {
+  border-radius: 12px;
+}
 
 .period-filter-meta {
   display: flex;

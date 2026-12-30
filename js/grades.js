@@ -18,6 +18,8 @@ let gradesListHasMore = false;
 let gradesPageLoading = false;
 let gradesReloadRequested = false;
 const selectedGradeDraftIds = new Set();
+let gradesViewerRole = "";
+let currentRenderedGradeSessions = [];
 
 function invalidateGradebookCache() {
   gradebookCache.clear();
@@ -132,6 +134,17 @@ function initGradeModalEventListeners() {
     if (e.target === enterGradeModal) closeModal(enterGradeModal);
     if (e.target === viewGradeModal) closeModal(viewGradeModal);
     if (e.target === editGradeModal) closeModal(editGradeModal);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    [editGradeModal, enterGradeModal, viewGradeModal, gradeModal].forEach(
+      (modalEl) => {
+        if (modalEl && modalEl.style.display === "flex") {
+          closeModal(modalEl);
+        }
+      },
+    );
   });
 }
 
@@ -984,6 +997,110 @@ function renderGradeCreator(profile) {
   return `<span class="grade-creator-cell"><img class="app-person-avatar" src="${escapeGradeHtml(photo)}" alt="" loading="lazy" /><span class="grade-creator-meta"><span class="grade-creator-name">${escapeGradeHtml(profile.full_name || "Unknown")}</span><small>${escapeGradeHtml(label)}</small></span></span>`;
 }
 
+function summarizeGradeSessionRows(list = []) {
+  let total = 0;
+  let submitted = 0;
+  let drafted = 0;
+  let totalStudents = 0;
+
+  for (const item of list) {
+    total += 1;
+    const rawStatus = String(item?.status || "draft").toLowerCase();
+    if (rawStatus.includes("draft")) {
+      drafted += 1;
+    } else {
+      submitted += 1;
+    }
+    if (Number.isFinite(item?._studentCount)) {
+      totalStudents += item._studentCount;
+    }
+  }
+
+  return {
+    total,
+    submitted,
+    drafted,
+    totalStudents,
+  };
+}
+
+function updateGradesScopeChip() {
+  const chip = document.getElementById("gradesScopeChip");
+  if (!chip) return;
+  const yearSelect = document.getElementById("gradeToolbarYearSelect");
+  const yearLabel = yearSelect?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const roleLabel = gradesViewerRole
+    ? gradesViewerRole.charAt(0).toUpperCase() + gradesViewerRole.slice(1)
+    : "";
+  const parts = [];
+  if (yearLabel && yearLabel !== "No Academic Years") parts.push(yearLabel);
+  if (roleLabel) parts.push(`${roleLabel} Scope`);
+  chip.textContent = parts.join(" · ");
+  chip.hidden = parts.length === 0;
+}
+
+function syncGradeClearFiltersButton() {
+  const clearBtn = document.getElementById("clearGradeFiltersBtn");
+  if (!clearBtn) return;
+  const searchVal = (document.getElementById("gradeSearchInput")?.value || "").trim();
+  const classSelect = document.getElementById("gradeToolbarClassSelect");
+  const yearSelect = document.getElementById("gradeToolbarYearSelect");
+  const hasClassFilter = Boolean(
+    classSelect &&
+      (classSelect.options?.[0]?.value === ""
+        ? classSelect.value
+        : classSelect.selectedIndex > 0),
+  );
+  const hasYearFilter = Boolean(yearSelect && yearSelect.selectedIndex > 0);
+  const hasActiveOther = [
+    "gradeToolbarSubjectSelect",
+    "gradeToolbarTermSelect",
+    "gradeToolbarAssessmentSelect",
+    "gradeToolbarCategorySelect",
+    "gradeToolbarStartDate",
+    "gradeToolbarStatusSelect",
+  ].some((id) => Boolean(document.getElementById(id)?.value));
+
+  clearBtn.hidden = !(
+    searchVal ||
+    hasClassFilter ||
+    hasYearFilter ||
+    hasActiveOther
+  );
+}
+
+function updateGradesSummaryKpis(list = [], pendingCounts = false) {
+  const summary = summarizeGradeSessionRows(list);
+  const totalEl = document.getElementById("gradesKpiTotal");
+  const totalSubEl = document.getElementById("gradesKpiTotalSub");
+  const submittedEl = document.getElementById("gradesKpiSubmitted");
+  const draftsEl = document.getElementById("gradesKpiDrafts");
+  const studentsEl = document.getElementById("gradesKpiStudents");
+  const footerSummaryEl = document.getElementById("gradesTableSummary");
+
+  if (totalEl) totalEl.textContent = String(summary.total);
+  if (totalSubEl) {
+    totalSubEl.textContent = gradesListHasMore
+      ? "In current view · more available"
+      : "In current view";
+  }
+  if (submittedEl) submittedEl.textContent = String(summary.submitted);
+  if (draftsEl) draftsEl.textContent = String(summary.drafted);
+  if (studentsEl) {
+    const hasAnyCount = list.some((item) => Number.isFinite(item?._studentCount));
+    studentsEl.textContent =
+      list.length > 0 && pendingCounts && !hasAnyCount
+        ? "…"
+        : String(summary.totalStudents);
+  }
+  if (footerSummaryEl) {
+    const noun = summary.total === 1 ? "session" : "sessions";
+    footerSummaryEl.textContent = gradesListHasMore
+      ? `Showing ${summary.total} grade ${noun} (more pages available)`
+      : `Showing ${summary.total} grade ${noun}`;
+  }
+}
+
 async function loadGradesList(appendPage = false) {
   const append = appendPage === true;
   if (!append) selectedGradeDraftIds.clear();
@@ -1039,6 +1156,9 @@ async function loadGradesList(appendPage = false) {
   try {
     const client = window.supabaseClient || supabaseClient;
     const authContext = await window.getAuthContext();
+    gradesViewerRole = String(authContext?.profile?.role || "").toLowerCase();
+    updateGradesScopeChip();
+    syncGradeClearFiltersButton();
     const schoolId = authContext?.profile?.school_id;
     if (!schoolId) throw new Error("Your account is not linked to a school.");
 
@@ -1102,6 +1222,8 @@ async function loadGradesList(appendPage = false) {
         if (nextButton) nextButton.hidden = true;
         return;
       }
+      currentRenderedGradeSessions = [];
+      updateGradesSummaryKpis(currentRenderedGradeSessions, false);
       tbody.innerHTML = `
         <tr>
           <td colspan="8" style="text-align: center; color: #888; padding: 20px;">
@@ -1138,12 +1260,16 @@ async function loadGradesList(appendPage = false) {
     });
 
     if (filteredGrades.length === 0) {
-      if (!append || !tbody.querySelector("tr[data-grade-id]")) tbody.innerHTML = `
+      if (!append || !tbody.querySelector("tr[data-grade-id]")) {
+        currentRenderedGradeSessions = [];
+        updateGradesSummaryKpis(currentRenderedGradeSessions, false);
+        tbody.innerHTML = `
         <tr>
           <td colspan="8" style="text-align: center; color: #888; padding: 20px;">
             ${gradesListHasMore ? "No matching records on this page. Select Next to check older records." : "No grade records found matching filters."}
           </td>
         </tr>`;
+      }
       if (nextButton) nextButton.hidden = !gradesListHasMore;
       return;
     }
@@ -1184,7 +1310,7 @@ async function loadGradesList(appendPage = false) {
           >
             <td class="bulk-select-cell">${isDraft ? `<input type="checkbox" class="grade-draft-select" data-grade-id="${escapeGradeHtml(gradeId)}" aria-label="Select drafted grades for ${escapeGradeHtml(categoryName)} in ${escapeGradeHtml(className)}" ${selectedGradeDraftIds.has(String(gradeId)) ? "checked" : ""}>` : ""}</td>
             <td>${escapeGradeHtml(categoryName)}</td>
-            <td>${escapeGradeHtml(className)}</td>
+            <td><span class="grades-class-pill">${escapeGradeHtml(className)}</span></td>
             <td>${escapeGradeHtml(subjectName)}</td>
             <td>${formattedDate}</td>
             <td class="grade-student-count">—</td>
@@ -1197,9 +1323,18 @@ async function loadGradesList(appendPage = false) {
     if (append) {
       tbody.querySelectorAll("tr:not([data-grade-id])").forEach((row) => row.remove());
       tbody.insertAdjacentHTML("beforeend", gradeRowsHtml);
+      currentRenderedGradeSessions = [
+        ...currentRenderedGradeSessions,
+        ...filteredGrades.map((item) => ({ ...item, _studentCount: undefined })),
+      ];
     } else {
       tbody.innerHTML = gradeRowsHtml;
+      currentRenderedGradeSessions = filteredGrades.map((item) => ({
+        ...item,
+        _studentCount: undefined,
+      }));
     }
+    updateGradesSummaryKpis(currentRenderedGradeSessions, gradeIds.length > 0);
     syncGradeBulkToolbar();
 
     // The grade rows are useful before the separate student-count query finishes.
@@ -1221,11 +1356,18 @@ async function loadGradesList(appendPage = false) {
 
     if (requestId !== gradesListRequestId) return;
     const pageGradeIdSet = new Set(gradeIds.map(String));
+    currentRenderedGradeSessions.forEach((entry) => {
+      const id = String(entry.id || entry.grade_id || "");
+      if (pageGradeIdSet.has(id)) {
+        entry._studentCount = countsMap.get(id) || 0;
+      }
+    });
     tbody.querySelectorAll("tr[data-grade-id]").forEach((row) => {
       if (!pageGradeIdSet.has(String(row.dataset.gradeId))) return;
       row.querySelector(".grade-student-count").textContent =
         countsMap.get(row.dataset.gradeId) || 0;
     });
+    updateGradesSummaryKpis(currentRenderedGradeSessions, false);
     if (nextButton) nextButton.hidden = !gradesListHasMore;
   } catch (err) {
     if (requestId !== gradesListRequestId) return;
@@ -1603,6 +1745,9 @@ async function loadGradebook() {
   try {
     const client = window.supabaseClient || supabaseClient;
     const authContext = await window.getAuthContext();
+    gradesViewerRole = String(authContext?.profile?.role || "").toLowerCase();
+    updateGradesScopeChip();
+    syncGradeClearFiltersButton();
     const schoolId = authContext?.profile?.school_id;
     if (!schoolId) throw new Error("Your account is not linked to a school.");
     let query = client.from("grades").select(`
@@ -2105,6 +2250,9 @@ async function submitSelectedGradeDrafts(event) {
   try {
     const client = window.supabaseClient || supabaseClient;
     const authContext = await window.getAuthContext();
+    gradesViewerRole = String(authContext?.profile?.role || "").toLowerCase();
+    updateGradesScopeChip();
+    syncGradeClearFiltersButton();
     const schoolId = authContext?.profile?.school_id;
     if (!schoolId) throw new Error("Your account is not linked to a school.");
     const { data, error } = await client.rpc("bulk_submit_grades", {
@@ -2144,8 +2292,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   initToolbarListeners();
   initGradebookListeners();
+  window.bindPageRefreshButton?.("refreshGradesBtn", async () => {
+    invalidateGradebookCache();
+    lastRenderedGradebookKey = null;
+    await loadAcademicContext();
+    await loadGradesList();
+  });
   const contextPromise = loadAcademicContext();
   await populateToolbarDropdowns();
+  updateGradesScopeChip();
+  syncGradeClearFiltersButton();
   await Promise.all([
     loadGradesList(),
     contextPromise.then(() => populateClassOptions()),
@@ -2670,20 +2826,75 @@ function initToolbarListeners() {
   const searchInput = document.getElementById("gradeSearchInput");
   const classFilter = document.getElementById("gradeToolbarClassSelect");
   const subjectFilter = document.getElementById("gradeToolbarSubjectSelect");
+  const yearFilter = document.getElementById("gradeToolbarYearSelect");
+  const termFilter = document.getElementById("gradeToolbarTermSelect");
+  const assessmentFilter = document.getElementById("gradeToolbarAssessmentSelect");
   const categoryFilter = document.getElementById("gradeToolbarCategorySelect");
   const statusFilter = document.getElementById("gradeToolbarStatusSelect");
   const startDateFilter = document.getElementById("gradeToolbarStartDate");
+  const clearBtn = document.getElementById("clearGradeFiltersBtn");
 
   if (searchInput) {
     searchInput.addEventListener("input", () => {
+      syncGradeClearFiltersButton();
       clearTimeout(gradeSearchDebounceTimer);
       gradeSearchDebounceTimer = setTimeout(loadGradesList, 250);
     });
   }
-  if (classFilter) classFilter.addEventListener("change", loadGradesList);
-  if (subjectFilter) subjectFilter.addEventListener("change", loadGradesList);
-  if (categoryFilter) categoryFilter.addEventListener("change", loadGradesList);
-  if (statusFilter) statusFilter.addEventListener("change", loadGradesList);
-  if (startDateFilter)
-    startDateFilter.addEventListener("change", loadGradesList);
+  if (classFilter) {
+    classFilter.addEventListener("change", () => {
+      syncGradeClearFiltersButton();
+      loadGradesList();
+    });
+  }
+  if (subjectFilter) {
+    subjectFilter.addEventListener("change", () => {
+      syncGradeClearFiltersButton();
+      loadGradesList();
+    });
+  }
+  if (categoryFilter) {
+    categoryFilter.addEventListener("change", () => {
+      syncGradeClearFiltersButton();
+      loadGradesList();
+    });
+  }
+  if (statusFilter) {
+    statusFilter.addEventListener("change", () => {
+      syncGradeClearFiltersButton();
+      loadGradesList();
+    });
+  }
+  if (startDateFilter) {
+    startDateFilter.addEventListener("change", () => {
+      syncGradeClearFiltersButton();
+      loadGradesList();
+    });
+  }
+  if (clearBtn && !clearBtn.dataset.bound) {
+    clearBtn.dataset.bound = "true";
+    clearBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (classFilter && classFilter.options.length > 0) {
+        classFilter.selectedIndex = 0;
+      }
+      if (subjectFilter) subjectFilter.value = "";
+      if (categoryFilter) categoryFilter.value = "";
+      if (statusFilter) statusFilter.value = "";
+      if (startDateFilter) startDateFilter.value = "";
+      if (termFilter) termFilter.value = "";
+      if (assessmentFilter) assessmentFilter.value = "";
+      if (yearFilter && yearFilter.options.length > 0 && yearFilter.selectedIndex > 0) {
+        yearFilter.selectedIndex = 0;
+        yearFilter.dispatchEvent(new Event("change"));
+        updateGradesScopeChip();
+        syncGradeClearFiltersButton();
+        return;
+      }
+      updateGradesScopeChip();
+      syncGradeClearFiltersButton();
+      loadGradesList();
+    });
+  }
+  syncGradeClearFiltersButton();
 }

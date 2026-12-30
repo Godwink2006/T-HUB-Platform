@@ -82,6 +82,130 @@ function getSelectedStructureCurrency(selectId) {
   return document.getElementById(selectId)?.value || "";
 }
 
+function summarizeFeeStructureRecords(structures = []) {
+  const rows = Array.isArray(structures) ? structures : [];
+  let activeCount = 0;
+  let lrdCount = 0;
+  let lrdTotal = 0;
+  let usdCount = 0;
+  let usdTotal = 0;
+  let otherCount = 0;
+
+  rows.forEach((row) => {
+    const status = String(row?.status || "Active").trim().toLowerCase();
+    if (status !== "inactive") {
+      activeCount += 1;
+    }
+
+    const amount = Number(row?.total_amount);
+    const safeAmount = Number.isFinite(amount) ? amount : 0;
+    const currency = String(row?.currency_code || "").trim().toUpperCase();
+
+    if (currency === "LRD") {
+      lrdCount += 1;
+      lrdTotal += safeAmount;
+    } else if (currency === "USD") {
+      usdCount += 1;
+      usdTotal += safeAmount;
+    } else {
+      otherCount += 1;
+    }
+  });
+
+  return {
+    total: rows.length,
+    activeCount,
+    inactiveCount: Math.max(rows.length - activeCount, 0),
+    lrdCount,
+    lrdTotal,
+    usdCount,
+    usdTotal,
+    otherCount,
+  };
+}
+
+function hasActiveExtraStructureFilters() {
+  const searchVal = document.getElementById("searchStructureInput")?.value.trim() || "";
+  const classVal = document.getElementById("filterClassSelect")?.value || "";
+  const statusVal = document.getElementById("filterStatusSelect")?.value || "";
+  return Boolean(searchVal || classVal || statusVal);
+}
+
+function updateStructuresDashboardUI(displayedStructures = []) {
+  const summary = summarizeFeeStructureRecords(displayedStructures);
+  const hasExtraFilter = hasActiveExtraStructureFilters();
+
+  const totalEl = document.getElementById("strKpiTotal");
+  const totalSubEl = document.getElementById("strKpiTotalSub");
+  const activeCardEl = document.getElementById("strKpiActiveCard");
+  const activeEl = document.getElementById("strKpiActive");
+  const activeSubEl = document.getElementById("strKpiActiveSub");
+  const lrdTotalEl = document.getElementById("strKpiLrdTotal");
+  const lrdSubEl = document.getElementById("strKpiLrdSub");
+  const usdTotalEl = document.getElementById("strKpiUsdTotal");
+  const usdSubEl = document.getElementById("strKpiUsdSub");
+  const activeChipEl = document.getElementById("strActiveChip");
+  const countChipEl = document.getElementById("strCountChip");
+  const resetBtnEl = document.getElementById("strResetFiltersBtn");
+  const shownPillEl = document.getElementById("strShownPill");
+  const footerEl = document.getElementById("strTableFooter");
+  const footerSummaryEl = document.getElementById("strFooterSummary");
+
+  if (totalEl) totalEl.textContent = String(summary.total);
+  if (totalSubEl) {
+    totalSubEl.textContent =
+      summary.total === 0
+        ? "No schedules matching view"
+        : `${summary.total} class schedule${summary.total === 1 ? "" : "s"} in view`;
+  }
+
+  if (activeCardEl) {
+    activeCardEl.classList.toggle("is-live", summary.activeCount > 0);
+  }
+  if (activeEl) activeEl.textContent = String(summary.activeCount);
+  if (activeSubEl) {
+    activeSubEl.textContent =
+      summary.inactiveCount === 0
+        ? "All shown schedules active"
+        : `${summary.inactiveCount} inactive schedule${summary.inactiveCount === 1 ? "" : "s"}`;
+  }
+
+  if (lrdTotalEl) lrdTotalEl.textContent = formatFeeStructureMoney(summary.lrdTotal, "LRD");
+  if (lrdSubEl) {
+    lrdSubEl.textContent = `${summary.lrdCount} LD schedule${summary.lrdCount === 1 ? "" : "s"}`;
+  }
+
+  if (usdTotalEl) usdTotalEl.textContent = formatFeeStructureMoney(summary.usdTotal, "USD");
+  if (usdSubEl) {
+    usdSubEl.textContent = `${summary.usdCount} USD schedule${summary.usdCount === 1 ? "" : "s"}`;
+  }
+
+  if (activeChipEl) {
+    activeChipEl.innerHTML = `<i class="fa-solid fa-circle-check" aria-hidden="true"></i> ${summary.activeCount} Active`;
+  }
+  if (countChipEl) {
+    countChipEl.textContent = `${summary.total} Structure${summary.total === 1 ? "" : "s"}`;
+  }
+
+  if (resetBtnEl) {
+    resetBtnEl.hidden = !hasExtraFilter;
+  }
+
+  if (shownPillEl) {
+    shownPillEl.hidden = !hasExtraFilter;
+    if (hasExtraFilter) {
+      shownPillEl.textContent = `${summary.total} shown`;
+    }
+  }
+
+  if (footerEl) {
+    footerEl.hidden = summary.total === 0 && !hasExtraFilter;
+  }
+  if (footerSummaryEl && !(summary.total === 0 && !hasExtraFilter)) {
+    footerSummaryEl.textContent = `Showing ${summary.total} fee structure${summary.total === 1 ? "" : "s"} (LD: ${summary.lrdCount}, USD: ${summary.usdCount})`;
+  }
+}
+
 let cachedPrintSchoolProfile = null;
 
 async function getSchoolProfileForPrint() {
@@ -672,7 +796,8 @@ if (addItemForm) {
     renderTempFeeItems();
 
     addItemForm.reset();
-    addItemModal.style.display = "none";
+    const modalEl = document.getElementById("addItemModal");
+    if (modalEl) modalEl.style.display = "none";
   });
 }
 
@@ -2217,9 +2342,12 @@ async function loadFeeStructures() {
 
   tbody.innerHTML = `
     <tr>
-        <td colspan="9" style="text-align: center; padding: 2rem; color: #64748b;">
-        <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
-        Loading Fee Structures.........
+      <td colspan="9">
+        <div class="str-empty-state">
+          <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+          <strong>Loading fee structures...</strong>
+          <span>Fetching class schedules and billing totals.</span>
+        </div>
       </td>
     </tr>
   `;
@@ -2249,10 +2377,18 @@ async function loadFeeStructures() {
     renderFeeStructuresTable(allFeeStructures);
   } catch (err) {
     const message = showFeeStructureError(err, "load");
+    updateStructuresDashboardUI([]);
     tbody.innerHTML = `
       <tr>
-        <td colspan="9" style="text-align: center; padding: 20px;">
-          ${escapeHTML(message)}
+        <td colspan="9">
+          <div class="str-empty-state is-error">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <strong>Could not load fee structures</strong>
+            <span>${escapeHTML(message)}</span>
+            <button type="button" class="str-retry-btn" data-action="retry-load-structures">
+              <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry
+            </button>
+          </div>
         </td>
       </tr>
     `;
@@ -2291,8 +2427,17 @@ function updateStructureSelectionUI() {
   if (printAllBtn) {
     printAllBtn.hidden = checkedCount === 0;
     if (!printAllBtn.disabled && checkedCount > 0) {
-      printAllBtn.innerHTML = `<i class="fa-solid fa-print"></i> Print Selected (${checkedCount})`;
+      printAllBtn.innerHTML = `<i class="fa-solid fa-print" aria-hidden="true"></i> Print Selected (${checkedCount})`;
     }
+  }
+
+  const selectionBadge = document.getElementById("strSelectionBadge");
+  const selectionCountEl = document.getElementById("strSelectionCount");
+  if (selectionBadge) {
+    selectionBadge.hidden = checkedCount === 0;
+  }
+  if (selectionCountEl && checkedCount > 0) {
+    selectionCountEl.textContent = `${checkedCount} selected for batch print`;
   }
 }
 
@@ -2300,18 +2445,26 @@ function renderFeeStructuresTable(structures) {
   const tbody = document.getElementById("feeStructuresBody");
   if (!tbody) return;
 
-  const visibleIds = new Set(structures.map((s) => String(s.id)));
+  const list = Array.isArray(structures) ? structures : [];
+  updateStructuresDashboardUI(list);
+
+  const visibleIds = new Set(list.map((s) => String(s.id)));
   selectedStructureIds = new Set(
     [...selectedStructureIds].filter((id) => visibleIds.has(id)),
   );
 
   tbody.innerHTML = "";
 
-  if (structures.length === 0) {
+  if (list.length === 0) {
+    const hasFilter = hasActiveExtraStructureFilters();
     tbody.innerHTML = `
       <tr>
-        <td colspan="9" style="text-align: center; color: #777; padding: 20px;">
-          No fee structures found.
+        <td colspan="9">
+          <div class="str-empty-state">
+            <i class="fa-solid ${hasFilter ? "fa-filter-circle-xmark" : "fa-layer-group"}" aria-hidden="true"></i>
+            <strong>${hasFilter ? "No matching fee structures found" : "No fee structures found for this view"}</strong>
+            <span>${hasFilter ? "Try adjusting your search or resetting the class/status filters." : 'Use "Create Fee Structure" or "Import CSV" above to configure class fees.'}</span>
+          </div>
         </td>
       </tr>
     `;
@@ -2319,7 +2472,7 @@ function renderFeeStructuresTable(structures) {
     return;
   }
 
-  structures.forEach((struct) => {
+  list.forEach((struct) => {
     const className = struct.classes?.name || "N/A";
     const academicYear = struct.academic_years?.year_label || "N/A";
     const termName = struct.terms?.name || "N/A";
@@ -2331,6 +2484,9 @@ function renderFeeStructuresTable(structures) {
     const statusClass = isInactive
       ? "structures-status-inactive"
       : "structures-status-active";
+    const currencyCode = String(struct.currency_code || "").trim().toUpperCase();
+    const currencyClass = currencyCode === "LRD" ? "is-lrd" : currencyCode === "USD" ? "is-usd" : "";
+    const currencyLabel = FEE_STRUCTURE_CURRENCIES[currencyCode]?.symbol || currencyCode || "Unset";
     const isChecked = selectedStructureIds.has(String(struct.id));
 
     const tr = document.createElement("tr");
@@ -2338,26 +2494,45 @@ function renderFeeStructuresTable(structures) {
      <td class="structure-checkbox-col" data-label="Select">
        <input type="checkbox" class="structure-select-checkbox" value="${escapeHTML(struct.id)}" aria-label="Select ${escapeHTML(className)}" ${isChecked ? "checked" : ""} />
      </td>
-     <td data-label="Class">${escapeHTML(className || "-")}</td>
-<td data-label="Academic Year">${escapeHTML(academicYear || "-")}</td>
-<td data-label="Semester">${escapeHTML(termName || "-")}</td>
-<td data-label="Total Fees">${escapeHTML(formatFeeStructureMoney(struct.total_amount, struct.currency_code))}</td>
-<td data-label="Status">
-  <span class="${statusClass}">${statusText}</span>
-</td>
-<td data-label="Created At">${formatDateTime(struct.created_at)}</td>
-<td data-label="Updated At">${formatDateTime(struct.updated_at)}</td>
-<td data-label="Actions">
-  <button class="structures-actions-btn view" data-id="${struct.id}" title="View">
-    <i class="fa-solid fa-eye"></i>
-  </button>
-  <button class="structures-actions-btn edit" data-id="${struct.id}" title="Edit">
-    <i class="fa-solid fa-pen"></i>
-  </button>
-  <button class="structures-actions-btn copy" data-id="${escapeHTML(struct.id)}" title="Copy to active academic year" aria-label="Copy fee structure to active academic year">
-    <i class="fa-solid fa-copy"></i>
-  </button>
-</td>
+     <td data-label="Class">
+       <div class="str-class-cell">
+         <span class="str-class-icon" aria-hidden="true">
+           <i class="fa-solid fa-graduation-cap"></i>
+         </span>
+         <div class="str-class-copy">
+           <strong>${escapeHTML(className || "-")}</strong>
+           <span class="str-currency-tag ${currencyClass}">${escapeHTML(currencyLabel)}</span>
+         </div>
+       </div>
+     </td>
+     <td data-label="Academic Year">
+       <span class="str-year-pill">${escapeHTML(academicYear || "-")}</span>
+     </td>
+     <td data-label="Semester">${escapeHTML(termName || "-")}</td>
+     <td data-label="Total Fees">
+       <span class="str-money-pill ${currencyClass}">${escapeHTML(formatFeeStructureMoney(struct.total_amount, struct.currency_code))}</span>
+     </td>
+     <td data-label="Status">
+       <span class="${statusClass}">
+         <span class="str-status-dot" aria-hidden="true"></span>
+         ${statusText}
+       </span>
+     </td>
+     <td data-label="Created At"><span class="str-meta-date">${formatDateTime(struct.created_at)}</span></td>
+     <td data-label="Updated At"><span class="str-meta-date">${formatDateTime(struct.updated_at)}</span></td>
+     <td data-label="Actions">
+       <div class="str-table-actions">
+         <button type="button" class="structures-actions-btn view" data-id="${escapeHTML(struct.id)}" title="View Details" aria-label="View ${escapeHTML(className)}">
+           <i class="fa-solid fa-eye" aria-hidden="true"></i>
+         </button>
+         <button type="button" class="structures-actions-btn edit" data-id="${escapeHTML(struct.id)}" title="Edit Structure" aria-label="Edit ${escapeHTML(className)}">
+           <i class="fa-solid fa-pen" aria-hidden="true"></i>
+         </button>
+         <button type="button" class="structures-actions-btn copy" data-id="${escapeHTML(struct.id)}" title="Copy to active academic year" aria-label="Copy fee structure to active academic year">
+           <i class="fa-solid fa-copy" aria-hidden="true"></i>
+         </button>
+       </div>
+     </td>
     `;
     tbody.appendChild(tr);
   });
@@ -2520,9 +2695,9 @@ async function openViewStructureModal(structureId) {
   const itemsBody = document.getElementById("viewFeeItemsBody");
   if (!viewModal || !itemsBody) return;
 
-  itemsBody.innerHTML = `<tr>  <td colspan="8" style="text-align: center; padding: 2rem; color: #64748b;">
+  itemsBody.innerHTML = `<tr><td colspan="2" style="text-align: center; padding: 2rem; color: #64748b;">
         <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
-        Loading Details.........
+        Loading details...
       </td></tr>`;
   if (typeof lockBodyScroll === "function") lockBodyScroll();
   viewModal.style.display = "flex";
@@ -2598,7 +2773,7 @@ async function openViewStructureModal(structureId) {
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td>${escapeHTML(item.fee_name || "")}</td>
-          <td>${escapeHTML(
+          <td style="text-align: right; font-weight: 600; font-variant-numeric: tabular-nums;">${escapeHTML(
             formatFeeStructureMoney(item.amount, struct.currency_code),
           )}</td>
         `;
@@ -2872,6 +3047,26 @@ document.addEventListener("DOMContentLoaded", () => {
       copyStructureModal.style.display === "flex"
     ) {
       closeCopyStructureModal();
+      return;
+    }
+    if (e.key !== "Escape") return;
+    if (addItemModal && addItemModal.style.display === "flex") {
+      addItemModal.style.display = "none";
+      return;
+    }
+    if (viewStructureModal && viewStructureModal.style.display === "flex") {
+      viewStructureModal.style.display = "none";
+      if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+      return;
+    }
+    if (editStructureModal && editStructureModal.style.display === "flex") {
+      editStructureModal.style.display = "none";
+      if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+      return;
+    }
+    if (structureModal && structureModal.style.display === "flex") {
+      structureModal.style.display = "none";
+      if (typeof unLockBodyScroll === "function") unLockBodyScroll();
     }
   });
 
@@ -2887,6 +3082,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (feeStructuresBody) {
     feeStructuresBody.addEventListener("click", (e) => {
+      const retryBtn = e.target.closest('[data-action="retry-load-structures"]');
+      if (retryBtn) {
+        fetchFilteredFeeStructures();
+        return;
+      }
+
       const viewBtn = e.target.closest(".view");
       if (viewBtn) {
         const id = viewBtn.getAttribute("data-id");
@@ -3091,7 +3292,10 @@ async function fetchFilteredFeeStructures() {
       new Error("Supabase client is not initialized."),
       "load",
     );
-    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
+    updateStructuresDashboardUI([]);
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="9"><div class="str-empty-state is-error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><strong>Could not load fee structures</strong><span>${escapeHTML(message)}</span></div></td></tr>`;
+    }
     return;
   }
 
@@ -3130,7 +3334,10 @@ async function fetchFilteredFeeStructures() {
 
   if (error) {
     const message = showFeeStructureError(error, "load");
-    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
+    updateStructuresDashboardUI([]);
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="9"><div class="str-empty-state is-error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><strong>Could not load fee structures</strong><span>${escapeHTML(message)}</span><button type="button" class="str-retry-btn" data-action="retry-load-structures"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry</button></div></td></tr>`;
+    }
     return;
   }
 
@@ -3155,7 +3362,10 @@ async function fetchFilteredFeeStructures() {
   renderFeeStructuresTable(filteredData);
   } catch (error) {
     const message = showFeeStructureError(error, "load");
-    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
+    updateStructuresDashboardUI([]);
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="9"><div class="str-empty-state is-error"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><strong>Could not load fee structures</strong><span>${escapeHTML(message)}</span><button type="button" class="str-retry-btn" data-action="retry-load-structures"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry</button></div></td></tr>`;
+    }
   }
 }
 
@@ -3276,6 +3486,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   classSelect?.addEventListener("change", fetchFilteredFeeStructures);
   yearSelect?.addEventListener("change", fetchFilteredFeeStructures);
   statusSelect?.addEventListener("change", fetchFilteredFeeStructures);
+
+  const resetFiltersBtn = document.getElementById("strResetFiltersBtn");
+  resetFiltersBtn?.addEventListener("click", () => {
+    if (searchInput) searchInput.value = "";
+    if (classSelect) classSelect.value = "";
+    if (statusSelect) statusSelect.value = "";
+    fetchFilteredFeeStructures();
+  });
+
+  const clearSelectionBtn = document.getElementById("strClearSelectionBtn");
+  clearSelectionBtn?.addEventListener("click", () => {
+    selectedStructureIds.clear();
+    document.querySelectorAll(".structure-select-checkbox").forEach((cb) => {
+      cb.checked = false;
+    });
+    updateStructureSelectionUI();
+  });
+
+  if (typeof window.bindPageRefreshButton === "function") {
+    window.bindPageRefreshButton("refreshStructuresBtn", async () => {
+      await populateFilterDropdowns();
+      await fetchFilteredFeeStructures();
+    });
+  }
 
   await populateFilterDropdowns();
   await fetchFilteredFeeStructures();

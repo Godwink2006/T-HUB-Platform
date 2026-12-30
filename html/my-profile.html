@@ -12,15 +12,14 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>My Profile - High School Management System</title>
     <link rel="stylesheet" href="/css/my-profile.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -39,61 +38,109 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="my-profile-body">
     <section class="my-profiles-page" id="myProfile">
-      <div class="page-header">
-        <h2>My Profile</h2>
-        <p>Manage profile information.</p>
-      </div>
+      <header class="topbar">
+        <div class="mp-topbar-left">
+          <div class="mp-topbar-title-row">
+            <h1>My Profile</h1>
+            <span id="mpRoleChip" class="mp-role-chip" hidden>Account</span>
+            <span id="mpStatusChip" class="mp-status-chip" hidden>Active</span>
+            <span id="mpModeChip" class="mp-mode-chip" hidden>Read-Only</span>
+          </div>
+          <p>
+            Manage your personal contact details, profile photo, and account password security.
+          </p>
+        </div>
 
-      <div class="page-header-actions">
-        <button id="refreshProfileBtn" class="page-refresh-button" type="button" aria-label="Refresh profile" title="Refresh profile">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-        </button>
-        <button id="backBtn" type="button" class="back-my-profiles-btn">
-          <i class="fa-solid fa-chevron-left"></i>
-          Back
-        </button>
-      </div>
+        <div class="page-header-actions">
+          <button
+            id="refreshProfileBtn"
+            class="page-refresh-button"
+            type="button"
+            aria-label="Refresh profile"
+            title="Refresh profile"
+          >
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+          <button id="backBtn" type="button" class="back-my-profiles-btn">
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            <span>Back</span>
+          </button>
+        </div>
+      </header>
 
-      <form id="myProfileForm" class="my-profiles-form">
-        <div class="form-section" id="profileInformationSection">
-          <h3>Update Profile Information</h3>
+      <section class="mp-kpis" aria-label="Account summary">
+        <article class="mp-kpi-card mp-kpi-card--role">
+          <span class="mp-kpi-label">Account Role</span>
+          <strong id="mpKpiRole">--</strong>
+          <small id="mpKpiRoleSub">Signed-in workspace role</small>
+        </article>
 
-          <p
-            id="profileInformationNotice"
-            class="profile-information-notice"
-            hidden
-          ></p>
+        <article class="mp-kpi-card mp-kpi-card--status" id="mpKpiStatusCard">
+          <span class="mp-kpi-label">Account Status</span>
+          <strong id="mpKpiStatus">--</strong>
+          <small id="mpKpiStatusSub">Portal access standing</small>
+        </article>
 
-          <div class="avatar-upload-group">
-            <div class="avatar-edit-container">
-              <div class="my-profile-upload">
+        <article class="mp-kpi-card mp-kpi-card--mode" id="mpKpiModeCard">
+          <span class="mp-kpi-label">Editing Access</span>
+          <strong id="mpKpiMode">Editable</strong>
+          <small id="mpKpiModeSub">Profile details &amp; photo controls</small>
+        </article>
+
+        <article class="mp-kpi-card mp-kpi-card--updated">
+          <span class="mp-kpi-label">Last Updated</span>
+          <strong id="mpKpiUpdated">--</strong>
+          <small id="mpKpiUpdatedSub">Most recent profile update</small>
+        </article>
+      </section>
+
+      <div class="mp-workspace-grid">
+        <form id="myProfileForm" class="my-profiles-form">
+          <div class="form-section" id="profileInformationSection">
+            <div class="mp-section-head">
+              <div>
+                <h3>Profile Information</h3>
+                <p>Keep your name, Gmail address, and phone number current across school records.</p>
+              </div>
+              <span id="mpUnsavedPill" class="mp-unsaved-pill" hidden>
+                Unsaved changes
+              </span>
+            </div>
+
+            <p
+              id="profileInformationNotice"
+              class="profile-information-notice"
+              hidden
+            ></p>
+
+            <div class="mp-avatar-panel">
+              <div class="mp-avatar-ring">
                 <img
                   id="profileAvatar"
-                  src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
+                  src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' width='128' height='128'><circle cx='64' cy='64' r='64' fill='%23E4E6EB'/><circle cx='64' cy='46' r='22' fill='%23B0B3B8'/><path d='M24 112c0-22 18-40 40-40s40 18 40 40' fill='%23B0B3B8'/></svg>"
                   alt="Profile Picture"
-                  style="
-                    width: 150px;
-                    height: 150px;
-                    border-radius: 50%;
-                    object-fit: cover;
-                    display: block;
-                    margin: 0 auto;
-                  "
-                  data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                 />
+              </div>
+
+              <div class="mp-avatar-details">
+                <strong id="mpDisplayName">Loading profile...</strong>
+                <span id="mpDisplayEmail">Signed-in account</span>
+                <span id="profilePhotoFileName" class="file-name-text" hidden></span>
 
                 <div class="avatar-upload-actions" id="profilePhotoActions">
                   <label for="myProfilePhoto" class="btn-secondary upload-btn">
-                    <i class="bx bx-upload"></i> Change Photo
+                    <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                    <span>Change Photo</span>
                   </label>
                   <button
                     type="button"
                     id="removeProfilePhotoBtn"
                     class="remove-photo-btn"
                   >
-                    <i class="fa-solid fa-trash" aria-hidden="true"></i> Delete Photo
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                    <span>Delete Photo</span>
                   </button>
                   <input
                     type="file"
@@ -104,174 +151,208 @@
                 </div>
               </div>
             </div>
-          </div>
 
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="fullName">Full Name</label>
-
-              <input
-                type="text"
-                id="fullName"
-                placeholder="Enter Full Name"
-                required
-              />
-            </div>
-
-            <div class="form-group">
-              <label for="emailAddress">Email Address</label>
-
-              <input
-                type="email"
-                id="emailAddress"
-                placeholder="Enter Email Address"
-                required
-              />
-            </div>
-
-            <div class="form-group">
-              <label for="phoneNumber">Phone Number</label>
-
-              <input
-                type="tel"
-                id="phoneNumber"
-                placeholder="Enter Phone Number"
-                required
-              />
-            </div>
-          </div>
-
-          <div class="form-actions">
-            <button
-              type="reset"
-              class="cancel-btn"
-              id="resetProfileInfo"
-            >
-              Reset
-            </button>
-
-            <button type="submit" id="saveProfileInfo" class="save-btn">
-              Save Changes
-            </button>
-          </div>
-        </div>
-      </form>
-
-      <form id="changeMyPassword" class="my-profiles-form">
-        <div class="form-section">
-          <h3>Change Password</h3>
-
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="currentPassword">Current Password</label>
-
-              <div class="password-field">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="fullName">Full Name *</label>
                 <input
-                  type="password"
-                  id="currentPassword"
-                  placeholder="Enter Current Password"
+                  type="text"
+                  id="fullName"
+                  placeholder="2 to 4 words (e.g. Mary Kollie)"
                   required
                 />
+              </div>
 
-                <button
-                  type="button"
-                  class="toggle-password"
-                  data-toggle-password="currentPassword"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
+              <div class="form-group">
+                <label for="emailAddress">Gmail Address *</label>
+                <input
+                  type="email"
+                  id="emailAddress"
+                  placeholder="example@gmail.com"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="phoneNumber">Phone Number *</label>
+                <input
+                  type="tel"
+                  id="phoneNumber"
+                  placeholder="077xxxxxxx or 088xxxxxxx"
+                  maxlength="10"
+                  required
+                />
               </div>
             </div>
 
-            <div class="form-group">
-              <label for="newPassword">New Password</label>
+            <div class="form-actions">
+              <button
+                type="reset"
+                class="cancel-btn"
+                id="resetProfileInfo"
+              >
+                Reset
+              </button>
 
-              <div class="password-field">
-                <input
-                  type="password"
-                  id="newPassword"
-                  placeholder="Enter New Password"
-                  required
-                />
+              <button type="submit" id="saveProfileInfo" class="save-btn">
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </form>
 
-                <button
-                  type="button"
-                  class="toggle-password"
-                  data-toggle-password="newPassword"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
+        <form id="changeMyPassword" class="my-profiles-form">
+          <div class="form-section">
+            <div class="mp-section-head">
+              <div>
+                <h3>Change Password</h3>
+                <p>Use a strong password you do not reuse anywhere else.</p>
+              </div>
+              <span class="mp-security-badge">
+                <i class="fa-solid fa-lock" aria-hidden="true"></i> Security
+              </span>
+            </div>
+
+            <div class="form-grid mp-password-grid">
+              <div class="form-group full-width">
+                <label for="currentPassword">Current Password *</label>
+                <div class="password-field">
+                  <input
+                    type="password"
+                    id="currentPassword"
+                    placeholder="Enter Current Password"
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    class="toggle-password"
+                    data-toggle-password="currentPassword"
+                    aria-label="Show current password"
                   >
-                    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="newPassword">New Password *</label>
+                <div class="password-field">
+                  <input
+                    type="password"
+                    id="newPassword"
+                    placeholder="12-20 chars with symbols"
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    class="toggle-password"
+                    data-toggle-password="newPassword"
+                    aria-label="Show new password"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="confirmPassword">Confirm New Password *</label>
+                <div class="password-field">
+                  <input
+                    type="password"
+                    id="confirmPassword"
+                    placeholder="Re-enter New Password"
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    class="toggle-password"
+                    data-toggle-password="confirmPassword"
+                    aria-label="Show confirm password"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </button>
+                </div>
+                <small id="confirmPasswordHint" class="mp-match-hint" hidden></small>
               </div>
             </div>
 
-            <div class="form-group">
-              <label for="confirmPassword">Confirm Password</label>
+            <ul class="mp-password-rules" aria-label="Password requirements">
+              <li id="pwRuleLength" class="mp-rule-item">
+                <i class="fa-regular fa-circle" aria-hidden="true"></i>
+                <span>12 to 20 characters</span>
+              </li>
+              <li id="pwRuleSpaces" class="mp-rule-item">
+                <i class="fa-regular fa-circle" aria-hidden="true"></i>
+                <span>No spaces</span>
+              </li>
+              <li id="pwRuleUpper" class="mp-rule-item">
+                <i class="fa-regular fa-circle" aria-hidden="true"></i>
+                <span>Uppercase letter (A–Z)</span>
+              </li>
+              <li id="pwRuleLower" class="mp-rule-item">
+                <i class="fa-regular fa-circle" aria-hidden="true"></i>
+                <span>Lowercase letter (a–z)</span>
+              </li>
+              <li id="pwRuleSpecial" class="mp-rule-item">
+                <i class="fa-regular fa-circle" aria-hidden="true"></i>
+                <span>Special character (!@#$...)</span>
+              </li>
+            </ul>
 
-              <div class="password-field">
-                <input
-                  type="password"
-                  id="confirmPassword"
-                  placeholder="Confirm Password"
-                  required
-                />
+            <div class="form-actions">
+              <button type="reset" class="cancel-btn" id="resetPasswordForm">
+                Reset
+              </button>
 
-                <button
-                  type="button"
-                  class="toggle-password"
-                  data-toggle-password="confirmPassword"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-              </div>
+              <button type="submit" id="savePasswordBtn" class="savepassword-btn save-btn">
+                Update Password
+              </button>
             </div>
           </div>
-
-          <div class="form-actions">
-            <button type="reset" class="cancel-btn">Reset</button>
-
-            <button type="submit" class="savepassword-btn">Save Changes</button>
-          </div>
-        </div>
-      </form>
+        </form>
+      </div>
     </section>
 
     <div id="toastContainer" class="toast-container"></div>

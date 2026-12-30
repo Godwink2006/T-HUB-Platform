@@ -312,3 +312,152 @@ test("library borrow and return helpers build and dispatch library notifications
     /returnForm\.addEventListener\("submit"[\s\S]*?action:\s*"return"[\s\S]*?returnDate:\s*todayStr/,
   );
 });
+
+test("books catalog filter matches search query, category, and availability", async () => {
+  const source = await readFile(path.join(projectRoot, "js", "books.js"), "utf8");
+  const functionSource = source.match(
+    /function filterCatalogBooks\(query, filters = \{\}\) \{[\s\S]*?\n\}/,
+  )?.[0];
+  assert.ok(functionSource, "catalog filter helper exists");
+
+  const sampleBooks = [
+    {
+      id: "book-1",
+      title: "Clean Code",
+      author: "Robert Martin",
+      book_code: "CS-101",
+      available_copies: 3,
+      departments: { name: "Computer Science" },
+    },
+    {
+      id: "book-2",
+      title: "World History",
+      author: "Howard Zinn",
+      book_code: "HIS-202",
+      available_copies: 0,
+      departments: { name: "History" },
+    },
+    {
+      id: "book-3",
+      title: "Algorithms Unlocked",
+      author: "Thomas Cormen",
+      book_code: "CS-102",
+      available_copies: 0,
+      departments: { name: "Computer Science" },
+    },
+  ];
+
+  const context = vm.createContext({ allCatalogBooks: sampleBooks });
+  vm.runInContext(
+    `${functionSource}\nglobalThis.filterCatalogBooks = filterCatalogBooks;`,
+    context,
+  );
+
+  assert.deepEqual(
+    Array.from(context.filterCatalogBooks("CS-101", {}), (b) => b.id),
+    ["book-1"],
+  );
+  assert.deepEqual(
+    Array.from(context.filterCatalogBooks("clean", {}), (b) => b.id),
+    ["book-1"],
+  );
+  assert.deepEqual(
+    Array.from(
+      context.filterCatalogBooks("", { category: "Computer Science" }),
+      (b) => b.id,
+    ),
+    ["book-1", "book-3"],
+  );
+  assert.deepEqual(
+    Array.from(
+      context.filterCatalogBooks("", { availability: "available" }),
+      (b) => b.id,
+    ),
+    ["book-1"],
+  );
+  assert.deepEqual(
+    Array.from(
+      context.filterCatalogBooks("", { availability: "unavailable" }),
+      (b) => b.id,
+    ),
+    ["book-2", "book-3"],
+  );
+  assert.deepEqual(
+    Array.from(
+      context.filterCatalogBooks("", {
+        category: "Computer Science",
+        availability: "unavailable",
+      }),
+      (b) => b.id,
+    ),
+    ["book-3"],
+  );
+});
+
+test("upgraded library workspace markup, valid upload icons, and KPI helper work", async () => {
+  const html = await readFile(path.join(projectRoot, "html", "library.html"), "utf8");
+  const css = await readFile(path.join(projectRoot, "css", "library.css"), "utf8");
+  const source = await readFile(path.join(projectRoot, "js", "library.js"), "utf8");
+
+  assert.match(html, /<body\s+class="library-page"/);
+  assert.doesNotMatch(html, /<\/i(?:Add|Change)/);
+  for (const id of [
+    "libraryScopeChip",
+    "refreshLibraryBtn",
+    "libKpiTitles",
+    "libKpiActive",
+    "libKpiAvailable",
+    "libKpiBorrowed",
+    "clearLibraryFiltersBtn",
+    "libraryTableSummary",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Missing #${id} in html/library.html`);
+  }
+
+  assert.match(css, /body\.library-page/);
+  assert.match(css, /\.library-kpis/);
+  assert.match(css, /\.library-dept-pill/);
+  assert.match(css, /\.library-code-pill/);
+
+  assert.match(source, /library-dept-pill/);
+  assert.match(source, /lib-avail-badge/);
+
+  const summaryFn = source.match(
+    /function summarizeLibraryRows\(rows = \[\]\) \{[\s\S]*?\r?\n\}/,
+  )?.[0];
+  assert.ok(summaryFn, "summarizeLibraryRows helper exists");
+
+  const context = vm.createContext({});
+  vm.runInContext(
+    `${summaryFn}\nglobalThis.summarize = summarizeLibraryRows;`,
+    context,
+  );
+
+  assert.deepEqual(
+    { ...context.summarize([]) },
+    {
+      titles: 0,
+      activeTitles: 0,
+      totalCopies: 0,
+      availableCopies: 0,
+      borrowedCopies: 0,
+    },
+  );
+
+  assert.deepEqual(
+    {
+      ...context.summarize([
+        { dataset: { status: "active", totalCopies: "5", availableCopies: "3", borrowedCopies: "2" } },
+        { dataset: { status: "inactive", totalCopies: "2", availableCopies: "2", borrowedCopies: "0" } },
+        { status: "Active", total_copies: 4, available_copies: 1 },
+      ]),
+    },
+    {
+      titles: 3,
+      activeTitles: 2,
+      totalCopies: 11,
+      availableCopies: 6,
+      borrowedCopies: 5,
+    },
+  );
+});

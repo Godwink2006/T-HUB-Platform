@@ -422,3 +422,62 @@ test("timetable-2026-2027.csv builds 13 conflict-free timetables with Samuel Kon
   const g4 = sharedRes.toCreate.find((g) => g.classObj.name === "Grade 4");
   assert.ok(g4.lessons.length > 0 && g4.lessons[0].period_id.startsWith("pjp-"));
 });
+
+test("upgraded timetable workspace markup, grid classes, and KPI summary helper work", () => {
+  assert.match(timetableHtml, /<body\s+class="timetable-page"/);
+  for (const id of [
+    "timetableScopeChip",
+    "refreshTimetablesBtn",
+    "ttKpiTotal",
+    "ttKpiActive",
+    "ttKpiClasses",
+    "ttKpiYear",
+    "clearTimetableFiltersBtn",
+    "timetablesTableSummary",
+  ]) {
+    assert.ok(timetableHtml.includes(`id="${id}"`), `Missing #${id} in html/timetable.html`);
+  }
+  assert.match(timetableHtml, /tt-weekly-grid-card/);
+  assert.match(timetableHtml, /tt-weekly-grid-table/);
+
+  assert.match(timetableStyles, /body\.timetable-page/);
+  assert.match(timetableStyles, /\.timetables-kpis/);
+  assert.match(timetableStyles, /\.tt-break-pill/);
+  assert.match(timetableStyles, /\.tt-lesson-card/);
+
+  assert.match(timetableScript, /tt-break-pill/);
+  assert.match(timetableScript, /tt-lesson-card/);
+
+  const startMarker = "  function summarizeTimetableRows(list = []) {";
+  const startIdx = timetableScript.indexOf(startMarker);
+  assert.notEqual(startIdx, -1, "summarizeTimetableRows helper missing from js/timetable.js");
+  const fnTailMatch = timetableScript.slice(startIdx).match(/\r?\n  \}\r?\n/);
+  assert.ok(fnTailMatch, "Could not locate end of summarizeTimetableRows helper");
+  const fnSource = timetableScript.slice(
+    startIdx,
+    startIdx + fnTailMatch.index + fnTailMatch[0].length,
+  );
+  const summarizeTimetableRows = new Function(`${fnSource}\nreturn summarizeTimetableRows;`)();
+
+  assert.deepEqual(summarizeTimetableRows([]), {
+    total: 0,
+    active: 0,
+    inactive: 0,
+    classCount: 0,
+  });
+
+  assert.deepEqual(
+    summarizeTimetableRows([
+      { status: "Active", classes: { id: "c1", name: "Grade 10" } },
+      { status: "active", classes: { id: "c1", name: "Grade 10" } },
+      { status: "Inactive", classes: { id: "c2", name: "Grade 11" } },
+      { status: "Active", classes: { name: "Grade 12" } },
+    ]),
+    {
+      total: 4,
+      active: 3,
+      inactive: 1,
+      classCount: 3,
+    },
+  );
+});

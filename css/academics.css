@@ -1,7 +1,3 @@
-.academics-container {
-  display: flex;
-}
-
 * {
   margin: 0;
   padding: 0;
@@ -9,8 +5,13 @@
   font-family: "Poppins", sans-serif;
 }
 
-body {
-  background: rgb(231, 226, 226);
+body.academics-page {
+  background: #f4f7fb;
+  color: #0f172a;
+}
+
+.academics-container {
+  display: flex;
 }
 
 .sidebar {
@@ -80,86 +81,264 @@ body {
   margin-left: 260px;
   width: calc(100% - 260px);
   min-height: 100vh;
-  padding: 10px;
+  padding: 22px 24px 36px;
 }
 
 .topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 30px;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  margin-bottom: 18px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.acad-topbar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.acad-topbar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .topbar h1 {
-  font-size: 32px;
-  color: #1f2937;
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .topbar p {
-  color: #6b7280;
-  margin-top: 5px;
+  color: #64748b;
+  font-size: 13.5px;
+  margin-top: 2px;
+}
+
+.acad-role-chip,
+.acad-term-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.acad-role-chip {
+  background: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  color: #ffff;
+}
+
+.acad-term-chip {
+  background: #047857;
+  border: 1px solid #a7f3d0;
+  color: #fff;
+}
+
+.acad-role-chip[hidden],
+.acad-term-chip[hidden],
+[hidden] {
+  display: none !important;
+}
+
+.acad-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.acad-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.acad-section-title h2 {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .academic-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .academic-card {
   background-color: #ffffff;
-  padding: 24px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  align-items: flex-start;
-  min-height: 160px;
-  border: 0.5px solid rgb(219, 215, 215);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-  box-sizing: border-box;
+  align-items: stretch;
+  gap: 16px;
+  min-height: 206px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-.academic-card h2 {
-  margin-top: 15px;
-  font-size: 25px;
-  color: #1f2937;
+.academic-card:not(.skeleton):hover {
+  transform: translateY(-2px);
+  border-color: #bfdbfe;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+}
+
+.acad-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.acad-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.acad-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 17px;
+  flex: 0 0 42px;
+}
+
+.acad-tone--blue {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.acad-tone--emerald {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.acad-tone--violet {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+}
+
+.acad-tone--indigo {
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+}
+
+.acad-tone--teal {
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid #99f6e4;
+}
+
+.acad-tone--amber {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.acad-card-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .academic-card h4 {
-  margin: 0 0 8px 0;
-  font-size: 1.25rem;
-  color: #6b7280;
-  font-weight: 500;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.3;
+  color: #0f172a;
+  font-weight: 700;
 }
 
 .academic-card p {
-  margin: 0 0 20px 0;
-  color: #666666;
-  font-size: 0.9rem;
-  line-height: 1.4;
+  margin: 0;
+  color: #64748b;
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 
-.button-group {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 15px;
-  margin-top: 15px;
-  width: 100%;
+.acad-card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.acad-card-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.acad-card-meta i {
+  font-size: 11.5px;
+  color: #2563eb;
 }
 
 .manage-btn,
 .manage-academic-btn {
   width: 100%;
-  padding: 10px 18px;
-  background-color: #2563eb;
+  padding: 10px 15px;
+  background-color: #1d4ed8;
   color: #ffffff;
-  border: none;
+  border: 1px solid #1d4ed8;
+  border-radius: 12px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-weight: 500;
-  font-size: 14px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 13.5px;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.manage-btn i {
+  font-size: 12px;
+  transition: transform 0.15s ease;
+}
+
+.manage-btn:hover {
+  background-color: #1e40af;
+  border-color: #1e40af;
+}
+
+.manage-btn:hover i {
+  transform: translateX(3px);
 }
 
 .academic-card.skeleton {
@@ -170,27 +349,28 @@ body {
 .skeleton-title,
 .skeleton-text,
 .skeleton-btn {
-  background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
   background-size: 200% 100%;
   animation: skeleton-loading 1.5s infinite;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .skeleton-title {
-  height: 20px;
-  width: 50%;
+  height: 22px;
+  width: 55%;
   margin-bottom: 12px;
 }
 
 .skeleton-text {
-  height: 14px;
-  width: 80%;
+  height: 15px;
+  width: 85%;
   margin-bottom: 20px;
 }
 
 .skeleton-btn {
-  height: 36px;
+  height: 40px;
   width: 100%;
+  border-radius: 12px;
 }
 
 @keyframes skeleton-loading {
@@ -202,6 +382,13 @@ body {
   }
 }
 
+@media screen and (max-width: 1120px) {
+  .academic-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
 @media screen and (max-width: 768px) {
   .academics-container {
     flex-direction: column;
@@ -210,54 +397,27 @@ body {
   .academics-main-content {
     margin-left: 0;
     width: 100%;
-    padding: 10px;
+    padding: 16px 14px 28px;
   }
 
   .topbar {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-    margin-bottom: 20px;
+    flex-direction: row;
+    align-items: center;
+    padding: 14px 16px 14px 66px !important;
+    gap: 12px;
+    margin-bottom: 16px;
   }
 
   .topbar h1 {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .topbar p {
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .academic-cards {
     grid-template-columns: 1fr;
-    gap: 15px;
-  }
-
-  .button-group {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  input,
-  select,
-  textarea,
-  button {
-    font-size: 16px !important;
-    touch-action: manipulation;
-  }
-
-  select {
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
+    gap: 14px;
   }
 }
-
-  .academic-card .manage-btn,
-  .academic-card .manage-academic-btn,
-  .academic-card,
-   .academic-cards,
-   select {
-    border-radius: 15px;
-  }

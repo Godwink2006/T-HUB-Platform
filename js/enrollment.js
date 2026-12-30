@@ -1,3 +1,89 @@
+function summarizeEnrollmentStatuses(items = []) {
+  let total = 0;
+  let standing = 0;
+  let transferred = 0;
+  let graduated = 0;
+
+  for (const item of items) {
+    total += 1;
+    const rawStatus =
+      typeof item === "string"
+        ? item
+        : item?.dataset?.status ?? item?.enrollment_status ?? "Normal";
+    const status = String(rawStatus || "normal")
+      .trim()
+      .toLowerCase();
+
+    if (status === "transferred") {
+      transferred += 1;
+    } else if (status === "graduated") {
+      graduated += 1;
+    } else if (
+      status === "normal" ||
+      status === "promoted" ||
+      status === "repeating"
+    ) {
+      standing += 1;
+    }
+  }
+
+  return { total, standing, transferred, graduated };
+}
+
+function updateEnrollmentScopeChip() {
+  const scopeChip = document.getElementById("enrScopeChip");
+  if (!scopeChip) return;
+  const yearLabel =
+    document
+      .getElementById("filterAcademicYear")
+      ?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const classLabel =
+    document
+      .getElementById("filterClass")
+      ?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const parts = [yearLabel, classLabel].filter(
+    (part) => part && !/^no\s/i.test(part),
+  );
+  scopeChip.textContent = parts.join(" · ");
+  scopeChip.hidden = parts.length === 0;
+}
+
+function updateEnrollmentSummaryKpis(visibleItems = [], totalLoaded = 0) {
+  if (typeof document === "undefined") return;
+  const summary = summarizeEnrollmentStatuses(visibleItems);
+  const completed = summary.transferred + summary.graduated;
+
+  const totalEl = document.getElementById("enrKpiTotal");
+  const totalSubEl = document.getElementById("enrKpiTotalSub");
+  if (totalEl) totalEl.textContent = summary.total.toLocaleString();
+  if (totalSubEl) {
+    totalSubEl.textContent =
+      summary.total === totalLoaded
+        ? `${totalLoaded.toLocaleString()} loaded in current filter`
+        : `of ${totalLoaded.toLocaleString()} loaded`;
+  }
+
+  const standingEl = document.getElementById("enrKpiStanding");
+  if (standingEl) standingEl.textContent = summary.standing.toLocaleString();
+
+  const completedEl = document.getElementById("enrKpiCompleted");
+  const completedSubEl = document.getElementById("enrKpiCompletedSub");
+  if (completedEl) completedEl.textContent = completed.toLocaleString();
+  if (completedSubEl) {
+    completedSubEl.textContent = `${summary.transferred.toLocaleString()} transferred · ${summary.graduated.toLocaleString()} graduated`;
+  }
+
+  const footerEl = document.getElementById("enrollmentFooterSummary");
+  if (footerEl) {
+    footerEl.textContent =
+      summary.total === totalLoaded
+        ? `Showing ${summary.total.toLocaleString()} enrollment${summary.total === 1 ? "" : "s"}`
+        : `Showing ${summary.total.toLocaleString()} of ${totalLoaded.toLocaleString()} enrollments`;
+  }
+
+  updateEnrollmentScopeChip();
+}
+
 function enrollmentErrorMessage(error, action = "general") {
   const code = String(error?.code || "").toUpperCase();
   const status = Number(error?.status || error?.statusCode || 0);
@@ -110,12 +196,31 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateSelectionState() {
-    const checkboxes = getStudentCheckboxes();
-    selectedEnrollmentIds = Array.from(checkboxes)
+    const checkboxes = Array.from(getStudentCheckboxes());
+    checkboxes.forEach((cb) => {
+      cb.closest("tr[data-enrollment-row]")?.classList.toggle(
+        "is-selected",
+        cb.checked,
+      );
+    });
+
+    selectedEnrollmentIds = checkboxes
       .filter((cb) => cb.checked)
       .map((cb) => cb.value);
 
     selectedCountSpan.textContent = `${selectedEnrollmentIds.length} record${selectedEnrollmentIds.length === 1 ? "" : "s"} selected`;
+
+    const kpiSelectedEl = document.getElementById("enrKpiSelected");
+    const kpiSelectedSubEl = document.getElementById("enrKpiSelectedSub");
+    if (kpiSelectedEl) {
+      kpiSelectedEl.textContent = selectedEnrollmentIds.length.toLocaleString();
+    }
+    if (kpiSelectedSubEl) {
+      kpiSelectedSubEl.textContent =
+        selectedEnrollmentIds.length > 0
+          ? "Ready for bulk actions below"
+          : "Select rows for bulk actions";
+    }
 
     if (selectedEnrollmentIds.length > 0) {
       bulkActionBar.classList.add("active");
@@ -124,7 +229,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (selectAllCheckbox) {
-      const visibleCheckboxes = Array.from(checkboxes).filter(
+      const visibleCheckboxes = checkboxes.filter(
         (checkbox) => !checkbox.closest("tr")?.hidden,
       );
       const allVisibleChecked = visibleCheckboxes.every((cb) => cb.checked);
@@ -195,6 +300,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     let visibleCount = 0;
+    const visibleRows = [];
     const rows = Array.from(tbody.querySelectorAll("tr[data-enrollment-row]"));
     rows.forEach((row) => {
       const matchesSearch = !search || row.dataset.search.includes(search);
@@ -207,7 +313,10 @@ document.addEventListener("DOMContentLoaded", () => {
             String(filters.status).toLowerCase()) &&
         (!filters.className || row.dataset.className === filters.className);
       row.hidden = !matches;
-      if (matches) visibleCount += 1;
+      if (matches) {
+        visibleCount += 1;
+        visibleRows.push(row);
+      }
     });
 
     let emptyRow = tbody.querySelector("#enrollmentNoMatches");
@@ -225,6 +334,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (resultCount) {
       resultCount.textContent = `${visibleCount} of ${rows.length} enrollment${rows.length === 1 ? "" : "s"}`;
     }
+    updateEnrollmentSummaryKpis(visibleRows, rows.length);
     updateSelectionState();
   }
 
@@ -315,6 +425,26 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   modalCancel.addEventListener("click", closeModal);
+  document
+    .getElementById("closeActionModal")
+    ?.addEventListener("click", closeModal);
+  document
+    .getElementById("clearEnrollmentSelectionBtn")
+    ?.addEventListener("click", () => {
+      getStudentCheckboxes().forEach((cb) => {
+        cb.checked = false;
+      });
+      if (selectAllCheckbox) {
+        selectAllCheckbox.checked = false;
+        selectAllCheckbox.indeterminate = false;
+      }
+      updateSelectionState();
+    });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modalOverlay.classList.contains("active")) {
+      closeModal();
+    }
+  });
   modalOverlay.addEventListener("click", (e) => {
     if (e.target === modalOverlay) closeModal();
   });
@@ -2718,7 +2848,7 @@ async function loadStudentEnrollments(options = {}) {
   if (!silent) {
     loadedEnrollments = [];
     tbody.innerHTML =
-      '<tr><td colspan="6" style="text-align: center;">Loading enrollment records...</td></tr>';
+      '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #64748b;"><i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Loading enrollment records...</td></tr>';
   }
 
   try {
@@ -2789,9 +2919,10 @@ async function loadStudentEnrollments(options = {}) {
         hasMore: false,
       });
       tbody.innerHTML =
-        '<tr><td colspan="6" style="text-align: center;">No enrollments match the selected filters.</td></tr>';
+        '<tr><td colspan="6" class="enrollment-empty-state">No enrollments match the selected filters.</td></tr>';
       const resultCount = document.getElementById("enrollmentResultCount");
       if (resultCount) resultCount.textContent = "0 enrollments";
+      updateEnrollmentSummaryKpis([], 0);
       window.updateEnrollmentSelectionState();
       return;
     }
@@ -2860,7 +2991,7 @@ function renderEnrollmentPage(enrollments, studentCodesById = new Map(), append 
       const className = enr.classes?.name || "N/A";
       const academicYearName = enr.academic_years?.year_label || "N/A";
       const termName = enr.terms?.name || "N/A";
-      const searchText = `${studentName} ${className} ${academicYearName} ${termName} ${enrollmentStatus}`;
+      const searchText = `${studentName} ${studentCode} ${className} ${academicYearName} ${termName} ${enrollmentStatus}`;
       const statusClass = enrollmentStatus
         .toLowerCase()
         .replace(/[^a-z0-9_-]/g, "-");
@@ -2879,6 +3010,7 @@ function renderEnrollmentPage(enrollments, studentCodesById = new Map(), append 
               type="checkbox"
               class="student-checkbox"
               value="${escapeHtml(enr.id)}"
+              aria-label="Select ${escapeHtml(studentName)}"
             />
           </td>
           <td>
@@ -2890,7 +3022,7 @@ function renderEnrollmentPage(enrollments, studentCodesById = new Map(), append 
               </span>
             </span>
           </td>
-          <td>${escapeHtml(className)}</td>
+          <td><span class="enr-class-pill">${escapeHtml(className)}</span></td>
           <td>${escapeHtml(academicYearName)}</td>
           <td>${escapeHtml(termName)}</td>
           <td><span class="status-badge ${statusClass}">${escapeHtml(enrollmentStatus)}</span></td>

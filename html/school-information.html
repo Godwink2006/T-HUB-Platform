@@ -12,15 +12,14 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>School Information — HSMS</title>
     <link rel="stylesheet" href="/css/school-informations.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -39,223 +38,344 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="school-info-page">
     <section class="settings-page" id="schoolInformationPage">
-      <div class="page-header">
-        <h2>School Information</h2>
-        <p>view or manage your school's general information and identity.</p>
-      </div>
+      <header class="topbar">
+        <div class="topbar-main">
+          <button
+            type="button"
+            data-nav="settings.html"
+            class="back-school-informations-btn"
+          >
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            Back
+          </button>
 
-      <div class="page-header-actions">
-        <button id="refreshSchoolInformationBtn" class="page-refresh-button" type="button" aria-label="Refresh school information" title="Refresh school information">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-        </button>
-        <button
-          type="button"
-          data-nav="settings.html"
-          class="back-school-informations-btn"
-        >
-          <i class="fa-solid fa-chevron-left"></i>
-          Back
-        </button>
-      </div>
+          <div class="topbar-heading">
+            <div class="topbar-title-row">
+              <h2>
+                <i class="fa-solid fa-school" aria-hidden="true"></i>
+                School Information
+              </h2>
+              <div class="topbar-chips">
+                <span id="siStatusChip" class="si-chip si-chip--live">
+                  <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                  Active Campus
+                </span>
+                <span id="siAccessChip" class="si-chip si-chip--role">
+                  <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                  Checking Access
+                </span>
+              </div>
+            </div>
+            <p>
+              View or manage your school's official profile, campus address, principal leadership, and contact directory.
+            </p>
+          </div>
+        </div>
+
+        <div class="page-header-actions">
+          <button
+            id="refreshSchoolInformationBtn"
+            class="si-refresh-btn page-refresh-button"
+            type="button"
+            aria-label="Refresh school information"
+            title="Refresh school information"
+          >
+            <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+           
+          </button>
+        </div>
+      </header>
 
       <div id="formLoader" class="form-loader">
-        <div class="spinner"></div>
-        <p>Loading........</p>
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Loading school profile...</p>
       </div>
 
       <div id="schoolInformationNotice" class="school-information-notice" role="status" hidden></div>
 
-      <form id="schoolInformationForm" class="settings-form">
-        <div class="form-section">
-          <h3>School Logo</h3>
+      <section id="siKpiSection" class="si-kpis" aria-label="School profile overview">
+        <article class="si-kpi-card">
+          <div class="si-kpi-head">
+            <span>School Type</span>
+            <span class="si-kpi-icon is-blue" aria-hidden="true">
+              <i class="fa-solid fa-building-columns"></i>
+            </span>
+          </div>
+          <strong id="siKpiType" class="si-kpi-value">—</strong>
+          <p id="siKpiLevel" class="si-kpi-sub">Education level pending</p>
+        </article>
 
-          <div class="avatar-upload-group">
-            <div class="avatar-edit-container">
-              <div class="my-profile-upload">
+        <article class="si-kpi-card">
+          <div class="si-kpi-head">
+            <span>Campus Location</span>
+            <span class="si-kpi-icon is-teal" aria-hidden="true">
+              <i class="fa-solid fa-location-dot"></i>
+            </span>
+          </div>
+          <strong id="siKpiLocation" class="si-kpi-value">—</strong>
+          <p id="siKpiAddress" class="si-kpi-sub">Address pending</p>
+        </article>
+
+        <article class="si-kpi-card">
+          <div class="si-kpi-head">
+            <span>Principal / Head</span>
+            <span class="si-kpi-icon is-amber" aria-hidden="true">
+              <i class="fa-solid fa-user-tie"></i>
+            </span>
+          </div>
+          <strong id="siKpiPrincipal" class="si-kpi-value">—</strong>
+          <p id="siKpiPrincipalContact" class="si-kpi-sub">Leadership contact pending</p>
+        </article>
+
+        <article id="siKpiCompletenessCard" class="si-kpi-card">
+          <div class="si-kpi-head">
+            <span>Profile Completeness</span>
+            <span class="si-kpi-icon is-green" aria-hidden="true">
+              <i class="fa-solid fa-circle-check"></i>
+            </span>
+          </div>
+          <strong id="siKpiCompleteness" class="si-kpi-value">0%</strong>
+          <p id="siKpiCompletenessSub" class="si-kpi-sub">0 of 13 profile fields filled</p>
+        </article>
+      </section>
+
+      <form id="schoolInformationForm" class="settings-form">
+        <div class="form-section si-identity-section">
+          <div class="si-section-header">
+            <h3>
+              <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+              School Identity &amp; Emblem
+            </h3>
+            <span id="siUpdatedBadge" class="si-updated-badge">Updated: —</span>
+          </div>
+
+          <div class="si-identity-card">
+            <div class="my-profile-upload">
+              <div class="si-logo-frame">
                 <img
                   id="schoolLogoPreview"
+                  class="school-logo-preview"
                   src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
-                  alt="Profile Picture"
-                  style="
-                    width: 150px;
-                    height: 150px;
-                    border-radius: 50%;
-                    object-fit: cover;
-                    display: block;
-                  "
+                  alt="School emblem preview"
                   data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                 />
+              </div>
 
-                <div id="changeSchoolLogo" class="avatar-upload-actions">
-                  <label for="schoolLogo" class="btn-secondary upload-btn">
-                    <i class="bx bx-upload"></i> Change Logo
-                  </label>
-
-                  <input type="file" id="schoolLogo" accept="image/*" hidden />
+              <div class="si-identity-copy">
+                <h4 id="siHeroName">School Profile</h4>
+                <p id="siHeroMotto">Official school motto will appear here.</p>
+                <div class="si-identity-badges">
+                  <span id="siHeroTypeBadge" class="si-meta-badge">Type: —</span>
+                  <span id="siHeroLevelBadge" class="si-meta-badge">Level: —</span>
                 </div>
               </div>
+            </div>
+
+            <div id="changeSchoolLogo" class="avatar-upload-actions">
+              <label for="schoolLogo" class="btn-secondary upload-btn">
+                <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                Change Logo
+              </label>
+              <input type="file" id="schoolLogo" accept="image/*" hidden />
+              <span id="siLogoFileName" class="file-name-text">
+                PNG or JPG logo (auto-compressed)
+              </span>
             </div>
           </div>
         </div>
 
         <div class="form-section">
-          <h3>General Information</h3>
+          <div class="si-section-header">
+            <h3>
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              General Information
+            </h3>
+          </div>
 
           <div class="form-grid">
             <div class="form-group">
-              <label for="schoolName">School Name</label>
-
-              <textarea
+              <label for="schoolName">School Name *</label>
+              <input
                 type="text"
                 id="schoolName"
-                placeholder="School Name"
+                placeholder="Official school name"
                 required
-              ></textarea>
+              />
             </div>
 
             <div class="form-group">
               <label for="schoolMotto">School Motto</label>
-
-              <textarea
+              <input
                 type="text"
                 id="schoolMotto"
-                placeholder="School Motto"
-              ></textarea>
+                placeholder="e.g., Excellence Through Integrity"
+              />
             </div>
 
             <div class="form-group">
-              <label for="schoolEmail">Email</label>
-
-              <textarea
+              <label for="schoolEmail">School Email *</label>
+              <input
                 type="email"
                 id="schoolEmail"
-                placeholder="School Email"
+                placeholder="schoolname@gmail.com"
                 required
-              ></textarea>
+              />
+              <small class="si-field-hint">Must be an active @gmail.com address</small>
             </div>
 
             <div class="form-group">
               <label for="alternativePhone">Alternative Phone</label>
-
               <input
                 type="tel"
                 id="alternativePhone"
-                placeholder="Phone Number"
+                placeholder="0770000000 or 0880000000"
               />
+              <small class="si-field-hint">Optional · 10 digits starting with 077 or 088</small>
             </div>
 
             <div class="form-group">
               <label for="schoolWebsite">Website</label>
-
-              <textarea
+              <input
                 type="url"
                 id="schoolWebsite"
                 placeholder="https://example.com"
+              />
+              <small class="si-field-hint">Optional · must begin with https://</small>
+            </div>
+
+            <div class="form-group">
+              <label for="schoolCity">City *</label>
+              <input
+                type="text"
+                id="schoolCity"
+                placeholder="e.g., Monrovia"
+                required
+              />
+            </div>
+
+            <div class="form-group full-width">
+              <label for="schoolAddress">Campus Address *</label>
+              <textarea
+                rows="3"
+                id="schoolAddress"
+                placeholder="Enter street address, district, and landmarks"
+                required
               ></textarea>
             </div>
 
             <div class="form-group full-width">
-              <label for="schoolAddress">Address</label>
-
-              <textarea
-                rows="3"
-                id="schoolAddress"
-                placeholder="school address"
-                required
-              ></textarea>
-            </div>
-
-            <div class="form-group">
-              <label for="schoolCity">City</label>
-
-              <input type="text" id="schoolCity" placeholder="city" required />
-            </div>
-
-            <div class="form-group">
-              <label for="schoolCountry">Country</label>
-
+              <label for="schoolCountry">Country *</label>
               <input
                 type="text"
                 id="schoolCountry"
-                placeholder="country"
+                placeholder="Liberia"
+                required
+              />
+              <small class="si-field-hint">Currently supported jurisdiction: Liberia</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="si-section-header">
+            <h3>
+              <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
+              Principal / Head Teacher
+            </h3>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="principalName">Full Name *</label>
+              <input
+                type="text"
+                id="principalName"
+                placeholder="Principal's full name"
                 required
               />
             </div>
-          </div>
-        </div>
-
-        <div class="form-section">
-          <h3>Principal / Head Teacher</h3>
-
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="principalName">Full Name</label>
-              <textarea
-                type="text"
-                id="principalName"
-                placeholder="Principal's name"
-              ></textarea>
-            </div>
 
             <div class="form-group">
-              <label for="principalEmail">Email</label>
-              <textarea
+              <label for="principalEmail">Principal Email *</label>
+              <input
                 type="email"
                 id="principalEmail"
-                placeholder="Principal's email"
-              ></textarea>
+                placeholder="principal@gmail.com"
+                required
+              />
+              <small class="si-field-hint">Must be a @gmail.com address</small>
             </div>
 
-            <div class="form-group">
-              <label for="principalPhone">Phone Number</label>
+            <div class="form-group full-width">
+              <label for="principalPhone">Phone Number *</label>
               <input
                 type="tel"
                 id="principalPhone"
-                placeholder="Principal's phone"
+                placeholder="0770000000 or 0880000000"
+                required
               />
+              <small class="si-field-hint">Required · 10 digits starting with 077 or 088</small>
             </div>
           </div>
         </div>
 
         <div class="form-section">
-          <h3>School Details</h3>
+          <div class="si-section-header">
+            <h3>
+              <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+              School Details
+            </h3>
+          </div>
 
           <div class="form-grid">
             <div class="form-group">
-              <label for="schoolType">School type</label>
+              <label for="schoolType">School Type *</label>
               <select id="schoolType" required>
-                <option>School Type</option>
-                <option>Day School</option>
-                <option>Boarding School</option>
-                <option>Day & Boarding</option>
-                <option>Public</option>
-                <option>Private</option>
-                <option>International</option>
+                <option value="">Select school type</option>
+                <option value="Day School">Day School</option>
+                <option value="Boarding School">Boarding School</option>
+                <option value="Day & Boarding">Day &amp; Boarding</option>
+                <option value="Public">Public</option>
+                <option value="Private">Private</option>
+                <option value="International">International</option>
               </select>
             </div>
 
             <div class="form-group">
-              <label for="educationLevel">Education Level</label>
+              <label for="educationLevel">Education Level *</label>
               <select id="educationLevel" required>
-                <option>School Level</option>
-                <option>High School</option>
-                <option>Primary</option>
-                <option>Secondary</option>
-                <option>Nursery</option>
-                <option>Junior Secondary</option>
-                <option>Senior Secondary</option>
-                <option>Primary & Secondary</option>
+                <option value="">Select education level</option>
+                <option value="High School">High School</option>
+                <option value="Primary">Primary</option>
+                <option value="Secondary">Secondary</option>
+                <option value="Nursery">Nursery</option>
+                <option value="Junior Secondary">Junior Secondary</option>
+                <option value="Senior Secondary">Senior Secondary</option>
+                <option value="Primary & Secondary">Primary &amp; Secondary</option>
               </select>
             </div>
           </div>
         </div>
 
-        <div class="form-actions">
-          <button type="reset" class="cancel-btn">Reset</button>
+        <div id="siFormActions" class="form-actions">
+          <span id="siUnsavedNote" class="si-unsaved-note">
+            <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
+            Updates are recorded in school activity logs.
+          </span>
 
-          <button type="submit" class="save-btn">Save Changes</button>
+          <div class="form-actions-btns">
+            <button type="reset" class="cancel-btn">
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              Reset
+            </button>
+
+            <button type="submit" class="save-btn">
+              <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+              Save Changes
+            </button>
+          </div>
         </div>
       </form>
     </section>

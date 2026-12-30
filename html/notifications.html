@@ -12,72 +12,176 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>Notifications — T-HUB HSMS</title>
     <link rel="stylesheet" href="/css/notifications.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <meta name="theme-color" content="#1d4ed8" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
   <body>
-    <div class="app-container">
-
+    <div class="notif-shell">
       <main class="main-content notifications-page">
-        <div class="notifications-header">
-          <div>
-            <h1 class="page-title">Notifications</h1>
-            <p class="page-subtitle">Manage your school alerts and updates</p>
-
+        <header class="notifications-header">
+          <div class="notifications-header-left">
             <button
               type="button"
               data-nav="dashboard.html"
               class="back-my-profiles-btn"
+              aria-label="Back to Dashboard"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+            <div>
+              <h1 class="page-title">Notifications Center</h1>
+              <p class="page-subtitle">
+                Live school alerts for front desk arrivals, academics, attendance, fees, library, and messages.
+              </p>
+            </div>
+          </div>
+
+          <div class="notifications-header-actions">
+            <button
+              type="button"
+              id="refreshNotificationsBtn"
+              class="page-refresh-button"
+              aria-label="Refresh notifications"
+              title="Refresh notifications"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              id="markAllReadBtn"
+              class="btn-primary-action"
+            >
+              <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+              <span>Mark all as read</span>
+            </button>
+          </div>
+        </header>
+
+        <section class="notif-kpis" aria-label="Notification summary">
+          <article class="notif-kpi-card notif-kpi-card--unread">
+            <span class="notif-kpi-label">Unread Alerts</span>
+            <strong id="notifKpiUnread">0</strong>
+            <small>Needs your attention</small>
+          </article>
+          <article class="notif-kpi-card">
+            <span class="notif-kpi-label">Received Today</span>
+            <strong id="notifKpiToday">0</strong>
+            <small>Updates since midnight</small>
+          </article>
+          <article class="notif-kpi-card">
+            <span class="notif-kpi-label">Total Inbox</span>
+            <strong id="notifKpiTotal">0</strong>
+            <small>Saved alerts in your feed</small>
+          </article>
+        </section>
+
+        <section class="notif-toolbar" aria-label="Filter notifications">
+          <div class="notif-tabs-container" role="tablist" aria-label="Read status filter">
+            <button
+              type="button"
+              class="notif-tab active"
+              data-filter="all"
+              data-no-auto-icon="true"
+            >
+              <span>All</span>
+              <span id="notifCountAll" class="notif-tab-badge">0</span>
+            </button>
+            <button
+              type="button"
+              class="notif-tab"
+              data-filter="unread"
+              data-no-auto-icon="true"
+            >
+              <span>Unread</span>
+              <span id="notifCountUnread" class="notif-tab-badge">0</span>
+            </button>
+            <button
+              type="button"
+              class="notif-tab"
+              data-filter="read"
+              data-no-auto-icon="true"
+            >
+              <span>Read</span>
+              <span id="notifCountRead" class="notif-tab-badge">0</span>
             </button>
           </div>
 
-          <button id="markAllReadBtn" class="btn-primary-action">
-            Mark all as read
-          </button>
-        </div>
+          <div class="notif-search-controls">
+            <div class="notif-search-wrap">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input
+                type="search"
+                id="notificationSearchInput"
+                placeholder="Search alerts by title, message, or topic..."
+                aria-label="Search notifications"
+              />
+            </div>
 
-        <div class="notif-tabs-container">
-          <button class="notif-tab active" data-filter="all">All</button>
-          <button class="notif-tab" data-filter="unread">Unread</button>
-          <button class="notif-tab" data-filter="read">Read</button>
-        </div>
+            <select
+              id="notificationCategoryFilter"
+              aria-label="Filter by notification category"
+            >
+              <option value="all">All Categories</option>
+              <option value="front_desk">Front Desk</option>
+              <option value="messages">Parent Messages</option>
+              <option value="academics">Grades &amp; Reports</option>
+              <option value="attendance">Attendance</option>
+              <option value="fees">Finance &amp; Fees</option>
+              <option value="library">Library</option>
+              <option value="general">General &amp; Account</option>
+            </select>
 
-        <div id="fullNotificationList" class="notifications-card-list">
+            <button
+              type="button"
+              id="clearNotifFiltersBtn"
+              class="notif-clear-btn"
+              data-no-auto-icon="true"
+              hidden
+            >
+              Reset
+            </button>
+          </div>
+        </section>
+
+        <section
+          id="fullNotificationList"
+          class="notifications-card-list"
+          aria-label="Notifications list"
+        >
           <div class="notifications-loading-state">
-            <i class="fas fa-spinner fa-spin" style="color: grey"></i>
+            <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
             Loading notifications...
           </div>
-        </div>
+        </section>
       </main>
     </div>
+
+    <div id="toastContainer" class="toast-container"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/notifications.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

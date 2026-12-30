@@ -1124,6 +1124,7 @@ function clearDraftStorage() {
     timetableId: null,
     editingTimetableId: null,
     schoolId: null,
+    userRole: null,
     editingLessonId: null,
     isEditModalContext: false,
     lookups: {
@@ -1151,6 +1152,25 @@ function clearDraftStorage() {
     if (form) form.reset();
   }
 
+  const isReadOnlyViewer = () => state.userRole === "receptionist";
+
+  function applyReadOnlyTimetableUi() {
+    if (!isReadOnlyViewer()) return;
+    const subtitle = document.querySelector(".timetables-main-content header p");
+    if (subtitle) subtitle.textContent = "View and print school timetables (read-only).";
+    for (const id of [
+      "downloadTimetableTemplateBtn",
+      "importTimetableCsvBtn",
+      "addTimetable",
+    ]) {
+      const btn = getEl(id);
+      if (btn) {
+        btn.hidden = true;
+        btn.style.display = "none";
+      }
+    }
+  }
+
   async function fetchUserProfileAndSchool() {
     try {
       if (!supabaseClient) throw new Error("Supabase client missing.");
@@ -1159,6 +1179,8 @@ function clearDraftStorage() {
       const profile = authContext?.profile;
       if (!authContext?.user || !profile) throw new Error("Authentication required");
       state.schoolId = profile.school_id;
+      state.userRole = String(profile.role || "").trim().toLowerCase();
+      applyReadOnlyTimetableUi();
       return profile.school_id;
     } catch (err) {
       console.error("Auth initialization failed:", err.message);
@@ -1756,7 +1778,7 @@ function clearDraftStorage() {
     const tbody = getEl("timetablesTableBody");
     if (!tbody) return;
 
-    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">Loading timetables...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="tt-empty-cell"><i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Loading timetables...</td></tr>`;
 
     try {
       if (!state.schoolId) return;
@@ -1793,7 +1815,8 @@ function clearDraftStorage() {
       cachedTimetableLessonsById.clear();
 
       if (!timetables || timetables.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">No timetables found.</td></tr>`;
+        updateTimetableSummaryKpis([]);
+        tbody.innerHTML = `<tr><td colspan="4" class="tt-empty-cell">No timetables found.</td></tr>`;
         return;
       }
 
@@ -1833,6 +1856,7 @@ function clearDraftStorage() {
         .join("");
     } catch (err) {
       console.error("Failed to load timetables:", err.message);
+      updateTimetableSummaryKpis([]);
       tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#dc2626;">Failed to load data. ${escapeHTML(err.message)}</td></tr>`;
     }
   }
@@ -1843,6 +1867,7 @@ function clearDraftStorage() {
         "#createTimetableBtn, .create-timetable-btn, #addTimetable, .add-timetables-btn",
       );
       if (createTrigger) {
+        if (isReadOnlyViewer()) return;
         e.preventDefault();
         setTimetableModalFeedback("createTimetableFeedback");
         state.timetableId = null;
@@ -1871,6 +1896,7 @@ function clearDraftStorage() {
 
       const editTrigger = e.target.closest(".timetables-actions-btn.edit");
       if (editTrigger) {
+        if (isReadOnlyViewer()) return;
         e.preventDefault();
         e.stopPropagation();
 
@@ -1885,6 +1911,7 @@ function clearDraftStorage() {
 
       const copyTrigger = e.target.closest(".timetables-actions-btn.copy");
       if (copyTrigger) {
+        if (isReadOnlyViewer()) return;
         e.preventDefault();
         e.stopPropagation();
         const timetableId = copyTrigger.dataset.id;
@@ -1995,6 +2022,28 @@ function clearDraftStorage() {
       resetForm("addLessonForm");
       if (getEl("addLessonTeacher")) getEl("addLessonTeacher").value = "";
       if (getEl("addLessonSubject")) getEl("addLessonSubject").value = "";
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const isVisible = (el) => el && el.style.display === "flex";
+      if (isVisible(getEl("editLessonModal"))) {
+        hideModal(getEl("editLessonModal"));
+        return;
+      }
+      if (isVisible(getEl("lessonModal"))) {
+        hideModal(getEl("lessonModal"));
+        return;
+      }
+      if (isVisible(getEl("editTimetableModal"))) {
+        state.isEditModalContext = false;
+        state.editingTimetableClassId = null;
+        hideModal(getEl("editTimetableModal"));
+        return;
+      }
+      if (isVisible(getEl("timetableModal"))) {
+        hideModal(getEl("timetableModal"));
+      }
     });
 
     getEl("timetableLessonsTbody")?.addEventListener("click", (e) => {
@@ -3474,9 +3523,13 @@ function clearDraftStorage() {
   async function initApp() {
     const tbody = getEl("timetablesTableBody");
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">Loading timetables...</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" class="tt-empty-cell"><i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Loading timetables...</td></tr>`;
     }
     bindEvents();
+    window.bindPageRefreshButton?.("refreshTimetablesBtn", async () => {
+      await loadTimetableFilterLookups();
+      await loadTimetables();
+    });
     await fetchUserProfileAndSchool();
     if (state.schoolId) {
       await loadTimetableFilterLookups();
@@ -3492,6 +3545,91 @@ function clearDraftStorage() {
   }
 
   let cachedTimetables = [];
+
+  function summarizeTimetableRows(list = []) {
+    let total = 0;
+    let active = 0;
+    const classes = new Set();
+
+    for (const item of list) {
+      total += 1;
+      if (String(item?.status || "").trim().toLowerCase() === "active") {
+        active += 1;
+      }
+      if (item?.classes?.id) classes.add(String(item.classes.id));
+      else if (item?.classes?.name) classes.add(String(item.classes.name).trim());
+    }
+
+    return {
+      total,
+      active,
+      inactive: Math.max(0, total - active),
+      classCount: classes.size,
+    };
+  }
+
+  function updateTimetableScopeChip(yearLabel = "") {
+    const chip = getEl("timetableScopeChip");
+    if (!chip) return;
+    const parts = [];
+    if (yearLabel && !/^(?:all\s|no\s)/i.test(yearLabel)) {
+      parts.push(yearLabel);
+    }
+    if (isReadOnlyViewer()) {
+      parts.push("Read-Only");
+    }
+    chip.textContent = parts.join(" · ");
+    chip.hidden = parts.length === 0;
+  }
+
+  function updateTimetableSummaryKpis(filteredList = []) {
+    const summary = summarizeTimetableRows(filteredList);
+    const loadedCount = Array.isArray(cachedTimetables) ? cachedTimetables.length : 0;
+    const yearLabel =
+      getEl("academicYearFilter")?.selectedOptions?.[0]?.textContent?.trim() || "";
+
+    const totalEl = getEl("ttKpiTotal");
+    const totalSubEl = getEl("ttKpiTotalSub");
+    if (totalEl) totalEl.textContent = summary.total.toLocaleString();
+    if (totalSubEl) {
+      totalSubEl.textContent =
+        summary.total === loadedCount
+          ? `${loadedCount.toLocaleString()} loaded schedule${loadedCount === 1 ? "" : "s"}`
+          : `filtered from ${loadedCount.toLocaleString()} loaded`;
+    }
+
+    const activeEl = getEl("ttKpiActive");
+    const activeSubEl = getEl("ttKpiActiveSub");
+    if (activeEl) activeEl.textContent = summary.active.toLocaleString();
+    if (activeSubEl) {
+      activeSubEl.textContent = `${summary.inactive.toLocaleString()} inactive`;
+    }
+
+    const classesEl = getEl("ttKpiClasses");
+    if (classesEl) classesEl.textContent = summary.classCount.toLocaleString();
+
+    const yearEl = getEl("ttKpiYear");
+    if (yearEl) {
+      yearEl.textContent = yearLabel || "All Years";
+    }
+
+    const summaryEl = getEl("timetablesTableSummary");
+    if (summaryEl) {
+      summaryEl.textContent =
+        summary.total === loadedCount
+          ? `Showing ${summary.total.toLocaleString()} timetable${summary.total === 1 ? "" : "s"}`
+          : `Showing ${summary.total.toLocaleString()} of ${loadedCount.toLocaleString()} timetables`;
+    }
+
+    const clearBtn = getEl("clearTimetableFiltersBtn");
+    if (clearBtn) {
+      const hasSearch = Boolean((getEl("timetableSearchInput")?.value || "").trim());
+      const hasStatus = Boolean(getEl("statusFilter")?.value || "");
+      clearBtn.hidden = !hasSearch && !hasStatus;
+    }
+
+    updateTimetableScopeChip(yearLabel);
+  }
 
   function applyTimetableFilters() {
     const searchQuery = (getEl("timetableSearchInput")?.value || "")
@@ -3520,6 +3658,7 @@ function clearDraftStorage() {
       return matchesSearch && matchesYear && matchesStatus;
     });
 
+    updateTimetableSummaryKpis(filtered);
     renderTimetablesTable(filtered);
   }
 
@@ -3528,7 +3667,7 @@ function clearDraftStorage() {
     if (!tbody) return;
 
     if (!list || list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">No timetables found.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" class="tt-empty-cell">No timetables found.</td></tr>`;
       return;
     }
 
@@ -3540,24 +3679,31 @@ function clearDraftStorage() {
         const statusClass = isStatusActive
           ? "timetables-status-active"
           : "timetables-status-inactive";
+        const statusLabel = isStatusActive ? "Active" : "Inactive";
 
         return `
         <tr data-timetable-id="${escapeHTML(item.id)}">
-          <td>${escapeHTML(className)}</td>
+          <td><span class="tt-class-pill">${escapeHTML(className)}</span></td>
           <td>${escapeHTML(yearLabel)}</td>
           <td>
-            <span class="${statusClass}">${escapeHTML(item.status || "Inactive")}</span>
+            <span class="${statusClass}">${escapeHTML(statusLabel)}</span>
           </td>
           <td>
-            <button class="timetables-actions-btn view" data-id="${escapeHTML(item.id)}" title="View">
-              <i class="fa-solid fa-eye"></i>
+            <button type="button" class="timetables-actions-btn view" data-id="${escapeHTML(item.id)}" aria-label="View ${escapeHTML(className)} timetable" title="View">
+              <i class="fa-solid fa-eye" aria-hidden="true"></i>
             </button>
-            <button class="timetables-actions-btn edit" data-id="${escapeHTML(item.id)}" title="Edit">
-              <i class="fa-solid fa-pen"></i>
+            ${
+              isReadOnlyViewer()
+                ? ""
+                : `
+            <button type="button" class="timetables-actions-btn edit" data-id="${escapeHTML(item.id)}" aria-label="Edit ${escapeHTML(className)} timetable" title="Edit">
+              <i class="fa-solid fa-pen" aria-hidden="true"></i>
             </button>
-            <button class="timetables-actions-btn copy" data-id="${escapeHTML(item.id)}" title="Copy to active academic year" aria-label="Copy timetable to active academic year">
-              <i class="fa-solid fa-copy"></i>
+            <button type="button" class="timetables-actions-btn copy" data-id="${escapeHTML(item.id)}" title="Copy to active academic year" aria-label="Copy timetable to active academic year">
+              <i class="fa-solid fa-copy" aria-hidden="true"></i>
             </button>
+            `
+            }
           </td>
         </tr>
       `;
@@ -3593,6 +3739,13 @@ function clearDraftStorage() {
   );
   getEl("academicYearFilter")?.addEventListener("change", loadTimetables);
   getEl("statusFilter")?.addEventListener("change", loadTimetables);
+  getEl("clearTimetableFiltersBtn")?.addEventListener("click", () => {
+    const searchEl = getEl("timetableSearchInput");
+    if (searchEl) searchEl.value = "";
+    const statusEl = getEl("statusFilter");
+    if (statusEl) statusEl.value = "";
+    loadTimetables();
+  });
 })();
 
 async function getActiveSchoolId() {
@@ -3749,9 +3902,9 @@ function renderViewTimetableGrid(gridBody, lessonList) {
               breakLesson?.subjects?.name || period.name || "BREAK";
             return `
               <tr class="break-row">
-                <td style="font-weight:600; background-color: #f1f5f9;">${escapeHTML(timeLabel)}</td>
-                <td colspan="5" style="text-align:center; font-size: 20px; font-weight:bold; background-color: green; color: white; letter-spacing: 24px; text-transform:uppercase;">
-                  ${escapeHTML(breakTitle)}
+                <td class="tt-time-cell">${escapeHTML(timeLabel)}</td>
+                <td colspan="5" class="tt-break-cell">
+                  <span class="tt-break-pill"><i class="fa-solid fa-mug-hot" aria-hidden="true"></i> ${escapeHTML(breakTitle)}</span>
                 </td>
               </tr>
             `;
@@ -3771,24 +3924,26 @@ function renderViewTimetableGrid(gridBody, lessonList) {
                 const teacherStaffId = getTeacherStaffId(lesson.teacher);
                 return `
                   <td>
-                    <div style="font-weight:600;">${escapeHTML(subjectName)}</div>
-                    ${teacherName ? `
-                      <span class="timetable-teacher">
-                        <span>${escapeHTML(teacherName)}</span>
-                        <small>Staff ID: ${escapeHTML(teacherStaffId)}</small>
-                      </span>
-                    ` : ""}
+                    <div class="tt-lesson-card">
+                      <span class="tt-lesson-subject">${escapeHTML(subjectName)}</span>
+                      ${teacherName ? `
+                        <span class="timetable-teacher">
+                          <span>${escapeHTML(teacherName)}</span>
+                          <small>Staff ID: ${escapeHTML(teacherStaffId)}</small>
+                        </span>
+                      ` : ""}
+                    </div>
                   </td>
                 `;
               }
 
-              return `<td style="color:#cbd5e1; text-align:center;">-</td>`;
+              return `<td><span class="tt-empty-slot">—</span></td>`;
             })
             .join("");
 
           return `
             <tr>
-              <td><strong>${escapeHTML(timeLabel)}</strong></td>
+              <td class="tt-time-cell">${escapeHTML(timeLabel)}</td>
               ${dayCellsHtml}
             </tr>
           `;
@@ -3811,6 +3966,13 @@ document
 document
   .getElementById("closeViewBtn")
   ?.addEventListener("click", closeViewModal);
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const viewModal = document.getElementById("viewTimetableModal");
+  if (viewModal && viewModal.style.display === "flex") {
+    closeViewModal();
+  }
+});
 
 let cachedTimetablePrintSchool = null;
 

@@ -134,9 +134,9 @@ async function initializeBooksPage() {
       allCatalogBooks = cachedCatalog.books;
       booksOffset = allCatalogBooks.length;
       booksHasMore = cachedCatalog.hasMore === true;
-      renderBookCards(filterCatalogBooks(
-        document.getElementById("catalogSearchInput")?.value.toLowerCase().trim() || "",
-      ));
+      populateCatalogCategoryFilter();
+      updateBooksSummaryKpis(allCatalogBooks.length);
+      applyBooksFilters();
       const nextButton = document.getElementById("nextBooksPage");
       if (nextButton) nextButton.hidden = !booksHasMore;
     }
@@ -174,7 +174,7 @@ async function loadBookCatalog(options = {}) {
     if (nextButton) {
       nextButton.hidden = silent ? !booksHasMore : true;
       nextButton.disabled = false;
-      nextButton.textContent = "Next";
+      nextButton.textContent = "Load more books";
     }
     if (!silent) gridContainer.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: #64748b;">
@@ -189,18 +189,26 @@ async function loadBookCatalog(options = {}) {
   hideBooksNotice();
 
   try {
-    const { data: page, error } = await window.supabaseClient
-      .from("books")
-      .select(
-        `
-        *,
-        departments ( name )
-      `,
-      )
-      .eq("status", "active")
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(booksOffset, booksOffset + BOOKS_PAGE_SIZE);
+    const [{ data: page, error }, countRes] = await Promise.all([
+      window.supabaseClient
+        .from("books")
+        .select(
+          `
+          *,
+          departments ( name )
+        `,
+        )
+        .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(booksOffset, booksOffset + BOOKS_PAGE_SIZE),
+      !append
+        ? window.supabaseClient
+            .from("books")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "active")
+        : Promise.resolve({ count: null, error: null }),
+    ]);
 
     if (error) throw error;
 
@@ -212,6 +220,8 @@ async function loadBookCatalog(options = {}) {
       if (!append) {
         allCatalogBooks = [];
         window.PageDataCache?.set(booksCacheKey, { books: [], hasMore: false });
+        populateCatalogCategoryFilter();
+        updateBooksSummaryKpis(0, countRes?.error ? 0 : (countRes?.count ?? 0));
         renderBookCards([]);
       }
       return;
@@ -237,10 +247,12 @@ async function loadBookCatalog(options = {}) {
       books: allCatalogBooks.slice(0, BOOKS_PAGE_SIZE),
       hasMore: booksHasMore || allCatalogBooks.length > BOOKS_PAGE_SIZE,
     });
-    const query = document
-      .getElementById("catalogSearchInput")
-      ?.value.toLowerCase().trim() || "";
-    renderBookCards(filterCatalogBooks(query));
+    populateCatalogCategoryFilter();
+    updateBooksSummaryKpis(
+      allCatalogBooks.length,
+      !countRes?.error && typeof countRes?.count === "number" ? countRes.count : null,
+    );
+    applyBooksFilters();
   } catch (err) {
     console.error("Error loading catalog:", err);
     if (!silent) showBooksNotice(booksErrorMessage(err), "error", () => loadBookCatalog({ append }));
@@ -252,7 +264,7 @@ async function loadBookCatalog(options = {}) {
     if (nextButton) {
       nextButton.hidden = !booksHasMore;
       nextButton.disabled = false;
-      nextButton.textContent = "Next";
+      nextButton.textContent = "Load more books";
     }
     if (booksReloadRequested) {
       booksReloadRequested = false;
@@ -295,20 +307,117 @@ function subscribeToBooksRealtime(userId, schoolId) {
   window.addEventListener("thub:page-dispose", cleanup, { once: true });
 }
 
-function filterCatalogBooks(query) {
+function populateCatalogCategoryFilter() {
+  const select = document.getElementById("catalogCategoryFilter");
+  if (!select) return;
+  const previous = select.value;
+  const categories = [...new Set(
+    allCatalogBooks
+      .map((book) => String(book.departments?.name || "").trim())
+      .filter(Boolean),
+  )].sort((a, b) => a.localeCompare(b));
+
+  select.replaceChildren(new Option("All Categories", ""));
+  categories.forEach((cat) => select.add(new Option(cat, cat)));
+  if (categories.includes(previous)) {
+    select.value = previous;
+  }
+}
+
+function updateBooksSummaryKpis(loadedCount, totalCatalogCount = null) {
+  const totalEl = document.getElementById("bookKpiTotal");
+  const totalSubEl = document.getElementById("bookKpiTotalSub");
+  const availableEl = document.getElementById("bookKpiAvailable");
+  const outEl = document.getElementById("bookKpiOut");
+
+  if (totalEl && typeof totalCatalogCount === "number") {
+    totalEl.textContent = totalCatalogCount.toLocaleString();
+  } else if (totalEl && totalEl.textContent === "--") {
+    totalEl.textContent = String(loadedCount);
+  }
+  if (totalSubEl) {
+    totalSubEl.textContent = `${loadedCount} loaded in view`;
+  }
+
+  const availableCount = allCatalogBooks.filter(
+    (b) => (Number(b.available_copies) || 0) > 0,
+  ).length;
+  const outCount = Math.max(0, allCatalogBooks.length - availableCount);
+  if (availableEl) availableEl.textContent = String(availableCount);
+  if (outEl) outEl.textContent = String(outCount);
+}
+
+function filterCatalogBooks(query, filters = {}) {
+  const q = String(query || "").toLowerCase().trim();
+  const categoryValue =
+    filters.category ??
+    (typeof document !== "undefined"
+      ? document.getElementById("catalogCategoryFilter")?.value
+      : "") ??
+    "";
+  const category = String(categoryValue).trim();
+  const availabilityValue =
+    filters.availability ??
+    (typeof document !== "undefined"
+      ? document.getElementById("catalogAvailabilityFilter")?.value
+      : "") ??
+    "";
+  const availability = String(availabilityValue).trim().toLowerCase();
+
   return allCatalogBooks.filter((book) => {
     const title = (book.title || "").toLowerCase();
     const author = (book.author || "").toLowerCase();
-    const dept = (book.departments?.name || "").toLowerCase();
+    const deptName = String(book.departments?.name || "").trim();
+    const dept = deptName.toLowerCase();
     const code = (book.book_code || "").toLowerCase();
 
-    return (
-      title.includes(query) ||
-      author.includes(query) ||
-      dept.includes(query) ||
-      code.includes(query)
-    );
+    const matchesSearch =
+      !q ||
+      title.includes(q) ||
+      author.includes(q) ||
+      dept.includes(q) ||
+      code.includes(q);
+    if (!matchesSearch) return false;
+
+    if (category && deptName !== category) return false;
+    const isAvail = (Number(book.available_copies) || 0) > 0;
+    if (availability === "available" && !isAvail) return false;
+    if (availability === "unavailable" && isAvail) return false;
+
+    return true;
   });
+}
+
+function applyBooksFilters() {
+  const searchEl = document.getElementById("catalogSearchInput");
+  const categoryEl = document.getElementById("catalogCategoryFilter");
+  const availEl = document.getElementById("catalogAvailabilityFilter");
+  const clearBtn = document.getElementById("clearBooksFiltersBtn");
+  const matchingEl = document.getElementById("bookKpiMatching");
+  const matchingSubEl = document.getElementById("bookKpiMatchingSub");
+  const summaryEl = document.getElementById("booksCatalogSummary");
+
+  const query = searchEl?.value.toLowerCase().trim() || "";
+  const category = categoryEl?.value || "";
+  const availability = availEl?.value || "";
+
+  const filtered = filterCatalogBooks(query, { category, availability });
+  if (clearBtn) clearBtn.hidden = !query && !category && !availability;
+  if (matchingEl) matchingEl.textContent = String(filtered.length);
+  if (matchingSubEl) {
+    matchingSubEl.textContent =
+      filtered.length === allCatalogBooks.length
+        ? `of ${allCatalogBooks.length} loaded`
+        : `filtered from ${allCatalogBooks.length} loaded`;
+  }
+  if (summaryEl) {
+    summaryEl.textContent =
+      filtered.length === allCatalogBooks.length
+        ? `Showing ${filtered.length} loaded book${filtered.length === 1 ? "" : "s"}`
+        : `Showing ${filtered.length} of ${allCatalogBooks.length} loaded books`;
+  }
+
+  renderBookCards(filtered);
 }
 
 function getAvailableBookCopies(book, activeBorrowings) {
@@ -361,13 +470,16 @@ function renderBookCards(booksToRender) {
         />
       </div>
       <div class="book-card-body">
-        <span class="book-card-category">${escapeHtml(departmentName)}</span>
+        <div class="book-card-meta-top">
+          <span class="book-card-category">${escapeHtml(departmentName)}</span>
+          ${book.book_code ? `<span class="book-card-code">${escapeHtml(book.book_code)}</span>` : ""}
+        </div>
         <h3 class="book-card-title">${escapeHtml(book.title)}</h3>
         <p class="book-card-author">By ${escapeHtml(book.author || "Unknown")}</p>
         <div class="book-card-footer">
           <span class="book-copies-text">Shelf: <strong>${escapeHtml(book.shelf_location || "N/A")}</strong></span>
 <button type="button" class="book-view-details-btn" data-book-id="${escapeHtml(book.id)}">
-  View
+  <i class="fa-solid fa-eye" aria-hidden="true"></i> View
 </button>
         </div>
       </div>
@@ -379,13 +491,27 @@ function renderBookCards(booksToRender) {
 
 const catalogSearchInput = document.getElementById("catalogSearchInput");
 if (catalogSearchInput) {
-  catalogSearchInput.addEventListener("input", (e) => {
-    const query = e.target.value.toLowerCase().trim();
-    renderBookCards(filterCatalogBooks(query));
-  });
+  catalogSearchInput.addEventListener("input", applyBooksFilters);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  document
+    .getElementById("catalogCategoryFilter")
+    ?.addEventListener("change", applyBooksFilters);
+  document
+    .getElementById("catalogAvailabilityFilter")
+    ?.addEventListener("change", applyBooksFilters);
+  document
+    .getElementById("clearBooksFiltersBtn")
+    ?.addEventListener("click", () => {
+      const searchEl = document.getElementById("catalogSearchInput");
+      const categoryEl = document.getElementById("catalogCategoryFilter");
+      const availEl = document.getElementById("catalogAvailabilityFilter");
+      if (searchEl) searchEl.value = "";
+      if (categoryEl) categoryEl.value = "";
+      if (availEl) availEl.value = "";
+      applyBooksFilters();
+    });
   window.bindPageRefreshButton?.("refreshBooksBtn", async () => {
     if (!booksCacheKey || booksGraduatedAccess) return;
     window.PageDataCache?.remove(booksCacheKey);

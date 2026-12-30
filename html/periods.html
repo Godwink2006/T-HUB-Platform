@@ -12,88 +12,159 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>Periods &amp; Bell Schedule - High School Management System</title>
     <link rel="stylesheet" href="/css/periods.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="periods-page">
     <div class="period-container">
       <main class="period-main-content">
         <header class="topbar">
-          <div>
-            <h1>Periods</h1>
-            <p>Manage Periods.</p>
+          <div class="prd-topbar-left">
+            <div class="prd-topbar-title-row">
+              <h1>Periods &amp; Bell Schedule</h1>
+              <span id="prdActiveChip" class="prd-scope-chip" hidden>0 active</span>
+              <span id="prdCountChip" class="prd-count-chip" hidden>0 periods</span>
+            </div>
+            <p>
+              Define daily lesson windows, morning breaks, school-level scopes, and timetable time slots.
+            </p>
+          </div>
+
+          <div class="prd-topbar-actions">
+            <button
+              id="refreshPeriodsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh periods"
+              title="Refresh periods"
+            >
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+            </button>
 
             <button
               type="button"
               data-nav="settings.html"
               class="back-periods-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+
+            <button id="addPeriod" type="button" class="add-periods-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add Period</span>
             </button>
           </div>
-
-          <button id="addPeriod" class="add-periods-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add Period
-          </button>
         </header>
 
-        <section class="toolbar">
-          <input
-            type="search"
-            id="searchPeriodInput"
-            placeholder="Search periods..."
-          />
+        <section class="prd-kpis" aria-label="Periods overview">
+          <article class="prd-kpi-card prd-kpi-card--total">
+            <span class="prd-kpi-label">Total Bell Slots</span>
+            <strong id="prdKpiTotal">--</strong>
+            <small id="prdKpiTotalSub">0 Active · 0 Inactive</small>
+          </article>
 
-          <select id="filterLevelSelect">
-            <option value="">All School Levels</option>
-          </select>
+          <article class="prd-kpi-card prd-kpi-card--active" id="prdKpiActiveCard">
+            <span class="prd-kpi-label">Active Periods</span>
+            <strong id="prdKpiActive">--</strong>
+            <small id="prdKpiActiveSub">Available for timetables &amp; attendance</small>
+          </article>
 
-          <select id="filterStatusSelect">
-            <option value="">All Statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          <article class="prd-kpi-card prd-kpi-card--breaks">
+            <span class="prd-kpi-label">Break &amp; Span</span>
+            <strong id="prdKpiBreaks">--</strong>
+            <small id="prdKpiBreaksSub">Recess / break slots &amp; school hours</small>
+          </article>
+
+          <article class="prd-kpi-card prd-kpi-card--levels">
+            <span class="prd-kpi-label">Level Scopes</span>
+            <strong id="prdKpiLevels">--</strong>
+            <small id="prdKpiLevelsSub">School levels or classes covered</small>
+          </article>
         </section>
 
-        <section class="periods-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>School Level</th>
-                <th>Period Name</th>
-                <th>Start Time</th>
-                <th>End Time</th>
-                <th>Status</th>
-                <th>Created At</th>
-                <th>Updated At</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="toolbar" aria-label="Filter periods">
+          <div class="prd-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="searchPeriodInput"
+              placeholder="Search period name, level, or time..."
+              aria-label="Search periods"
+            />
+          </div>
 
-            <tbody id="periodsTableBody"></tbody>
-          </table>
+          <div class="prd-filter-group">
+            <select id="filterLevelSelect" aria-label="Filter by school level">
+              <option value="">All School Levels</option>
+            </select>
+
+            <select id="filterStatusSelect" aria-label="Filter by status">
+              <option value="">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+
+            <button
+              id="prdResetFiltersBtn"
+              type="button"
+              class="prd-reset-btn"
+              hidden
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+
+            <span id="prdShownPill" class="prd-shown-pill" hidden>0 shown</span>
+          </div>
+        </section>
+
+        <section class="periods-table-card" aria-label="Periods schedule">
+          <div class="prd-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>School Level / Scope</th>
+                  <th>Period Name</th>
+                  <th>Start Time</th>
+                  <th>End Time</th>
+                  <th>Duration</th>
+                  <th>Status</th>
+                  <th>Last Updated</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="periodsTableBody"></tbody>
+            </table>
+          </div>
+
+          <div id="prdTableFooter" class="prd-table-footer">
+            <span id="prdFooterSummary">Loading periods...</span>
+            <span class="prd-footer-hint">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              Periods linked to attendance or timetable lessons allow status edits only.
+            </span>
+          </div>
         </section>
       </main>
     </div>
@@ -101,17 +172,47 @@
     <div id="periodModal" class="modal-period">
       <div class="period-modal-content">
         <div class="period-modal-header">
-          <h2 id="periodModalTitle">Add Period</h2>
-          <button id="closePeriodModal">&times;</button>
+          <div class="prd-modal-title-wrap">
+            <span class="prd-modal-icon" aria-hidden="true">
+              <i class="fa-solid fa-clock"></i>
+            </span>
+            <div>
+              <h2 id="periodModalTitle">Add Period</h2>
+              <p>Create a bell slot for a school division or individual class.</p>
+            </div>
+          </div>
+
+          <button
+            id="closePeriodModal"
+            type="button"
+            aria-label="Close Add Period modal"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="period-modal-body">
           <form id="periodForm">
             <input type="hidden" id="periodId" value="" />
 
+            <div class="prd-modal-note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <span>
+                Start Time must be strictly before End Time. Overlapping times or duplicate period names for the same school level are blocked automatically.
+              </span>
+            </div>
+
+            <div
+              id="periodFormFeedback"
+              class="prd-modal-feedback"
+              role="alert"
+              aria-live="polite"
+              hidden
+            ></div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label>School Level *</label>
+                <label for="schoolLevelSelect">School Level or Class *</label>
                 <select id="schoolLevelSelect" required>
                   <option value="">Select School Level</option>
                   <option value="Nursery">Nursery</option>
@@ -125,7 +226,7 @@
               </div>
 
               <div class="form-group">
-                <label>Period Name *</label>
+                <label for="periodNameInput">Period Name *</label>
                 <input
                   type="text"
                   id="periodNameInput"
@@ -135,20 +236,20 @@
               </div>
 
               <div class="form-group">
-                <label>Start Time *</label>
+                <label for="startTimeInput">Start Time *</label>
                 <input type="time" id="startTimeInput" required />
               </div>
 
               <div class="form-group">
-                <label>End Time *</label>
+                <label for="endTimeInput">End Time *</label>
                 <input type="time" id="endTimeInput" required />
               </div>
 
-              <div class="form-group">
-                <label>Status *</label>
+              <div class="form-group full-width">
+                <label for="periodStatusSelect">Status *</label>
                 <select id="periodStatusSelect" required>
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
                 </select>
               </div>
             </div>
@@ -169,25 +270,52 @@
     <div id="editPeriodModal" class="edit-modal-period">
       <div class="edit-period-modal-content">
         <div class="edit-period-modal-header">
-          <h2 id="editPeriodModalTitle">Edit Period</h2>
+          <div class="prd-modal-title-wrap">
+            <span class="prd-modal-icon prd-modal-icon--edit" aria-hidden="true">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </span>
+            <div>
+              <h2 id="editPeriodModalTitle">Edit Period</h2>
+              <p>Adjust period timing, name, or active status.</p>
+            </div>
+          </div>
 
-          <button type="button" id="closeEditPeriodModal">&times;</button>
+          <button
+            type="button"
+            id="closeEditPeriodModal"
+            aria-label="Close Edit Period modal"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="edit-period-modal-body">
           <form id="editPeriodForm">
             <input type="hidden" id="editPeriodId" />
 
+            <div class="prd-modal-note">
+              <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+              <span>
+                School Level scope is locked. If this period is already used by attendance or timetable lessons, only its status can be changed.
+              </span>
+            </div>
+
+            <div
+              id="editPeriodFormFeedback"
+              class="prd-modal-feedback"
+              role="alert"
+              aria-live="polite"
+              hidden
+            ></div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label for="editSchoolLevelSelect">School Level *</label>
-
+                <label for="editSchoolLevelInput">School Level / Scope *</label>
                 <input type="text" id="editSchoolLevelInput" readonly />
               </div>
 
               <div class="form-group">
                 <label for="editPeriodNameInput">Period Name *</label>
-
                 <input
                   type="text"
                   id="editPeriodNameInput"
@@ -198,22 +326,19 @@
 
               <div class="form-group">
                 <label for="editStartTimeInput">Start Time *</label>
-
                 <input type="time" id="editStartTimeInput" required />
               </div>
 
               <div class="form-group">
                 <label for="editEndTimeInput">End Time *</label>
-
                 <input type="time" id="editEndTimeInput" required />
               </div>
 
-              <div class="form-group">
+              <div class="form-group full-width">
                 <label for="editPeriodStatusSelect">Status *</label>
-
                 <select id="editPeriodStatusSelect" required>
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
                 </select>
               </div>
             </div>
@@ -242,6 +367,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/periods.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

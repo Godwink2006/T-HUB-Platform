@@ -3,21 +3,174 @@
  * Generates live executive summary and detailed roster of student fees and school revenues.
  */
 
+function getSafeFinancialReportUrl(url) {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? trimmed : "";
+  } catch {
+    return "";
+  }
+}
+
+function getFinancialReportInitials(name = "") {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "ST";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function computeFinancialSummaryByCurrency(fees = []) {
+  const totalsByCurrency = new Map();
+  (Array.isArray(fees) ? fees : []).forEach((f) => {
+    const currencyCode = String(f?.currency_code || "").trim().toUpperCase();
+    if (!totalsByCurrency.has(currencyCode)) {
+      totalsByCurrency.set(currencyCode, {
+        expectedRevenue: 0,
+        collectedRevenue: 0,
+        outstandingBalance: 0,
+        paidCount: 0,
+        partialCount: 0,
+        unpaidCount: 0,
+      });
+    }
+    const totals = totalsByCurrency.get(currencyCode);
+    totals.expectedRevenue += Number(f?.total_fees) || 0;
+    totals.collectedRevenue += Number(f?.total_paid) || 0;
+    totals.outstandingBalance += Number(f?.balance) || 0;
+
+    const st = String(f?.status || "").trim().toLowerCase();
+    if (st === "paid") totals.paidCount++;
+    else if (st === "partial") totals.partialCount++;
+    else totals.unpaidCount++;
+  });
+  return totalsByCurrency;
+}
+
+function filterFinancialReportRows(fees = [], filters = {}) {
+  const normalized = typeof filters === "string" ? { query: filters } : filters || {};
+  const query = String(normalized.query || "").trim().toLowerCase();
+  const statusFilter = String(normalized.status || "").trim().toLowerCase();
+  const currencyFilter = String(normalized.currency || "").trim().toUpperCase();
+
+  return (Array.isArray(fees) ? fees : []).filter((item) => {
+    const status = String(item?.status || "unpaid").trim().toLowerCase();
+    if (statusFilter && status !== statusFilter) return false;
+
+    const currency = String(item?.currency_code || "").trim().toUpperCase();
+    if (currencyFilter && currency !== currencyFilter) return false;
+
+    if (!query) return true;
+
+    const searchable = [
+      item?.studentCode,
+      item?.studentName,
+      item?.classes?.name,
+      item?.terms?.name,
+      item?.academic_years?.year_label,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return searchable.includes(query);
+  });
+}
+
+function summarizeFinancialReportRows(fees = [], formatCurrencyFn = null) {
+  const rows = Array.isArray(fees) ? fees : [];
+  const totalRecords = rows.length;
+  const byCurrency = computeFinancialSummaryByCurrency(rows);
+  const fmt =
+    typeof formatCurrencyFn === "function"
+      ? formatCurrencyFn
+      : (amount, code) => `${code ? `${code} ` : ""}${Number(amount || 0).toFixed(2)}`;
+
+  let paidCount = 0;
+  let partialCount = 0;
+  let unpaidCount = 0;
+  let totalExpectedRaw = 0;
+  let totalCollectedRaw = 0;
+
+  const expectedParts = [];
+  const collectedParts = [];
+  const balanceParts = [];
+
+  for (const [currencyCode, totals] of byCurrency.entries()) {
+    paidCount += totals.paidCount;
+    partialCount += totals.partialCount;
+    unpaidCount += totals.unpaidCount;
+    totalExpectedRaw += totals.expectedRevenue;
+    totalCollectedRaw += totals.collectedRevenue;
+
+    expectedParts.push(fmt(totals.expectedRevenue, currencyCode));
+    collectedParts.push(fmt(totals.collectedRevenue, currencyCode));
+    balanceParts.push(fmt(totals.outstandingBalance, currencyCode));
+  }
+
+  const paidRate = totalRecords > 0 ? Math.round((paidCount / totalRecords) * 100) : 0;
+  const collectionRate =
+    byCurrency.size === 1 && totalExpectedRaw > 0
+      ? Number(((totalCollectedRaw / totalExpectedRaw) * 100).toFixed(1))
+      : null;
+
+  return {
+    totalRecords,
+    currencyCount: byCurrency.size,
+    paidCount,
+    partialCount,
+    unpaidCount,
+    paidRate,
+    collectionRate,
+    expectedLabel: expectedParts.length ? expectedParts.join(" / ") : "—",
+    collectedLabel: collectedParts.length ? collectedParts.join(" / ") : "—",
+    balanceLabel: balanceParts.length ? balanceParts.join(" / ") : "—",
+  };
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const authCtx = await ReportsCommon.initAuth();
   if (!authCtx) return;
 
   const client = window.supabaseClient || supabaseClient;
+  const PAGE_SIZE = 50;
 
   // DOM Elements
+  const searchInput = document.getElementById("financialSearchInput");
   const filterYear = document.getElementById("filterYear");
   const filterSemester = document.getElementById("filterSemester");
   const filterClass = document.getElementById("filterClass");
+  const filterPaymentStatus = document.getElementById("filterPaymentStatus");
+  const filterCurrency = document.getElementById("filterCurrency");
+  const clearFiltersBtn = document.getElementById("clearFinancialReportFiltersBtn");
+  const scopeChip = document.getElementById("frScopeChip");
+
+  const kpiExpectedEl = document.getElementById("frKpiExpected");
+  const kpiRecordsSubEl = document.getElementById("frKpiRecordsSub");
+  const kpiCollectedEl = document.getElementById("frKpiCollected");
+  const kpiCollectionSubEl = document.getElementById("frKpiCollectionSub");
+  const kpiBalanceEl = document.getElementById("frKpiBalance");
+  const kpiUnpaidSubEl = document.getElementById("frKpiUnpaidSub");
+  const kpiPaidCountEl = document.getElementById("frKpiPaidCount");
+  const kpiPaidRateSubEl = document.getElementById("frKpiPaidRateSub");
+
   const summaryBody = document.getElementById("financialSummaryBody");
   const detailBody = document.getElementById("financialDetailBody");
   const detailCount = document.getElementById("detailRecordCount");
+  const detailFooter = document.getElementById("financialDetailSummaryFooter");
+  const prevPageBtn = document.getElementById("frPrevPageBtn");
+  const nextPageBtn = document.getElementById("frNextPageBtn");
+  const pageLabel = document.getElementById("frPageLabel");
 
   let allFeesData = [];
+  let visibleFeesData = [];
+  let cachedSchoolProfile = null;
+  let currentPage = 0;
 
   function buildDeduplicatedOptions(items, labelKey) {
     const groups = new Map();
@@ -74,13 +227,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   populateSemesterFilter();
 
-  const classOptions = buildDeduplicatedOptions(lookups.classes, "name");
+  const classOptions = buildDeduplicatedOptions(lookups.classes, "name").sort((a, b) =>
+    a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }),
+  );
   const classIdMap = new Map(classOptions.map((opt) => [opt.key, opt.ids]));
   ReportsCommon.populateSelect(filterClass, classOptions, {
     placeholder: "All Classes",
     valueKey: "key",
     labelKey: "label",
   });
+
+  if (typeof window.bindPageRefreshButton === "function") {
+    window.bindPageRefreshButton("refreshFinancialReportsBtn", async () => {
+      cachedSchoolProfile = null;
+      await fetchAndRenderData();
+    });
+  }
 
   // Attach change listeners
   if (filterYear) {
@@ -93,11 +255,163 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (el) el.addEventListener("change", fetchAndRenderData);
   });
 
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      currentPage = 0;
+      applyLocalFiltersAndRender();
+    });
+  }
+  [filterPaymentStatus, filterCurrency].forEach((el) => {
+    if (el) {
+      el.addEventListener("change", () => {
+        currentPage = 0;
+        applyLocalFiltersAndRender();
+      });
+    }
+  });
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", async () => {
+      if (searchInput) searchInput.value = "";
+      if (filterYear) filterYear.value = "";
+      populateSemesterFilter();
+      if (filterSemester) filterSemester.value = "";
+      if (filterClass) filterClass.value = "";
+      if (filterPaymentStatus) filterPaymentStatus.value = "";
+      if (filterCurrency) filterCurrency.value = "";
+      currentPage = 0;
+      await fetchAndRenderData();
+    });
+  }
+  if (prevPageBtn) {
+    prevPageBtn.addEventListener("click", () => {
+      if (currentPage > 0) {
+        currentPage -= 1;
+        renderDetails(visibleFeesData);
+      }
+    });
+  }
+  if (nextPageBtn) {
+    nextPageBtn.addEventListener("click", () => {
+      const totalPages = Math.max(1, Math.ceil(visibleFeesData.length / PAGE_SIZE));
+      if (currentPage + 1 < totalPages) {
+        currentPage += 1;
+        renderDetails(visibleFeesData);
+      }
+    });
+  }
+
   // Initial Fetch
   await fetchAndRenderData();
 
+  function syncClearButton() {
+    if (!clearFiltersBtn) return;
+    const hasFilter = Boolean(
+      searchInput?.value.trim() ||
+        filterYear?.value ||
+        filterSemester?.value ||
+        filterClass?.value ||
+        filterPaymentStatus?.value ||
+        filterCurrency?.value,
+    );
+    clearFiltersBtn.hidden = !hasFilter;
+  }
+
+  function populateCurrencyFilter(fees) {
+    if (!filterCurrency) return;
+    const previous = filterCurrency.value;
+    const currencies = [
+      ...new Set(
+        (fees || [])
+          .map((f) => String(f?.currency_code || "").trim().toUpperCase())
+          .filter(Boolean),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+
+    filterCurrency.replaceChildren();
+    filterCurrency.add(new Option("All Currencies", ""));
+    currencies.forEach((code) => {
+      filterCurrency.add(new Option(code, code));
+    });
+    if (currencies.includes(previous)) {
+      filterCurrency.value = previous;
+    }
+  }
+
+  function updateScopeAndMeta(visibleFees) {
+    const yearLabel = filterYear?.value
+      ? filterYear.selectedOptions?.[0]?.text || "Selected Year"
+      : "All Years";
+    const semesterLabel = filterSemester?.value
+      ? filterSemester.selectedOptions?.[0]?.text || "Selected Semester"
+      : "All Semesters";
+    if (scopeChip) {
+      scopeChip.textContent = `${yearLabel} · ${semesterLabel}`;
+    }
+
+    const kpi = summarizeFinancialReportRows(visibleFees, ReportsCommon.formatCurrency);
+    if (kpiExpectedEl) kpiExpectedEl.textContent = kpi.expectedLabel;
+    if (kpiRecordsSubEl) {
+      const curNote =
+        kpi.currencyCount > 1
+          ? ` · ${kpi.currencyCount} currencies`
+          : kpi.currencyCount === 1
+            ? " · 1 currency"
+            : "";
+      kpiRecordsSubEl.textContent = `${ReportsCommon.formatNumber(kpi.totalRecords)} fee ${kpi.totalRecords === 1 ? "record" : "records"}${curNote}`;
+    }
+    if (kpiCollectedEl) kpiCollectedEl.textContent = kpi.collectedLabel;
+    if (kpiCollectionSubEl) {
+      kpiCollectionSubEl.textContent =
+        kpi.collectionRate !== null
+          ? `${kpi.collectionRate.toFixed(1)}% of expected collected`
+          : kpi.currencyCount > 1
+            ? "Split across multiple currencies"
+            : "0.0% collected";
+    }
+    if (kpiBalanceEl) kpiBalanceEl.textContent = kpi.balanceLabel;
+    if (kpiUnpaidSubEl) {
+      kpiUnpaidSubEl.textContent = `${ReportsCommon.formatNumber(kpi.partialCount)} partial · ${ReportsCommon.formatNumber(kpi.unpaidCount)} unpaid`;
+    }
+    if (kpiPaidCountEl) kpiPaidCountEl.textContent = ReportsCommon.formatNumber(kpi.paidCount);
+    if (kpiPaidRateSubEl) {
+      kpiPaidRateSubEl.textContent = `${kpi.paidRate}% accounts settled`;
+    }
+
+    if (detailFooter) {
+      const totalRecords = kpi.totalRecords;
+      const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
+      const safePage = Math.min(currentPage, totalPages - 1);
+      const start = totalRecords > 0 ? safePage * PAGE_SIZE + 1 : 0;
+      const end = Math.min(totalRecords, (safePage + 1) * PAGE_SIZE);
+      detailFooter.textContent = `Showing ${ReportsCommon.formatNumber(start)}–${ReportsCommon.formatNumber(end)} of ${ReportsCommon.formatNumber(totalRecords)} fee ${totalRecords === 1 ? "record" : "records"} (${ReportsCommon.formatNumber(kpi.paidCount)} paid, ${ReportsCommon.formatNumber(kpi.partialCount)} partial, ${ReportsCommon.formatNumber(kpi.unpaidCount)} unpaid).`;
+    }
+  }
+
+  function applyLocalFiltersAndRender() {
+    syncClearButton();
+    visibleFeesData = filterFinancialReportRows(allFeesData, {
+      query: searchInput?.value || "",
+      status: filterPaymentStatus?.value || "",
+      currency: filterCurrency?.value || "",
+    });
+
+    const totalPages = Math.max(1, Math.ceil(visibleFeesData.length / PAGE_SIZE));
+    if (currentPage >= totalPages) {
+      currentPage = Math.max(0, totalPages - 1);
+    }
+
+    updateScopeAndMeta(visibleFeesData);
+    renderSummary(visibleFeesData);
+    renderDetails(visibleFeesData);
+    if (cachedSchoolProfile) {
+      renderPrintSheet(cachedSchoolProfile);
+    }
+  }
+
   async function fetchAndRenderData() {
-    ReportsCommon.renderLoading(summaryBody, 7, "Loading revenue data...");
+    syncClearButton();
+    currentPage = 0;
+    ReportsCommon.renderLoading(summaryBody, 7, "Loading financial data...");
     ReportsCommon.renderLoading(detailBody, 8, "Loading fee records...");
 
     try {
@@ -144,7 +458,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const rawFees = fees || [];
 
-      // Fetch student details and enrollment identity snapshots in parallel
+      // Fetch student details and enrollment identity snapshots in batched parallel queries
       const studentIds = [
         ...new Set(rawFees.map((fee) => fee.student_id).filter(Boolean)),
       ];
@@ -153,42 +467,58 @@ document.addEventListener("DOMContentLoaded", async () => {
       const enrollmentSnapshotMap = new Map();
       if (studentIds.length > 0) {
         const schoolId = authCtx?.schoolId || authCtx?.profile?.school_id;
-        let snapshotQuery = client
-          .from("student_enrollments")
-          .select("student_id, student_name_snapshot, student_code_snapshot")
-          .in("student_id", studentIds)
-          .not("student_name_snapshot", "is", null);
-        if (schoolId) {
-          snapshotQuery = snapshotQuery.eq("school_id", schoolId);
+        const studentBatches = [];
+        const snapshotBatches = [];
+
+        for (let i = 0; i < studentIds.length; i += 100) {
+          const batchIds = studentIds.slice(i, i + 100);
+          studentBatches.push(
+            client
+              .from("students")
+              .select("id, student_id, profiles ( full_name, photo_url )")
+              .in("id", batchIds),
+          );
+          let snapshotQuery = client
+            .from("student_enrollments")
+            .select("student_id, student_name_snapshot, student_code_snapshot, student_photo_snapshot")
+            .in("student_id", batchIds)
+            .not("student_name_snapshot", "is", null);
+          if (schoolId) {
+            snapshotQuery = snapshotQuery.eq("school_id", schoolId);
+          }
+          snapshotBatches.push(snapshotQuery);
         }
 
-        const [studentRes, snapshotRes] = await Promise.all([
-          client
-            .from("students")
-            .select("id, student_id, profiles ( full_name )")
-            .in("id", studentIds),
-          snapshotQuery,
+        const [studentResList, snapshotResList] = await Promise.all([
+          Promise.all(studentBatches),
+          Promise.all(snapshotBatches),
         ]);
 
-        if (!studentRes.error && studentRes.data) {
-          studentRes.data.forEach((s) => {
-            studentMap.set(s.id, {
-              code: s.student_id || "",
-              name: s.profiles?.full_name || "",
-            });
-          });
-        }
-
-        if (!snapshotRes.error && snapshotRes.data) {
-          snapshotRes.data.forEach((enr) => {
-            if (!enrollmentSnapshotMap.has(enr.student_id)) {
-              enrollmentSnapshotMap.set(enr.student_id, {
-                code: enr.student_code_snapshot || "",
-                name: enr.student_name_snapshot || "",
+        studentResList.forEach((res) => {
+          if (!res.error && res.data) {
+            res.data.forEach((s) => {
+              studentMap.set(s.id, {
+                code: s.student_id || "",
+                name: s.profiles?.full_name || "",
+                photoUrl: s.profiles?.photo_url || "",
               });
-            }
-          });
-        }
+            });
+          }
+        });
+
+        snapshotResList.forEach((res) => {
+          if (!res.error && res.data) {
+            res.data.forEach((enr) => {
+              if (!enrollmentSnapshotMap.has(enr.student_id)) {
+                enrollmentSnapshotMap.set(enr.student_id, {
+                  code: enr.student_code_snapshot || "",
+                  name: enr.student_name_snapshot || "",
+                  photoUrl: enr.student_photo_snapshot || "",
+                });
+              }
+            });
+          }
+        });
       }
 
       // Merge student details into fee objects (with enrollment snapshot fallback)
@@ -199,13 +529,19 @@ document.addEventListener("DOMContentLoaded", async () => {
           ...f,
           studentCode: studentInfo?.code || snapshotInfo?.code || "N/A",
           studentName: studentInfo?.name || snapshotInfo?.name || "Unknown Student",
+          studentPhotoUrl: getSafeFinancialReportUrl(
+            studentInfo?.photoUrl || snapshotInfo?.photoUrl || "",
+          ),
         };
       });
 
-      renderSummary(allFeesData);
-      renderDetails(allFeesData);
+      populateCurrencyFilter(allFeesData);
+      applyLocalFiltersAndRender();
     } catch (err) {
       console.error("Error fetching financial report:", err);
+      allFeesData = [];
+      visibleFeesData = [];
+      updateScopeAndMeta([]);
       if (summaryBody) {
         summaryBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load financial data: ${ReportsCommon.escapeHTML(err.message)}</td></tr>`;
       }
@@ -213,33 +549,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         detailBody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load detail records.</td></tr>`;
       }
     }
-  }
-
-  function computeSummaryByCurrency(fees) {
-    const totalsByCurrency = new Map();
-    (fees || []).forEach((f) => {
-      const currencyCode = String(f.currency_code || "").trim().toUpperCase();
-      if (!totalsByCurrency.has(currencyCode)) {
-        totalsByCurrency.set(currencyCode, {
-          expectedRevenue: 0,
-          collectedRevenue: 0,
-          outstandingBalance: 0,
-          paidCount: 0,
-          partialCount: 0,
-          unpaidCount: 0,
-        });
-      }
-      const totals = totalsByCurrency.get(currencyCode);
-      totals.expectedRevenue += Number(f.total_fees) || 0;
-      totals.collectedRevenue += Number(f.total_paid) || 0;
-      totals.outstandingBalance += Number(f.balance) || 0;
-
-      const st = (f.status || "").toLowerCase();
-      if (st === "paid") totals.paidCount++;
-      else if (st === "partial") totals.partialCount++;
-      else totals.unpaidCount++;
-    });
-    return totalsByCurrency;
   }
 
   function renderSummary(fees) {
@@ -267,14 +576,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    const totalsByCurrency = computeSummaryByCurrency(fees);
+    const totalsByCurrency = computeFinancialSummaryByCurrency(fees);
 
     summaryBody.innerHTML = [...totalsByCurrency.entries()]
       .map(([currencyCode, totals], index) => `
       <tr>
-        <td><strong>${ReportsCommon.formatCurrency(totals.expectedRevenue, currencyCode)}</strong></td>
-        <td><strong style="color: #16a34a;">${ReportsCommon.formatCurrency(totals.collectedRevenue, currencyCode)}</strong></td>
-        <td><strong style="color: #dc2626;">${ReportsCommon.formatCurrency(totals.outstandingBalance, currencyCode)}</strong></td>
+        <td><strong class="fr-money">${ReportsCommon.formatCurrency(totals.expectedRevenue, currencyCode)}</strong></td>
+        <td><strong class="fr-money fr-money--collected">${ReportsCommon.formatCurrency(totals.collectedRevenue, currencyCode)}</strong></td>
+        <td><strong class="fr-money fr-money--balance">${ReportsCommon.formatCurrency(totals.outstandingBalance, currencyCode)}</strong></td>
         <td><span class="status-badge paid">${ReportsCommon.formatNumber(totals.paidCount)}</span></td>
         <td><span class="status-badge partial">${ReportsCommon.formatNumber(totals.partialCount)}</span></td>
         <td><span class="status-badge unpaid">${ReportsCommon.formatNumber(totals.unpaidCount)}</span></td>
@@ -293,19 +602,37 @@ document.addEventListener("DOMContentLoaded", async () => {
       .join("");
   }
 
+  function updatePaginationControls(totalRecords) {
+    const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
+    const displayPage = Math.min(currentPage + 1, totalPages);
+    if (pageLabel) pageLabel.textContent = `Page ${displayPage} of ${totalPages}`;
+    if (prevPageBtn) prevPageBtn.disabled = currentPage <= 0;
+    if (nextPageBtn) nextPageBtn.disabled = currentPage + 1 >= totalPages;
+  }
+
   function renderDetails(fees) {
     if (!detailBody) return;
 
+    const totalRecords = Array.isArray(fees) ? fees.length : 0;
     if (detailCount) {
-      detailCount.textContent = `${fees.length} ${fees.length === 1 ? "record" : "records"}`;
+      detailCount.textContent = `${ReportsCommon.formatNumber(totalRecords)} ${totalRecords === 1 ? "record" : "records"}`;
     }
 
-    if (!fees || fees.length === 0) {
+    updatePaginationControls(totalRecords);
+    updateScopeAndMeta(fees);
+
+    if (!fees || totalRecords === 0) {
       ReportsCommon.renderEmpty(detailBody, 8, "No fee records match the selected filters.");
       return;
     }
 
-    detailBody.innerHTML = fees
+    const pageFees = fees.slice(
+      currentPage * PAGE_SIZE,
+      (currentPage + 1) * PAGE_SIZE,
+    );
+    const esc = ReportsCommon.escapeHTML;
+
+    detailBody.innerHTML = pageFees
       .map((item) => {
         const studentCode = item.studentCode || "N/A";
         const studentName = item.studentName || "Unknown Student";
@@ -314,25 +641,34 @@ document.addEventListener("DOMContentLoaded", async () => {
         const totalFee = ReportsCommon.formatCurrency(item.total_fees, item.currency_code);
         const totalPaid = ReportsCommon.formatCurrency(item.total_paid, item.currency_code);
         const balance = ReportsCommon.formatCurrency(item.balance, item.currency_code);
-        const status = (item.status || "unpaid").toLowerCase();
+        const status = String(item.status || "unpaid").toLowerCase();
+        const balanceClass = Number(item.balance) > 0 ? "fr-money--balance" : "fr-money--settled";
+
+        const avatarHtml = item.studentPhotoUrl
+          ? `<img class="fr-avatar" src="${esc(item.studentPhotoUrl)}" alt="" />`
+          : `<span class="fr-avatar-fallback" aria-hidden="true">${esc(getFinancialReportInitials(studentName))}</span>`;
 
         return `
           <tr>
-            <td><code>${ReportsCommon.escapeHTML(studentCode)}</code></td>
-            <td><strong>${ReportsCommon.escapeHTML(studentName)}</strong></td>
-            <td>${ReportsCommon.escapeHTML(className)}</td>
-            <td>${ReportsCommon.escapeHTML(semesterName)}</td>
-            <td>${totalFee}</td>
-            <td style="color: #16a34a; font-weight: 500;">${totalPaid}</td>
-            <td style="color: #dc2626; font-weight: 500;">${balance}</td>
-            <td><span class="status-badge ${status}">${ReportsCommon.escapeHTML(status)}</span></td>
+            <td><span class="fr-id-pill">${esc(studentCode)}</span></td>
+            <td>
+              <div class="fr-person-cell">
+                ${avatarHtml}
+                <strong class="fr-person-name">${esc(studentName)}</strong>
+              </div>
+            </td>
+            <td><span class="fr-class-pill">${esc(className)}</span></td>
+            <td><span class="fr-term-pill">${esc(semesterName)}</span></td>
+            <td class="fr-money">${totalFee}</td>
+            <td class="fr-money fr-money--collected">${totalPaid}</td>
+            <td class="fr-money ${balanceClass}">${balance}</td>
+            <td><span class="status-badge ${esc(status)}">${esc(status)}</span></td>
           </tr>
         `;
       })
       .join("");
   }
 
-  let cachedSchoolProfile = null;
   async function getSchoolProfileForPrint() {
     if (cachedSchoolProfile) return cachedSchoolProfile;
     const schoolId = authCtx?.schoolId || authCtx?.profile?.school_id;
@@ -344,9 +680,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       const { data, error } = await query.maybeSingle();
       if (!error && data) {
         cachedSchoolProfile = data;
-        if (data.logo_url) {
+        const safeLogoUrl = getSafeFinancialReportUrl(data.logo_url);
+        if (safeLogoUrl) {
           const preload = new Image();
-          preload.src = data.logo_url;
+          preload.src = safeLogoUrl;
         }
         return data;
       }
@@ -384,8 +721,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const schoolAddress = [school.address, school.city, school.country]
       .filter(Boolean)
       .join(", ");
-    const logoHtml = school.logo_url
-      ? `<img class="fp-logo" src="${esc(school.logo_url)}" alt="${esc(schoolName)} logo" />`
+    const safeLogoUrl = getSafeFinancialReportUrl(school.logo_url);
+    const logoHtml = safeLogoUrl
+      ? `<img class="fp-logo" src="${esc(safeLogoUrl)}" alt="${esc(schoolName)} logo" />`
       : "";
 
     const yearLabel = filterYear?.selectedOptions?.[0]?.text || "All Academic Years";
@@ -399,7 +737,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       minute: "2-digit",
     });
 
-    const totalsByCurrency = computeSummaryByCurrency(allFeesData);
+    const totalsByCurrency = computeFinancialSummaryByCurrency(visibleFeesData);
     const summaryGroupsHtml =
       totalsByCurrency.size > 0
         ? [...totalsByCurrency.entries()]
@@ -447,8 +785,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         `;
 
     const detailRowsHtml =
-      allFeesData.length > 0
-        ? allFeesData
+      visibleFeesData.length > 0
+        ? visibleFeesData
             .map((item) => {
               const status = (item.status || "unpaid").toLowerCase();
               return `
@@ -499,7 +837,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
         <div class="fp-meta-card">
           <span class="fp-meta-label">Total Records</span>
-          <span class="fp-meta-value">${ReportsCommon.formatNumber(allFeesData.length)}</span>
+          <span class="fp-meta-value">${ReportsCommon.formatNumber(visibleFeesData.length)}</span>
         </div>
       </section>
 
@@ -571,7 +909,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Status",
     ];
 
-    const rows = allFeesData.map((f) => [
+    const rows = visibleFeesData.map((f) => [
       f.studentCode || "N/A",
       f.studentName || "Unknown",
       f.classes?.name || "N/A",

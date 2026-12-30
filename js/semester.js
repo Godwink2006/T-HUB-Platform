@@ -1,4 +1,5 @@
 let terms = [];
+let academicYearOptions = [];
 let selectedTermId = null;
 let originalTermData = {};
 
@@ -38,24 +39,303 @@ function semesterErrorMessage(error, action = "update") {
       : "The semester could not be updated. Please try again.";
 }
 
-const termModal = document.getElementById("termModal");
-const editTermModal = document.getElementById("editTermModal");
+function parseIsoDateUtcMs(dateString) {
+  const match = String(dateString || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const utc = Date.UTC(year, month, day);
+  return Number.isFinite(utc) ? utc : null;
+}
 
-document.addEventListener("DOMContentLoaded", () => {
-  loadTerms();
-  populateAcademicYearDropdowns();
-  setupAcademicYearRealtime();
-  setupModalListeners();
-});
+function computeSemesterDurationDays(startDate, endDate) {
+  const startMs = parseIsoDateUtcMs(startDate);
+  const endMs = parseIsoDateUtcMs(endDate);
+  if (startMs === null || endMs === null || endMs < startMs) return null;
+  return Math.round((endMs - startMs) / 86400000) + 1;
+}
 
-window.addEventListener("click", (e) => {
-  const modals = [termModal, editTermModal];
-  modals.forEach((modal) => {
-    if (modal && modal.style.display === "flex" && e.target === modal) {
-      closeModal(modal.id);
+function formatSemesterDurationLabel(startDate, endDate) {
+  const days = computeSemesterDurationDays(startDate, endDate);
+  if (!days) return "—";
+  const weeks = Math.round(days / 7);
+  return weeks > 0 ? `${days} days · ${weeks} wks` : `${days} days`;
+}
+
+function formatShortDate(dateString) {
+  const ms = parseIsoDateUtcMs(dateString);
+  if (ms === null) return "N/A";
+  const d = new Date(ms);
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function formatDate(dateString) {
+  const ms = parseIsoDateUtcMs(dateString);
+  if (ms === null) return "N/A";
+  const date = new Date(ms);
+  return date.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function formatDateTime(isoString) {
+  if (!isoString) return "N/A";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "N/A";
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function filterSemesterRecords(records = [], filters = {}) {
+  const query = String(filters.query || "").trim().toLowerCase();
+  const academicYearId = String(filters.academicYearId || "all").trim();
+  const status = String(filters.status || "all").trim().toLowerCase();
+
+  return records.filter((item) => {
+    if (
+      academicYearId &&
+      academicYearId !== "all" &&
+      String(item.academic_year_id || "") !== academicYearId
+    ) {
+      return false;
+    }
+
+    const itemStatus = String(item.status || "").trim().toLowerCase();
+    if (status && status !== "all" && itemStatus !== status) {
+      return false;
+    }
+
+    if (!query) return true;
+
+    const yearLabel = item.academic_years?.year_label || item.academic_year || "";
+    const haystack = [
+      item.name,
+      yearLabel,
+      item.status,
+      formatDate(item.start_date),
+      formatDate(item.end_date),
+      item.start_date,
+      item.end_date,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return haystack.includes(query);
+  });
+}
+
+function summarizeSemesterRecords(records = [], referenceDate = new Date()) {
+  const activeCount = records.filter(
+    (item) => String(item.status || "").trim().toLowerCase() === "active",
+  ).length;
+  const inactiveCount = Math.max(records.length - activeCount, 0);
+  const activeTerm =
+    records.find(
+      (item) => String(item.status || "").trim().toLowerCase() === "active",
+    ) || null;
+
+  const yearKeys = new Set();
+  records.forEach((item) => {
+    const key = item.academic_year_id || item.academic_years?.year_label || item.academic_year;
+    if (key) yearKeys.add(String(key));
+  });
+
+  let activeWindowLabel = "Not Set";
+  let activeProgressLabel = "Activate a semester to schedule dates";
+
+  if (activeTerm) {
+    const startLabel = formatShortDate(activeTerm.start_date);
+    const endLabel = formatShortDate(activeTerm.end_date);
+    activeWindowLabel =
+      startLabel !== "N/A" && endLabel !== "N/A"
+        ? `${startLabel} – ${endLabel}`
+        : "Dates pending";
+
+    const startMs = parseIsoDateUtcMs(activeTerm.start_date);
+    const endMs = parseIsoDateUtcMs(activeTerm.end_date);
+    const todayUtcMs = Date.UTC(
+      referenceDate.getUTCFullYear(),
+      referenceDate.getUTCMonth(),
+      referenceDate.getUTCDate(),
+    );
+
+    if (startMs !== null && endMs !== null) {
+      if (todayUtcMs < startMs) {
+        const daysUntil = Math.round((startMs - todayUtcMs) / 86400000);
+        activeProgressLabel = `Starts in ${daysUntil} day${daysUntil === 1 ? "" : "s"}`;
+      } else if (todayUtcMs <= endMs) {
+        const daysLeft = Math.round((endMs - todayUtcMs) / 86400000);
+        activeProgressLabel =
+          daysLeft === 0
+            ? "Final day of active semester"
+            : `In progress · ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining`;
+      } else {
+        const daysPast = Math.round((todayUtcMs - endMs) / 86400000);
+        activeProgressLabel = `Ended ${daysPast} day${daysPast === 1 ? "" : "s"} ago`;
+      }
+    }
+  }
+
+  return {
+    total: records.length,
+    activeCount,
+    inactiveCount,
+    activeTerm,
+    activeWindowLabel,
+    activeProgressLabel,
+    academicYearCount: yearKeys.size,
+  };
+}
+
+function getSemesterFilterValues() {
+  return {
+    query: document.getElementById("semSearchInput")?.value || "",
+    academicYearId: document.getElementById("semYearFilter")?.value || "all",
+    status: document.getElementById("semStatusFilter")?.value || "all",
+  };
+}
+
+function populateYearFilterOptions() {
+  const select = document.getElementById("semYearFilter");
+  if (!select) return;
+
+  const previousValue = select.value || "all";
+  const yearMap = new Map();
+
+  academicYearOptions.forEach((item) => {
+    if (item?.id) {
+      yearMap.set(String(item.id), item.year_label || "Academic Year");
     }
   });
-});
+
+  terms.forEach((item) => {
+    if (item?.academic_year_id && !yearMap.has(String(item.academic_year_id))) {
+      yearMap.set(
+        String(item.academic_year_id),
+        item.academic_years?.year_label || item.academic_year || "Academic Year",
+      );
+    }
+  });
+
+  const sortedEntries = Array.from(yearMap.entries()).sort((a, b) =>
+    String(b[1]).localeCompare(String(a[1]), undefined, { numeric: true }),
+  );
+
+  select.innerHTML = [
+    `<option value="all">All Academic Years</option>`,
+    ...sortedEntries.map(
+      ([id, label]) =>
+        `<option value="${escapeHTML(id)}">${escapeHTML(label)}</option>`,
+    ),
+  ].join("");
+
+  if (previousValue !== "all" && yearMap.has(previousValue)) {
+    select.value = previousValue;
+  } else {
+    select.value = "all";
+  }
+}
+
+function updateSemesterOverviewUI(filteredCount) {
+  const summary = summarizeSemesterRecords(terms);
+
+  const activeChipEl = document.getElementById("semActiveChip");
+  if (activeChipEl) {
+    if (summary.activeTerm) {
+      const yearLabel =
+        summary.activeTerm.academic_years?.year_label ||
+        summary.activeTerm.academic_year ||
+        "";
+      activeChipEl.textContent = yearLabel
+        ? `${summary.activeTerm.name} · ${yearLabel}`
+        : summary.activeTerm.name;
+      activeChipEl.classList.remove("is-empty");
+    } else {
+      activeChipEl.textContent = "No Active Semester";
+      activeChipEl.classList.add("is-empty");
+    }
+    activeChipEl.hidden = false;
+  }
+
+  const countChipEl = document.getElementById("semCountChip");
+  if (countChipEl) {
+    countChipEl.textContent = `${summary.total} semester${summary.total === 1 ? "" : "s"}`;
+    countChipEl.hidden = false;
+  }
+
+  const activeCardEl = document.getElementById("semKpiActiveCard");
+  if (activeCardEl) {
+    activeCardEl.classList.toggle("is-live", Boolean(summary.activeTerm));
+  }
+
+  const kpiActiveName = document.getElementById("semKpiActiveName");
+  const kpiActiveSub = document.getElementById("semKpiActiveSub");
+  if (kpiActiveName) {
+    kpiActiveName.textContent = summary.activeTerm ? summary.activeTerm.name : "None Active";
+  }
+  if (kpiActiveSub) {
+    kpiActiveSub.textContent = summary.activeTerm
+      ? `${summary.activeTerm.academic_years?.year_label || summary.activeTerm.academic_year || "Linked year"}`
+      : "Set an active semester to open live grading & attendance";
+  }
+
+  const kpiWindowEl = document.getElementById("semKpiActiveWindow");
+  const kpiProgressEl = document.getElementById("semKpiActiveProgress");
+  if (kpiWindowEl) kpiWindowEl.textContent = summary.activeWindowLabel;
+  if (kpiProgressEl) kpiProgressEl.textContent = summary.activeProgressLabel;
+
+  const kpiTotalEl = document.getElementById("semKpiTotal");
+  const kpiTotalSubEl = document.getElementById("semKpiTotalSub");
+  if (kpiTotalEl) kpiTotalEl.textContent = String(summary.total);
+  if (kpiTotalSubEl) {
+    kpiTotalSubEl.textContent = `${summary.activeCount} Active · ${summary.inactiveCount} Inactive`;
+  }
+
+  const kpiYearsEl = document.getElementById("semKpiYears");
+  const kpiYearsSubEl = document.getElementById("semKpiYearsSub");
+  if (kpiYearsEl) kpiYearsEl.textContent = String(summary.academicYearCount);
+  if (kpiYearsSubEl) {
+    kpiYearsSubEl.textContent = `${academicYearOptions.filter((y) => y.status === "Active").length} active academic year option(s)`;
+  }
+
+  const filters = getSemesterFilterValues();
+  const hasFilters =
+    filters.query.trim() !== "" ||
+    filters.academicYearId !== "all" ||
+    filters.status !== "all";
+
+  const resetBtn = document.getElementById("semResetFiltersBtn");
+  if (resetBtn) resetBtn.hidden = !hasFilters;
+
+  const shownPill = document.getElementById("semShownPill");
+  if (shownPill) {
+    shownPill.textContent = hasFilters
+      ? `${filteredCount} of ${terms.length} shown`
+      : `${terms.length} total`;
+    shownPill.hidden = terms.length === 0;
+  }
+
+  const footerSummary = document.getElementById("semFooterSummary");
+  if (footerSummary) {
+    footerSummary.textContent = hasFilters
+      ? `Showing ${filteredCount} of ${terms.length} configured semesters`
+      : `Showing all ${terms.length} configured semester${terms.length === 1 ? "" : "s"}`;
+  }
+}
 
 function validateTermDates(
   academicYearId,
@@ -102,19 +382,19 @@ async function loadTerms() {
 
     if (error) throw error;
     terms = data || [];
+    populateYearFilterOptions();
     renderTermsTable();
   } catch (error) {
     console.error("Semester load failed:", error);
     const tbody = document.querySelector(".terms-table-card tbody");
     if (tbody) {
       const message = semesterErrorMessage(error, "load");
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 1.5rem;">${escapeHTML(message)}<br><button type="button" data-action="retry-load-terms" style="margin-top: .75rem;">Try again</button></td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="sem-error-row">${escapeHTML(message)}<br><button type="button" class="sem-retry-btn" data-action="retry-load-terms">Try again</button></td></tr>`;
       tbody
         .querySelector('[data-action="retry-load-terms"]')
         ?.addEventListener("click", () => loadTerms());
     }
   }
-
 }
 
 function renderTableLoading() {
@@ -123,7 +403,7 @@ function renderTableLoading() {
 
   tbody.innerHTML = `
     <tr>
-      <td colspan="8" style="text-align: center; padding: 2rem; color: #64748b;">
+      <td colspan="8" style="text-align: center; padding: 2.2rem; color: #64748b;">
         <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
         Loading semesters...
       </td>
@@ -135,12 +415,21 @@ function renderTermsTable() {
   const tbody = document.querySelector(".terms-table-card tbody");
   if (!tbody) return;
 
+  const filters = getSemesterFilterValues();
+  const filtered = filterSemesterRecords(terms, filters);
+  updateSemesterOverviewUI(filtered.length);
+
   if (terms.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;">No semesters found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="sem-empty-row">No semesters found yet. Click <strong>Add Semester</strong> to configure your first term.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = terms
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="sem-empty-row">No semesters match your current search or filter selection.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered
     .map((item) => {
       const isActive = item.status === "Active";
       const statusClass = isActive
@@ -149,50 +438,49 @@ function renderTermsTable() {
 
       const yearLabel =
         item.academic_years?.year_label || item.academic_year || "N/A";
+      const durationLabel = formatSemesterDurationLabel(
+        item.start_date,
+        item.end_date,
+      );
 
       return `
         <tr>
-          <td>${escapeHTML(item.name || "")}</td>
-          <td>${escapeHTML(yearLabel)}</td>
-          <td><span class="${statusClass}">${escapeHTML(item.status || "")}</span></td>
-          <td>${formatDate(item.start_date)}</td>
-<td>${formatDate(item.end_date)}</td>
-<td>${formatDateTime(item.created_at)}</td>
-<td>${formatDateTime(item.updated_at)}</td>
           <td>
-            <button class="terms-actions-btn edit-term" data-id="${escapeHTML(item.id)}">
-              <i class="fa-solid fa-pen"></i>
+            <div class="sem-name-cell">
+              <span class="sem-name-icon${isActive ? " is-active" : ""}" aria-hidden="true">
+                <i class="fa-solid ${isActive ? "fa-calendar-check" : "fa-calendar-days"}"></i>
+              </span>
+              <div class="sem-name-meta">
+                <strong>${escapeHTML(item.name || "")}</strong>
+              </div>
+            </div>
+          </td>
+          <td><span class="sem-year-pill">${escapeHTML(yearLabel)}</span></td>
+          <td>
+            <span class="${statusClass}">
+              <span class="terms-status-dot" aria-hidden="true"></span>
+              ${escapeHTML(item.status || "")}
+            </span>
+          </td>
+          <td>${escapeHTML(formatDate(item.start_date))}</td>
+          <td>${escapeHTML(formatDate(item.end_date))}</td>
+          <td><span class="sem-duration-pill">${escapeHTML(durationLabel)}</span></td>
+          <td>
+            <div class="sem-meta-dates">
+              <span>${escapeHTML(formatDateTime(item.updated_at))}</span>
+              <small>Created ${escapeHTML(formatDateTime(item.created_at))}</small>
+            </div>
+          </td>
+          <td>
+            <button type="button" class="terms-actions-btn edit-term" data-id="${escapeHTML(item.id)}" aria-label="Edit ${escapeHTML(item.name || "semester")}">
+              <i class="fa-solid fa-pen" aria-hidden="true"></i>
+              <span>Edit</span>
             </button>
           </td>
         </tr>
       `;
     })
     .join("");
-}
-
-function formatDateTime(isoString) {
-  if (!isoString) return "N/A";
-  const date = new Date(isoString);
-  if (isNaN(date.getTime())) return "N/A";
-
-  return date.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatDate(dateString) {
-  if (!dateString) return "N/A";
-
-  const [year, month, day] = dateString.split("-");
-  const date = new Date(year, month - 1, day);
-
-  return date.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
 }
 
 async function handleSingleActiveStatus(
@@ -224,14 +512,11 @@ function setupAcademicYearRealtime() {
         schema: "public",
         table: "academic_years",
       },
-      (payload) => {
+      () => {
         populateAcademicYearDropdowns();
       },
     )
-    .subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-      }
-    });
+    .subscribe(() => {});
 }
 
 async function handleAddTerm(event) {
@@ -273,7 +558,7 @@ async function handleAddTerm(event) {
 
     await handleSingleActiveStatus(status);
 
-    const { data, error } = await supabaseClient
+    const { error } = await supabaseClient
       .from("terms")
       .insert([
         {
@@ -350,11 +635,11 @@ async function handleEditTerm(event) {
   const status = document.getElementById("editStatusSelect").value;
 
   const hasChanges =
-    academicYearId !== originalTermData.academic_year_id ||
-    name !== originalTermData.name ||
-    startDate !== originalTermData.start_date ||
-    endDate !== originalTermData.end_date ||
-    status !== originalTermData.status;
+    academicYearId !== originalTermData?.academic_year_id ||
+    name !== originalTermData?.name ||
+    startDate !== originalTermData?.start_date ||
+    endDate !== originalTermData?.end_date ||
+    status !== originalTermData?.status;
 
   if (!hasChanges) {
     showToast("No changes detected.", "info");
@@ -433,44 +718,123 @@ function closeModal(modalId) {
   unLockBodyScroll();
 
   if (modalId === "editTermModal") {
-    originalTermData = null;
+    originalTermData = {};
     selectedTermId = null;
   }
 }
 
+function bindSemesterFilterControls() {
+  const searchInput = document.getElementById("semSearchInput");
+  if (searchInput && !searchInput.dataset.bound) {
+    searchInput.dataset.bound = "true";
+    searchInput.addEventListener("input", renderTermsTable);
+  }
+
+  const yearFilter = document.getElementById("semYearFilter");
+  if (yearFilter && !yearFilter.dataset.bound) {
+    yearFilter.dataset.bound = "true";
+    yearFilter.addEventListener("change", renderTermsTable);
+  }
+
+  const statusFilter = document.getElementById("semStatusFilter");
+  if (statusFilter && !statusFilter.dataset.bound) {
+    statusFilter.dataset.bound = "true";
+    statusFilter.addEventListener("change", renderTermsTable);
+  }
+
+  const resetBtn = document.getElementById("semResetFiltersBtn");
+  if (resetBtn && !resetBtn.dataset.bound) {
+    resetBtn.dataset.bound = "true";
+    resetBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (yearFilter) yearFilter.value = "all";
+      if (statusFilter) statusFilter.value = "all";
+      renderTermsTable();
+      searchInput?.focus();
+    });
+  }
+}
+
 function setupModalListeners() {
-  document.addEventListener("click", (event) => {
-    const button = event.target.closest(".edit-term[data-id]");
-    if (button) openEditModal(button.dataset.id);
-  });
-  document
-    .getElementById("addTerm")
-    ?.addEventListener("click", () => openModal("termModal"));
-  document
-    .getElementById("closeTermModal")
-    ?.addEventListener("click", () => closeModal("termModal"));
-  document
-    .getElementById("cancelTermModal")
-    ?.addEventListener("click", () => closeModal("termModal"));
-  document
-    .getElementById("termForm")
-    ?.addEventListener("submit", handleAddTerm);
+  if (!window.__semesterEditClickBound) {
+    window.__semesterEditClickBound = true;
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest(".edit-term[data-id]");
+      if (button) openEditModal(button.dataset.id);
+    });
+  }
 
-  document
-    .getElementById("closeEditTermModal")
-    ?.addEventListener("click", () => closeModal("editTermModal"));
-  document
-    .getElementById("cancelEditTermModal")
-    ?.addEventListener("click", () => closeModal("editTermModal"));
-  document
-    .getElementById("editTermForm")
-    ?.addEventListener("submit", handleEditTerm);
+  if (!window.__semesterBackdropBound) {
+    window.__semesterBackdropBound = true;
+    window.addEventListener("click", (event) => {
+      const termModal = document.getElementById("termModal");
+      const editTermModal = document.getElementById("editTermModal");
+      [termModal, editTermModal].forEach((modal) => {
+        if (modal && modal.style.display === "flex" && event.target === modal) {
+          closeModal(modal.id);
+        }
+      });
+    });
 
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const editTermModal = document.getElementById("editTermModal");
+      const termModal = document.getElementById("termModal");
+      if (editTermModal?.style.display === "flex") {
+        closeModal("editTermModal");
+      } else if (termModal?.style.display === "flex") {
+        closeModal("termModal");
+      }
+    });
+  }
+
+  const addTermBtn = document.getElementById("addTerm");
+  if (addTermBtn && !addTermBtn.dataset.bound) {
+    addTermBtn.dataset.bound = "true";
+    addTermBtn.addEventListener("click", () => openModal("termModal"));
+  }
+
+  const closeTermBtn = document.getElementById("closeTermModal");
+  if (closeTermBtn && !closeTermBtn.dataset.bound) {
+    closeTermBtn.dataset.bound = "true";
+    closeTermBtn.addEventListener("click", () => closeModal("termModal"));
+  }
+
+  const cancelTermBtn = document.getElementById("cancelTermModal");
+  if (cancelTermBtn && !cancelTermBtn.dataset.bound) {
+    cancelTermBtn.dataset.bound = "true";
+    cancelTermBtn.addEventListener("click", () => closeModal("termModal"));
+  }
+
+  const termForm = document.getElementById("termForm");
+  if (termForm && !termForm.dataset.bound) {
+    termForm.dataset.bound = "true";
+    termForm.addEventListener("submit", handleAddTerm);
+  }
+
+  const closeEditBtn = document.getElementById("closeEditTermModal");
+  if (closeEditBtn && !closeEditBtn.dataset.bound) {
+    closeEditBtn.dataset.bound = "true";
+    closeEditBtn.addEventListener("click", () => closeModal("editTermModal"));
+  }
+
+  const cancelEditBtn = document.getElementById("cancelEditTermModal");
+  if (cancelEditBtn && !cancelEditBtn.dataset.bound) {
+    cancelEditBtn.dataset.bound = "true";
+    cancelEditBtn.addEventListener("click", () => closeModal("editTermModal"));
+  }
+
+  const editTermForm = document.getElementById("editTermForm");
+  if (editTermForm && !editTermForm.dataset.bound) {
+    editTermForm.dataset.bound = "true";
+    editTermForm.addEventListener("submit", handleEditTerm);
+  }
 }
 
 async function populateAcademicYearDropdowns() {
   const addSelect = document.getElementById("addAcademicYearSelect");
   const editSelect = document.getElementById("editAcademicYearSelect");
+  const editTermModal = document.getElementById("editTermModal");
 
   try {
     const { data, error } = await supabaseClient
@@ -479,11 +843,15 @@ async function populateAcademicYearDropdowns() {
       .order("year_label", { ascending: false });
 
     if (error) throw error;
+    academicYearOptions = data || [];
+    populateYearFilterOptions();
 
     if (!data || data.length === 0) {
       const emptyOption = `<option value="">No Academic Years Available</option>`;
       if (addSelect) addSelect.innerHTML = emptyOption;
-      if (editSelect) editSelect.innerHTML = emptyOption;
+      if (editSelect && editTermModal?.style.display !== "flex") {
+        editSelect.innerHTML = emptyOption;
+      }
       return;
     }
 
@@ -492,7 +860,8 @@ async function populateAcademicYearDropdowns() {
       addSelect.innerHTML = activeYears.length
         ? activeYears
             .map(
-              (item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.year_label || "")}</option>`,
+              (item) =>
+                `<option value="${escapeHTML(item.id)}">${escapeHTML(item.year_label || "")}</option>`,
             )
             .join("")
         : `<option value="">No Active Academic Years Available</option>`;
@@ -500,16 +869,37 @@ async function populateAcademicYearDropdowns() {
 
     if (editSelect && editTermModal?.style.display !== "flex") {
       editSelect.innerHTML = data
-        .map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.year_label || "")}</option>`)
+        .map(
+          (item) =>
+            `<option value="${escapeHTML(item.id)}">${escapeHTML(item.year_label || "")}</option>`,
+        )
         .join("");
     }
   } catch (error) {
     console.error("Academic year dropdown load failed:", error);
     const message = semesterErrorMessage(error, "load");
-    if (addSelect) addSelect.innerHTML = `<option value="">Academic years unavailable</option>`;
+    if (addSelect) {
+      addSelect.innerHTML = `<option value="">Academic years unavailable</option>`;
+    }
     if (editSelect && editTermModal?.style.display !== "flex") {
       editSelect.innerHTML = `<option value="">Academic years unavailable</option>`;
     }
     showToast(message, "error");
   }
+}
+
+async function refreshSemestersPage() {
+  await Promise.all([populateAcademicYearDropdowns(), loadTerms()]);
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", () => {
+    bindSemesterFilterControls();
+    setupModalListeners();
+    refreshSemestersPage();
+    setupAcademicYearRealtime();
+    if (typeof window.bindPageRefreshButton === "function") {
+      window.bindPageRefreshButton("refreshSemestersBtn", refreshSemestersPage);
+    }
+  });
 }

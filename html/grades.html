@@ -15,7 +15,7 @@
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/grades.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
@@ -38,146 +38,221 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
-    <main class="grades-main-content">
-      <header class="topbar">
-        <div>
-          <h1>Grades</h1>
-          <p>Manage grades.</p>
+  <body class="grades-page">
+    <div class="grades-container">
+      <main class="grades-main-content">
+        <header class="topbar">
+          <div class="grades-topbar-left">
+            <div class="grades-topbar-title-row">
+              <h1>Grades</h1>
+              <span id="gradesScopeChip" class="grades-scope-chip" hidden></span>
+            </div>
+            <p>Record assessment marks, inspect the class gradebook, and finalize drafted sheets.</p>
+          </div>
+
+          <div class="top-right">
+            <button
+              id="refreshGradesBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh grades"
+              title="Refresh grades"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              data-nav="academics.html"
+              class="back-grades-btn"
+            >
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+            <button id="addGrade" type="button" class="add-grades-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Enter Grades</span>
+            </button>
+          </div>
+        </header>
+
+        <section class="grades-kpis" aria-label="Grades overview">
+          <article class="grades-kpi-card">
+            <span class="grades-kpi-label">Loaded Sessions</span>
+            <strong id="gradesKpiTotal">--</strong>
+            <small id="gradesKpiTotalSub">In current view</small>
+          </article>
+          <article class="grades-kpi-card grades-kpi-card--submitted">
+            <span class="grades-kpi-label">Submitted</span>
+            <strong id="gradesKpiSubmitted">--</strong>
+            <small id="gradesKpiSubmittedSub">Finalized mark sheets</small>
+          </article>
+          <article class="grades-kpi-card grades-kpi-card--drafts">
+            <span class="grades-kpi-label">Drafts Pending</span>
+            <strong id="gradesKpiDrafts">--</strong>
+            <small id="gradesKpiDraftsSub">Awaiting submission</small>
+          </article>
+          <article class="grades-kpi-card">
+            <span class="grades-kpi-label">Student Marks</span>
+            <strong id="gradesKpiStudents">--</strong>
+            <small id="gradesKpiStudentsSub">Scored rows in view</small>
+          </article>
+        </section>
+
+        <section class="toolbar" aria-label="Filter grade sessions">
+          <div class="grades-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="gradeSearchInput"
+              placeholder="Search category, class, or subject..."
+              aria-label="Search grade sessions"
+            />
+          </div>
+
+          <select id="gradeToolbarClassSelect" aria-label="Filter by class"></select>
+
+          <select id="gradeToolbarSubjectSelect" aria-label="Filter by subject">
+            <option value="">All Subjects</option>
+          </select>
+
+          <select id="gradeToolbarYearSelect" aria-label="Filter by academic year"></select>
+
+          <select id="gradeToolbarTermSelect" aria-label="Filter by term" disabled>
+            <option value="">All Semesters</option>
+          </select>
+
+          <select id="gradeToolbarAssessmentSelect" aria-label="Filter by assessment period">
+            <option value="">All Assessment Periods</option>
+          </select>
+
+          <select id="gradeToolbarCategorySelect" aria-label="Filter by assessment category">
+            <option value="">All Assessment Categories</option>
+          </select>
+
+          <input type="date" id="gradeToolbarStartDate" aria-label="Filter by date" />
+
+          <select id="gradeToolbarStatusSelect" aria-label="Filter by status">
+            <option value="">All Statuses</option>
+            <option value="drafted">Drafted</option>
+            <option value="submitted">Submitted</option>
+          </select>
 
           <button
             type="button"
-            data-nav="academics.html"
-            class="back-grades-btn"
+            id="clearGradeFiltersBtn"
+            class="grades-clear-btn"
+            data-no-auto-icon="true"
+            hidden
           >
-            <i class="fa-solid fa-chevron-left"></i>
-            Back
+            Reset
           </button>
-        </div>
+        </section>
 
-        <button id="addGrade" class="add-grades-btn">
-          <i class="fa-solid fa-plus"></i>
-          Enter Grades
-        </button>
-      </header>
-
-      <section class="toolbar">
-        <input
-          type="search"
-          id="gradeSearchInput"
-          placeholder="Search grades..."
-        />
-
-        <select id="gradeToolbarClassSelect" aria-label="Filter by class"></select>
-
-        <select id="gradeToolbarSubjectSelect" aria-label="Filter by subject">
-          <option value="">All Subjects</option>
-        </select>
-
-        <select id="gradeToolbarYearSelect" aria-label="Filter by academic year"></select>
-
-        <select id="gradeToolbarTermSelect" aria-label="Filter by term" disabled>
-          <option value="">All Semesters</option>
-        </select>
-
-        <select id="gradeToolbarAssessmentSelect" aria-label="Filter by assessment period">
-          <option value="">All Assessment Periods</option>
-        </select>
-
-        <select id="gradeToolbarCategorySelect">
-          <option value="">All Assessment Categories</option>
-        </select>
-
-        <input type="date" id="gradeToolbarStartDate" aria-label="From date" />
-
-        <select id="gradeToolbarStatusSelect" aria-label="Filter by status">
-          <option value="">All Statuses</option>
-          <option value="drafted">Drafted</option>
-          <option value="submitted">Submitted</option>
-        </select>
-      </section>
-
-      <section class="grade-table-card gradebook-card" aria-labelledby="gradebookTitle">
-        <div class="gradebook-heading">
-          <div>
-            <h2 id="gradebookTitle">Class Gradebook</h2>
-            <p id="gradebookHint">Choose a class and subject to compare student marks across assessments.</p>
+        <section class="grade-table-card gradebook-card" aria-labelledby="gradebookTitle">
+          <div class="gradebook-heading">
+            <div>
+              <h2 id="gradebookTitle">Class Gradebook</h2>
+              <p id="gradebookHint">Choose a class and subject to compare student marks across assessments.</p>
+            </div>
+            <div class="gradebook-controls">
+              <select id="gradebookStudentSelect" aria-label="Select student in gradebook" disabled>
+                <option value="">All Students</option>
+              </select>
+            </div>
           </div>
-          <div class="gradebook-controls">
-            <select id="gradebookStudentSelect" aria-label="Select student in gradebook" disabled>
-              <option value="">All Students</option>
-            </select>
+          <div id="gradebookStudentSummary" class="gradebook-student-summary" hidden></div>
+          <div class="gradebook-scroll">
+            <table class="grades-table gradebook-table">
+              <thead id="gradebookHead"></thead>
+              <tbody id="gradebookBody"></tbody>
+            </table>
           </div>
-        </div>
-        <div id="gradebookStudentSummary" class="gradebook-student-summary" hidden></div>
-        <div class="gradebook-scroll">
-          <table class="grades-table gradebook-table">
-            <thead id="gradebookHead"></thead>
-            <tbody id="gradebookBody"></tbody>
-          </table>
-        </div>
-      </section>
+        </section>
 
-      <section class="grade-table-card">
-        <div class="bulk-status-toolbar" id="gradesBulkToolbar" hidden>
-          <label class="bulk-select-all"><input type="checkbox" id="selectAllDraftGrades" /> Select visible drafts</label>
-          <span id="gradesBulkSelectionCount" aria-live="polite">0 selected</span>
-          <button type="button" class="bulk-submit-btn" id="submitSelectedGrades">Submit selected</button>
-        </div>
-        <div id="gradesTableLoading" class="grades-table-loading" role="status" aria-live="polite" hidden>
-          <span class="grades-loading-spinner" aria-hidden="true"></span>
-          <span>Loading grade records…</span>
-        </div>
-        <table class="grades-table">
-          <thead>
-            <tr>
-              <th class="bulk-select-column"><input type="checkbox" id="selectAllDraftGradesHeader" aria-label="Select visible drafted grades" /></th>
-              <th>Assessment Category</th>
-              <th>Class</th>
-              <th>Subject</th>
-              <th>Date</th>
-              <th>Students</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
+        <section class="grade-table-card">
+          <div class="bulk-status-toolbar" id="gradesBulkToolbar" hidden>
+            <label class="bulk-select-all">
+              <input type="checkbox" id="selectAllDraftGrades" />
+              Select visible drafts
+            </label>
+            <span id="gradesBulkSelectionCount" aria-live="polite">0 selected</span>
+            <button type="button" class="bulk-submit-btn" id="submitSelectedGrades">
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+              <span>Submit selected</span>
+            </button>
+          </div>
+          <div id="gradesTableLoading" class="grades-table-loading" role="status" aria-live="polite" hidden>
+            <span class="grades-loading-spinner" aria-hidden="true"></span>
+            <span>Loading grade records…</span>
+          </div>
+          <div class="grades-table-wrap">
+            <table class="grades-table">
+              <thead>
+                <tr>
+                  <th class="bulk-select-column">
+                    <input
+                      type="checkbox"
+                      id="selectAllDraftGradesHeader"
+                      aria-label="Select visible drafted grades"
+                    />
+                  </th>
+                  <th scope="col">Assessment Category</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Students</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="grades-text-right">Actions</th>
+                </tr>
+              </thead>
 
-          <tbody id="gradesTableBody"></tbody>
-        </table>
-      </section>
+              <tbody id="gradesTableBody"></tbody>
+            </table>
+          </div>
 
-      <div class="grades-pagination">
-        <button id="nextGradesPage" type="button" hidden>Next</button>
-      </div>
-    </main>
+          <div class="grades-pagination">
+            <span id="gradesTableSummary" class="grades-page-summary" aria-live="polite">
+              Showing 0 grade sessions
+            </span>
+            <button id="nextGradesPage" type="button" hidden>Next</button>
+          </div>
+        </section>
+      </main>
+    </div>
 
     <div id="gradeModal" class="modal-grade modern-view-modal">
       <div class="grade-modal-content modern-view-modal__content">
         <div class="grade-modal-header modern-view-modal__header">
           <h2>Enter Grades</h2>
 
-          <button id="closeGradeModal">&times;</button>
+          <button
+            type="button"
+            id="closeGradeModal"
+            aria-label="Close grade setup dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
         <div class="grade-modal-body modern-view-modal__body">
           <form id="gradeForm">
             <div id="gradeSetupFeedback" class="modal-inline-feedback" role="alert" aria-live="polite" hidden></div>
             <div class="form-grid">
               <div class="form-group">
-                <label>Class *</label>
+                <label for="gradesClassSelect">Class *</label>
                 <select id="gradesClassSelect">
                   <option value="">Select Class</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label>Subject *</label>
+                <label for="gradeSubjectSelect">Subject *</label>
                 <select id="gradeSubjectSelect" disabled>
                   <option value="">Select Subject</option>
                 </select>
               </div>
 
-              <div class="form-group">
-                <label>Assessment Category *</label>
+              <div class="form-group full-width">
+                <label for="gradeAssessmentCategorySelect">Assessment Category *</label>
                 <select id="gradeAssessmentCategorySelect">
                   <option value="">Select Assessment</option>
                 </select>
@@ -186,11 +261,13 @@
 
             <div class="grade-modal-footer view-modal-footer">
               <button type="button" class="cancel-btn" id="cancelGradeModal">
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
 
               <button type="button" class="save-btn" id="loadEnterGrade">
-                Load Students
+                <i class="fa-solid fa-users" aria-hidden="true"></i>
+                <span>Load Students</span>
               </button>
             </div>
           </form>
@@ -202,7 +279,13 @@
       <div class="view-grade-modal-content modern-view-modal__content">
         <div class="view-grade-modal-header modern-view-modal__header">
           <h2>View Grades</h2>
-          <button type="button" id="closeViewGradeModal">&times;</button>
+          <button
+            type="button"
+            id="closeViewGradeModal"
+            aria-label="Close view grades dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="view-grade-body modern-view-modal__body">
@@ -245,7 +328,7 @@
             </div>
           </div>
 
-          <section class="grade-table-card">
+          <section class="grade-table-card grades-modal-roster-card">
             <table>
               <thead>
                 <tr>
@@ -259,7 +342,8 @@
 
           <div class="view-modal-footer">
             <button type="button" id="closeViewBtn" class="cancel-btn">
-              Close
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+              <span>Close</span>
             </button>
           </div>
         </div>
@@ -270,7 +354,13 @@
       <div class="editGrade-modal-content modern-view-modal__content">
         <div class="editGrade-modal-header modern-view-modal__header">
           <h2>Edit Grades</h2>
-          <button type="button" id="closeEditGradeModal">&times;</button>
+          <button
+            type="button"
+            id="closeEditGradeModal"
+            aria-label="Close edit grades dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="editGrade-modal-body modern-view-modal__body">
@@ -287,29 +377,18 @@
             <div class="details-item">
               <label>Assessment Category</label>
               <p id="editModalAssessment"></p>
-              <small
-                id="editModalCategoryMax"
-                style="color: #666; display: block"
-              >
-              </small>
+              <small id="editModalCategoryMax" class="grades-detail-hint"></small>
             </div>
 
             <div class="details-item">
               <label>Assessment Period</label>
               <p id="editModalAssessmentPeriod"></p>
-              <small
-                id="editModalPeriodMax"
-                style="color: #666; display: block"
-              >
-              </small>
+              <small id="editModalPeriodMax" class="grades-detail-hint"></small>
             </div>
 
             <div class="details-item">
               <label>Effective Max Limit</label>
-              <p
-                id="editModalMaxMarks"
-                style="font-weight: bold; color: #dc2626"
-              ></p>
+              <p id="editModalMaxMarks" class="grades-max-limit"></p>
             </div>
 
             <div class="details-item">
@@ -334,8 +413,8 @@
 
           <form id="editGradeForm">
             <div class="form-grid">
-              <div class="form-group" style="margin-bottom: 5px">
-                <label>Status *</label>
+              <div class="form-group">
+                <label for="editModalStatusSelect">Status *</label>
                 <select id="editModalStatusSelect">
                   <option value="drafted">Drafted</option>
                   <option value="submitted">Submitted</option>
@@ -343,7 +422,7 @@
               </div>
             </div>
 
-            <section class="editGrade-table-card">
+            <section class="editGrade-table-card grades-modal-roster-card">
               <table>
                 <thead>
                   <tr>
@@ -361,9 +440,13 @@
                 class="cancel-btn"
                 id="cancelEditGradeModal"
               >
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
-              <button type="submit" class="save-btn">Update Grades</button>
+              <button type="submit" class="save-btn">
+                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                <span>Update Grades</span>
+              </button>
             </div>
           </form>
         </div>
@@ -374,7 +457,13 @@
       <div class="enterGrade-modal-content modern-view-modal__content">
         <div class="enterGrade-modal-header modern-view-modal__header">
           <h2>Enter Grades</h2>
-          <button id="closeEnterGradeModal">&times;</button>
+          <button
+            type="button"
+            id="closeEnterGradeModal"
+            aria-label="Close enter grades dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="enterGrade-modal-body modern-view-modal__body">
@@ -423,8 +512,8 @@
 
           <form id="enterGradeForm">
             <div class="form-grid">
-              <div class="form-group" style="margin-bottom: 15px">
-                <label>Status *</label>
+              <div class="form-group">
+                <label for="gradeStatusSelect">Status *</label>
                 <select id="gradeStatusSelect">
                   <option value="Drafted">Drafted</option>
                   <option value="Submitted">Submitted</option>
@@ -432,7 +521,7 @@
               </div>
             </div>
 
-            <section class="enterGrade-table-card">
+            <section class="enterGrade-table-card grades-modal-roster-card">
               <table>
                 <thead>
                   <tr>
@@ -450,10 +539,12 @@
                 class="cancel-btn"
                 id="cancelEnterGradeModal"
               >
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
               <button type="button" id="saveGradesBtn" class="save-btn">
-                Save Grades
+                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                <span>Save Grades</span>
               </button>
             </div>
           </form>

@@ -174,6 +174,17 @@ window.addEventListener("click", (e) => {
   }
 });
 
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const openModal = [
+    addRecordPaymentModal,
+    viewPaymentModal,
+  ].find((modal) => modal?.style.display === "flex");
+  if (openModal) {
+    setFinanceModalVisibility(openModal, false);
+  }
+});
+
 async function loadStudentFees(options = {}) {
   const tbody = document.getElementById("student-fees-tbody");
   if (!tbody) return;
@@ -277,6 +288,9 @@ async function loadStudentFees(options = {}) {
       financeOffset = 0;
       financeHasMore = false;
       window.PageDataCache?.set(financeCacheKey, { rows: [], hasMore: false });
+      updateFinanceScopeChip();
+      syncFinanceClearFiltersButton();
+      updateFinanceSummaryKpis([]);
       tbody.innerHTML =
         '<tr><td colspan="7" class="payments-empty-state">No fee records match the selected filters.</td></tr>';
       return;
@@ -485,6 +499,160 @@ function matchesFinanceFeeFilters(row, filters) {
   );
 }
 
+function summarizeFinanceFeeRows(rows = []) {
+  let total = 0;
+  let paidCount = 0;
+  let partialCount = 0;
+  let unpaidCount = 0;
+  let totalBilled = 0;
+  let totalCollected = 0;
+  let totalBalance = 0;
+  const currencies = new Set();
+
+  for (const row of rows) {
+    total += 1;
+    const fee = row?.fee || {};
+    const status = String(fee.status || "Unpaid")
+      .trim()
+      .toLowerCase();
+    if (status === "paid") {
+      paidCount += 1;
+    } else if (status === "partial") {
+      partialCount += 1;
+    } else {
+      unpaidCount += 1;
+    }
+
+    totalBilled += Number(fee.total_fees) || 0;
+    totalCollected += Number(fee.total_paid) || 0;
+    totalBalance += Number(fee.balance) || 0;
+    const code = String(fee.currency_code || "")
+      .trim()
+      .toUpperCase();
+    if (code) currencies.add(code);
+  }
+
+  return {
+    total,
+    paidCount,
+    partialCount,
+    unpaidCount,
+    totalBilled,
+    totalCollected,
+    totalBalance,
+    currencyCode: currencies.size === 1 ? [...currencies][0] : null,
+    hasMixedCurrencies: currencies.size > 1,
+  };
+}
+
+function formatFinanceSummaryMoney(amount, currencyCode) {
+  if (typeof window?.formatSchoolMoney === "function") {
+    return window.formatSchoolMoney(amount, currencyCode);
+  }
+  const num = Number(amount || 0).toFixed(2);
+  return currencyCode ? `${currencyCode} ${num}` : num;
+}
+
+function updateFinanceScopeChip() {
+  const chip = document.getElementById("financeScopeChip");
+  if (!chip) return;
+  const yearLabel =
+    document
+      .getElementById("financeYearFilter")
+      ?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const termLabel =
+    document
+      .getElementById("financeTermFilter")
+      ?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const parts = [];
+  if (yearLabel && yearLabel !== "No academic years") parts.push(yearLabel);
+  if (termLabel && termLabel !== "No semesters") parts.push(termLabel);
+  chip.textContent = parts.join(" · ");
+  chip.hidden = parts.length === 0;
+}
+
+function syncFinanceClearFiltersButton() {
+  const clearBtn = document.getElementById("clearFinanceFiltersBtn");
+  if (!clearBtn) return;
+  const searchVal = (
+    document.getElementById("financeStudentSearch")?.value || ""
+  ).trim();
+  const statusVal =
+    document.getElementById("financeStatusFilter")?.value || "all";
+  const hasNonDefaultSelect = [
+    "financeYearFilter",
+    "financeTermFilter",
+    "financeClassFilter",
+  ].some((id) => {
+    const el = document.getElementById(id);
+    return el && el.selectedIndex > 0;
+  });
+  clearBtn.hidden = !(searchVal || statusVal !== "all" || hasNonDefaultSelect);
+}
+
+function updateFinanceSummaryKpis(matches = []) {
+  const summary = summarizeFinanceFeeRows(matches);
+  const billedEl = document.getElementById("finKpiBilled");
+  const paidEl = document.getElementById("finKpiPaid");
+  const paidSubEl = document.getElementById("finKpiPaidSub");
+  const balanceEl = document.getElementById("finKpiBalance");
+  const recordsEl = document.getElementById("finKpiRecords");
+  const breakdownEl = document.getElementById("finKpiStatusBreakdown");
+  const footerSummaryEl = document.getElementById("financeTableSummary");
+
+  if (summary.hasMixedCurrencies) {
+    if (billedEl) billedEl.textContent = "Mixed";
+    if (paidEl) paidEl.textContent = `${summary.paidCount} paid`;
+    if (paidSubEl) paidSubEl.textContent = "Multiple currencies in view";
+    if (balanceEl) {
+      balanceEl.textContent = `${summary.partialCount + summary.unpaidCount} due`;
+    }
+  } else {
+    if (billedEl) {
+      billedEl.textContent = formatFinanceSummaryMoney(
+        summary.totalBilled,
+        summary.currencyCode,
+      );
+    }
+    if (paidEl) {
+      paidEl.textContent = formatFinanceSummaryMoney(
+        summary.totalCollected,
+        summary.currencyCode,
+      );
+    }
+    if (paidSubEl) {
+      if (summary.totalBilled > 0) {
+        const pct = Math.round(
+          (summary.totalCollected / summary.totalBilled) * 100,
+        );
+        paidSubEl.textContent = `${pct}% of billed in view`;
+      } else {
+        paidSubEl.textContent = "Payments received";
+      }
+    }
+    if (balanceEl) {
+      balanceEl.textContent = formatFinanceSummaryMoney(
+        summary.totalBalance,
+        summary.currencyCode,
+      );
+    }
+  }
+
+  if (recordsEl) recordsEl.textContent = String(summary.total);
+  if (breakdownEl) {
+    breakdownEl.textContent = `${summary.paidCount} Paid · ${summary.partialCount} Partial · ${summary.unpaidCount} Unpaid`;
+  }
+  if (footerSummaryEl) {
+    const noun = summary.total === 1 ? "record" : "records";
+    footerSummaryEl.textContent =
+      financeFeeRows.length > summary.total
+        ? `Showing ${summary.total} matching ${noun} (${financeFeeRows.length} loaded)`
+        : financeHasMore
+          ? `Showing ${summary.total} payment ${noun} (more available)`
+          : `Showing ${summary.total} payment ${noun}`;
+  }
+}
+
 function renderFinanceFeeRows() {
   const tbody = document.getElementById("student-fees-tbody");
   if (!tbody) return;
@@ -498,6 +666,9 @@ function renderFinanceFeeRows() {
   const matches = financeFeeRows.filter((row) =>
     matchesFinanceFeeFilters(row, filters),
   );
+  updateFinanceScopeChip();
+  syncFinanceClearFiltersButton();
+  updateFinanceSummaryKpis(matches);
   if (!matches.length) {
     const hasRecords = financeFeeRows.length > 0;
     tbody.innerHTML = `<tr><td colspan="7" class="payments-empty-state">${hasRecords ? "No payment records match these filters." : "No fee records found."}</td></tr>`;
@@ -547,9 +718,20 @@ function renderFinanceFeeRows() {
           window.formatSchoolMoney(fee.total_paid, fee.currency_code),
           window.formatSchoolMoney(fee.balance, fee.currency_code),
         ];
-        cells.forEach((value) => {
+        cells.forEach((value, idx) => {
           const cell = document.createElement("td");
-          cell.textContent = value;
+          if (idx === 0) {
+            const pill = document.createElement("span");
+            pill.className = "finance-class-pill";
+            pill.textContent = value;
+            cell.appendChild(pill);
+          } else {
+            cell.textContent = value;
+            if (idx === 2) cell.className = "finance-money--paid";
+            if (idx === 3 && Number(fee.balance) > 0) {
+              cell.className = "finance-money--balance";
+            }
+          }
           row.appendChild(cell);
         });
         const statusCell = document.createElement("td");
@@ -1171,8 +1353,55 @@ async function initializeFinanceFilters() {
     (id) =>
       document
         .getElementById(id)
-        ?.addEventListener("change", () => loadStudentFees()),
+        ?.addEventListener("change", () => {
+          updateFinanceScopeChip();
+          syncFinanceClearFiltersButton();
+          loadStudentFees();
+        }),
   );
+
+  document
+    .getElementById("clearFinanceFiltersBtn")
+    ?.addEventListener("click", () => {
+      const searchInput = document.getElementById("financeStudentSearch");
+      if (searchInput) searchInput.value = "";
+      const statusSelect = document.getElementById("financeStatusFilter");
+      if (statusSelect) statusSelect.value = "all";
+      const yearSelect = document.getElementById("financeYearFilter");
+      if (yearSelect && yearSelect.options.length > 0) {
+        yearSelect.selectedIndex = 0;
+        populateFinanceTermFilterForYear(yearSelect.value || "");
+      }
+      ["financeTermFilter", "financeClassFilter"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && el.options.length > 0) el.selectedIndex = 0;
+      });
+      updateFinanceScopeChip();
+      syncFinanceClearFiltersButton();
+      loadStudentFees();
+    });
+
+  document
+    .getElementById("fillAllRemainingBtn")
+    ?.addEventListener("click", () => {
+      document.querySelectorAll(".item-payment-input").forEach((input) => {
+        if (input.disabled) return;
+        const max = Number(input.getAttribute("data-max"));
+        if (Number.isFinite(max) && max > 0) {
+          input.value = max.toFixed(2);
+        }
+      });
+      updateAllocationTotal();
+    });
+
+  document
+    .getElementById("clearAllAllocationsBtn")
+    ?.addEventListener("click", () => {
+      document.querySelectorAll(".item-payment-input").forEach((input) => {
+        if (!input.disabled) input.value = "";
+      });
+      updateAllocationTotal();
+    });
 
   document
     .getElementById("nextFinancePage")
@@ -1180,6 +1409,8 @@ async function initializeFinanceFilters() {
 
   try {
     await loadFinanceFilterLookups();
+    updateFinanceScopeChip();
+    syncFinanceClearFiltersButton();
   } catch (err) {
     console.error("Error loading finance filters:", err);
   }

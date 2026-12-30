@@ -39,6 +39,7 @@ jobs:
       - name: Run verified test suites
         run: |
           node --test \
+            tests/front-desk.test.mjs \
             tests/security-config.test.mjs \
             tests/historical-academic-records.test.mjs \
             tests/student-report-snapshot.test.mjs \

@@ -14,6 +14,7 @@
     />
     <title>Financial Reports - HSMS</title>
     <link rel="stylesheet" href="/css/financial-report.css" />
+    <link rel="stylesheet" href="/css/utils.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -33,94 +34,225 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="financial-report-page">
     <div class="financials-record-container">
       <main class="financials-record-main-content">
         <header class="topbar">
-          <div>
-            <h1>Financial Reports</h1>
-            <p>Comprehensive overview of school revenue, fee collections, and student payment statuses.</p>
+          <div class="fr-topbar-left">
+            <div class="fr-topbar-title-row">
+              <h1>Financial Reports</h1>
+              <span class="fr-scope-chip" id="frScopeChip">All Years · All Semesters</span>
+            </div>
+            <p>Comprehensive overview of school revenue, fee collections, outstanding balances, and student payment statuses.</p>
           </div>
-          <button
-            type="button"
-            data-nav-referrer="reports.html"
-            data-nav-fallback="finance.html"
-            class="back-financials-record-btn"
-          >
-            <i class="fa-solid fa-chevron-left"></i>
-            Back
-          </button>
+
+          <div class="fr-topbar-actions">
+            <button
+              id="refreshFinancialReportsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh financial reports"
+              title="Refresh financial reports"
+            >
+              <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+
+            <button
+              type="button"
+              class="fr-top-action-btn fr-top-action-btn--print"
+              data-report-fn="printFinancialReport"
+              title="Print report"
+            >
+              <i class="fa-solid fa-print"></i>
+              <span>Print</span>
+            </button>
+
+            <button
+              type="button"
+              class="fr-top-action-btn fr-top-action-btn--pdf"
+              data-report-fn="printFinancialReport"
+              title="Save or print PDF"
+            >
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>PDF</span>
+            </button>
+
+            <button
+              type="button"
+              class="fr-top-action-btn fr-top-action-btn--excel"
+              data-report-fn="exportFinancialReport"
+              title="Export to Excel CSV"
+            >
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Excel</span>
+            </button>
+
+            <button
+              type="button"
+              data-nav-referrer="reports.html"
+              data-nav-fallback="finance.html"
+              class="back-financials-record-btn"
+            >
+              <i class="fa-solid fa-chevron-left"></i>
+              <span>Back</span>
+            </button>
+          </div>
         </header>
 
-        <section class="toolbar">
-          <select id="filterYear">
+        <!-- Executive KPI Strip -->
+        <section class="fr-kpis" aria-label="Financial report key metrics">
+          <article class="fr-kpi-card">
+            <span class="fr-kpi-label">Expected Revenue</span>
+            <strong id="frKpiExpected">—</strong>
+            <small id="frKpiRecordsSub">0 fee records</small>
+          </article>
+
+          <article class="fr-kpi-card fr-kpi-card--collected">
+            <span class="fr-kpi-label">Collected Revenue</span>
+            <strong id="frKpiCollected">—</strong>
+            <small id="frKpiCollectionSub">0.0% collected</small>
+          </article>
+
+          <article class="fr-kpi-card fr-kpi-card--balance">
+            <span class="fr-kpi-label">Outstanding Balance</span>
+            <strong id="frKpiBalance">—</strong>
+            <small id="frKpiUnpaidSub">0 partial · 0 unpaid</small>
+          </article>
+
+          <article class="fr-kpi-card fr-kpi-card--paid">
+            <span class="fr-kpi-label">Paid Students</span>
+            <strong id="frKpiPaidCount">0</strong>
+            <small id="frKpiPaidRateSub">0% accounts settled</small>
+          </article>
+        </section>
+
+        <!-- Filter & Search Controls -->
+        <section class="toolbar" aria-label="Financial report filters">
+          <div class="fr-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="search"
+              id="financialSearchInput"
+              placeholder="Search student ID, student name, class, or semester..."
+              aria-label="Search fee records"
+            />
+          </div>
+
+          <select id="filterYear" aria-label="Filter by academic year">
             <option value="">All Academic Years</option>
           </select>
 
-          <select id="filterSemester">
+          <select id="filterSemester" aria-label="Filter by semester">
             <option value="">All Semesters</option>
           </select>
 
-          <select id="filterClass">
+          <select id="filterClass" aria-label="Filter by class">
             <option value="">All Classes</option>
           </select>
+
+          <select id="filterPaymentStatus" aria-label="Filter by payment status">
+            <option value="">All Statuses</option>
+            <option value="paid">Paid</option>
+            <option value="partial">Partial</option>
+            <option value="unpaid">Unpaid</option>
+          </select>
+
+          <select id="filterCurrency" aria-label="Filter by currency">
+            <option value="">All Currencies</option>
+          </select>
+
+          <button
+            type="button"
+            id="clearFinancialReportFiltersBtn"
+            class="fr-clear-btn"
+            hidden
+          >
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Reset</span>
+          </button>
         </section>
 
         <!-- Executive Summary Table -->
-        <section class="financials-record-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Expected Revenue</th>
-                <th>Collected Revenue</th>
-                <th>Outstanding Balance</th>
-                <th>Paid Students</th>
-                <th>Partial Payments</th>
-                <th>Unpaid Students</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="financials-record-table-card fr-summary-section">
+          <div class="fr-card-header">
+            <div>
+              <h3>Executive Summary</h3>
+              <p>Currency-grouped totals for billed fees, collections, receivables, and settlement status.</p>
+            </div>
+          </div>
 
-            <tbody id="financialSummaryBody">
-              <tr>
-                <td colspan="7" style="text-align: center; padding: 24px; color: #64748b;">
-                  <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i>
-                  Loading financial data...
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="fr-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Expected Revenue</th>
+                  <th>Collected Revenue</th>
+                  <th>Outstanding Balance</th>
+                  <th>Paid Students</th>
+                  <th>Partial Payments</th>
+                  <th>Unpaid Students</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="financialSummaryBody">
+                <tr>
+                  <td colspan="7" class="fr-loading-cell">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    Loading financial data...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <!-- Detailed Breakdown -->
         <section class="report-detail-section">
           <div class="report-detail-header">
-            <h3>Student Fee Roster</h3>
+            <div>
+              <h3>Student Fee Roster</h3>
+              <p class="fr-detail-subtitle" id="detailSubtitle">
+                Per-student billing ledger with class placement, semester, amounts paid, and remaining balances.
+              </p>
+            </div>
             <span class="report-detail-count" id="detailRecordCount">0 records</span>
           </div>
 
           <div class="financials-record-table-card">
-            <table>
-              <thead>
-                <tr>
-                  <th>Student ID</th>
-                  <th>Student Name</th>
-                  <th>Class</th>
-                  <th>Semester</th>
-                  <th>Expected Fee</th>
-                  <th>Amount Paid</th>
-                  <th>Balance Due</th>
-                  <th>Payment Status</th>
-                </tr>
-              </thead>
-              <tbody id="financialDetailBody">
-                <tr>
-                  <td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">
-                    Loading student details...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="fr-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Student ID</th>
+                    <th>Student Name</th>
+                    <th>Class</th>
+                    <th>Semester</th>
+                    <th>Expected Fee</th>
+                    <th>Amount Paid</th>
+                    <th>Balance Due</th>
+                    <th>Payment Status</th>
+                  </tr>
+                </thead>
+                <tbody id="financialDetailBody">
+                  <tr>
+                    <td colspan="8" class="fr-loading-cell">
+                      Loading student details...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="fr-table-footer">
+              <span id="financialDetailSummaryFooter">
+                Showing 0 fee records.
+              </span>
+              <div class="fr-pagination" id="financialPagination">
+                <button type="button" id="frPrevPageBtn" disabled>Previous</button>
+                <span id="frPageLabel">Page 1 of 1</span>
+                <button type="button" id="frNextPageBtn" disabled>Next</button>
+              </div>
+            </div>
           </div>
         </section>
       </main>

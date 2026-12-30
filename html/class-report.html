@@ -14,6 +14,7 @@
     />
     <title>Class Reports - HSMS</title>
     <link rel="stylesheet" href="/css/class-report.css" />
+    <link rel="stylesheet" href="/css/utils.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -33,87 +34,210 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="class-report-page">
     <div class="classes-report-container">
       <main class="classes-report-main-content">
         <header class="topbar">
-          <div>
-            <h1>Class Reports</h1>
-            <p>Classroom capacities, enrollment distribution, and active class statuses.</p>
+          <div class="cr-topbar-left">
+            <div class="cr-topbar-title-row">
+              <h1>Class Reports</h1>
+              <span class="cr-scope-chip" id="crScopeChip">All Years · All Levels</span>
+            </div>
+            <p>Classroom capacities, enrollment distribution, utilization balance, and class statuses.</p>
           </div>
 
-          <button
-            type="button"
-            data-nav="reports.html"
-            class="back-classes-report-btn"
-          >
-            <i class="fa-solid fa-chevron-left"></i>
-            Back
-          </button>
+          <div class="cr-topbar-actions">
+            <button
+              id="refreshClassReportsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh class reports"
+              title="Refresh class reports"
+            >
+              <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+
+            <button
+              type="button"
+              class="cr-top-action-btn cr-top-action-btn--print"
+              data-report-fn="printClassReport"
+              title="Print report"
+            >
+              <i class="fa-solid fa-print"></i>
+              <span>Print</span>
+            </button>
+
+            <button
+              type="button"
+              class="cr-top-action-btn cr-top-action-btn--pdf"
+              data-report-fn="printClassReport"
+              title="Save or print PDF"
+            >
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>PDF</span>
+            </button>
+
+            <button
+              type="button"
+              class="cr-top-action-btn cr-top-action-btn--excel"
+              data-report-fn="exportClassReport"
+              title="Export to Excel CSV"
+            >
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Excel</span>
+            </button>
+
+            <button
+              type="button"
+              data-nav="reports.html"
+              class="back-classes-report-btn"
+            >
+              <i class="fa-solid fa-chevron-left"></i>
+              <span>Back</span>
+            </button>
+          </div>
         </header>
 
-        <section class="toolbar">
-          <select id="filterStatus">
+        <!-- Executive KPI Strip -->
+        <section class="cr-kpis" aria-label="Class report key metrics">
+          <article class="cr-kpi-card">
+            <span class="cr-kpi-label">Total Classes</span>
+            <strong id="crKpiTotal">0</strong>
+            <small id="crKpiStatusSub">0 active · 0 inactive</small>
+          </article>
+
+          <article class="cr-kpi-card cr-kpi-card--capacity">
+            <span class="cr-kpi-label">Total Capacity</span>
+            <strong id="crKpiCapacity">0</strong>
+            <small id="crKpiCapacitySub">0 seats available</small>
+          </article>
+
+          <article class="cr-kpi-card cr-kpi-card--enrolled">
+            <span class="cr-kpi-label">Enrolled Students</span>
+            <strong id="crKpiEnrolled">0</strong>
+            <small id="crKpiEnrolledSub">0.0 avg students / class</small>
+          </article>
+
+          <article class="cr-kpi-card cr-kpi-card--util">
+            <span class="cr-kpi-label">Seat Utilization</span>
+            <strong id="crKpiUtilization">0.0%</strong>
+            <small id="crKpiUtilSub">0 classes at 80%+ capacity</small>
+          </article>
+        </section>
+
+        <!-- Filter & Search Controls -->
+        <section class="toolbar" aria-label="Class report filters">
+          <div class="cr-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="search"
+              id="classSearchInput"
+              placeholder="Search class name or school level..."
+              aria-label="Search classes"
+            />
+          </div>
+
+          <select id="filterLevel" aria-label="Filter by school level">
+            <option value="">All Levels</option>
+          </select>
+
+          <select id="filterStatus" aria-label="Filter by class status">
             <option value="">All Statuses</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
 
-          <select id="filterYear">
+          <select id="filterYear" aria-label="Filter by academic year">
             <option value="">All Academic Years</option>
           </select>
+
+          <select id="filterUtilization" aria-label="Filter by capacity utilization">
+            <option value="">All Utilization</option>
+            <option value="healthy">Healthy (&lt;80%)</option>
+            <option value="warning">Near Full (80–94%)</option>
+            <option value="critical">At / Over Limit (95%+)</option>
+          </select>
+
+          <button
+            type="button"
+            id="clearClassReportFiltersBtn"
+            class="cr-clear-btn"
+            hidden
+          >
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Reset</span>
+          </button>
         </section>
 
         <!-- Executive Summary Table -->
-        <section class="classes-report-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Total Classes</th>
-                <th>Active Classes</th>
-                <th>Inactive Classes</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="classes-report-table-card cr-summary-section">
+          <div class="cr-card-header">
+            <div>
+              <h3>Executive Summary</h3>
+              <p>Live class totals across the active filter scope with print and spreadsheet exports.</p>
+            </div>
+          </div>
 
-            <tbody id="classSummaryBody">
-              <tr>
-                <td colspan="4" style="text-align: center; padding: 24px; color: #64748b;">
-                  <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i>
-                  Loading class metrics...
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="cr-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Total Classes</th>
+                  <th>Active Classes</th>
+                  <th>Inactive Classes</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="classSummaryBody">
+                <tr>
+                  <td colspan="4" class="cr-loading-cell">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    Loading class metrics...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <!-- Detailed Breakdown -->
         <section class="report-detail-section">
           <div class="report-detail-header">
-            <h3>Classroom Capacity & Enrollment Roster</h3>
+            <div>
+              <h3>Classroom Capacity &amp; Enrollment Roster</h3>
+              <p class="cr-detail-subtitle" id="detailSubtitle">
+                Natural grade ordering with school level grouping, seat counts, and capacity load bars.
+              </p>
+            </div>
             <span class="report-detail-count" id="detailRecordCount">0 classes</span>
           </div>
 
           <div class="classes-report-table-card">
-            <table>
-              <thead>
-                <tr>
-                  <th>Class Name</th>
-                  <th>School Level</th>
-                  <th>Capacity</th>
-                  <th>Enrolled Students</th>
-                  <th>Capacity Utilization</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="classDetailBody">
-                <tr>
-                  <td colspan="6" style="text-align: center; padding: 20px; color: #94a3b8;">
-                    Loading class details...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="cr-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Class Name</th>
+                    <th>School Level</th>
+                    <th>Capacity</th>
+                    <th>Enrolled Students</th>
+                    <th>Capacity Utilization</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="classDetailBody">
+                  <tr>
+                    <td colspan="6" class="cr-loading-cell">
+                      Loading class details...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="cr-table-footer" id="classDetailSummaryFooter">
+              Showing 0 classes · 0 enrolled across 0 total seats (0.0% utilization).
+            </div>
           </div>
         </section>
       </main>

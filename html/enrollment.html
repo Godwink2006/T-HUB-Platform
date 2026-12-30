@@ -15,12 +15,11 @@
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/enrollment.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -39,14 +38,25 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
-    <header class="topbar">
-      <div>
-        <h1>Enrollment</h1>
-        <p>Manage enrollment.</p>
+  <body class="enrollment-page">
+    <main class="enrollment-main-content">
+      <header class="topbar">
+        <div class="enr-topbar-left">
+          <div class="enr-topbar-title-row">
+            <h1>Enrollment</h1>
+            <span id="enrScopeChip" class="enr-scope-chip" hidden></span>
+          </div>
+          <p>Manage student enrollments, semester transitions, grade promotions, and school transfers.</p>
+        </div>
 
         <div class="page-header-actions">
-          <button id="refreshEnrollmentBtn" class="page-refresh-button" type="button" aria-label="Refresh enrollments" title="Refresh enrollments">
+          <button
+            id="refreshEnrollmentBtn"
+            class="page-refresh-button"
+            type="button"
+            aria-label="Refresh enrollments"
+            title="Refresh enrollments"
+          >
             <i class="fa-solid fa-rotate" aria-hidden="true"></i>
           </button>
           <button
@@ -54,283 +64,258 @@
             data-nav="academics.html"
             class="back-academics-btn"
           >
-            <i class="fa-solid fa-chevron-left"></i>
-            Back
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            <span>Back</span>
+          </button>
+          <button id="btnReceiveStudentTransfer" type="button" class="btn-primary enr-transfer-btn">
+            <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+            <span>Receive Student Transfer</span>
           </button>
         </div>
-      </div>
-    </header>
+      </header>
 
-    <div class="enrollment-transfer-toolbar">
-      <button id="btnReceiveStudentTransfer" type="button" class="btn-primary">
-        <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
-        Receive student transfer
-      </button>
-    </div>
+      <section class="enrollment-kpis" aria-label="Enrollment overview">
+        <article class="enr-kpi-card">
+          <span class="enr-kpi-label">In View</span>
+          <strong id="enrKpiTotal">--</strong>
+          <small id="enrKpiTotalSub">Loaded enrollment records</small>
+        </article>
+        <article class="enr-kpi-card enr-kpi-card--active">
+          <span class="enr-kpi-label">Active Standing</span>
+          <strong id="enrKpiStanding">--</strong>
+          <small id="enrKpiStandingSub">Normal, Promoted &amp; Repeating</small>
+        </article>
+        <article class="enr-kpi-card">
+          <span class="enr-kpi-label">Selected Rows</span>
+          <strong id="enrKpiSelected">0</strong>
+          <small id="enrKpiSelectedSub">Select rows for bulk actions</small>
+        </article>
+        <article class="enr-kpi-card">
+          <span class="enr-kpi-label">Transfers &amp; Alumni</span>
+          <strong id="enrKpiCompleted">--</strong>
+          <small id="enrKpiCompletedSub">0 transferred · 0 graduated</small>
+        </article>
+      </section>
 
-    <section class="enrollment-filters" aria-label="Filter enrollment records">
-      <div class="enrollment-search-field">
-        <label for="enrollmentSearch">Search</label>
-        <input
-          id="enrollmentSearch"
-          type="search"
-          placeholder="Search student or class..."
-          autocomplete="off"
-        />
-      </div>
-      <div class="enrollment-filter-field">
-        <label for="filterAcademicYear">Academic year</label>
-        <select id="filterAcademicYear"></select>
-      </div>
-      <div class="enrollment-filter-field">
-        <label for="filterSemester">Semester</label>
-        <select id="filterSemester"></select>
-      </div>
-      <div class="enrollment-filter-field">
-        <label for="filterStatus">Status</label>
-        <select id="filterStatus">
-          <option value="">All statuses</option>
-          <option value="Normal">Normal</option>
-          <option value="Repeating">Repeating</option>
-          <option value="Promoted">Promoted</option>
-          <option value="Graduated">Graduated</option>
-          <option value="Transferred">Transferred</option>
-        </select>
-      </div>
-      <div class="enrollment-filter-field">
-        <label for="filterClass">Class</label>
-        <select id="filterClass"></select>
-      </div>
-      <button
-        id="clearEnrollmentFilters"
-        type="button"
-        class="clear-filters-btn"
-      >
-        Clear filters
-      </button>
-      <span
-        id="enrollmentResultCount"
-        class="enrollment-result-count"
-        aria-live="polite"
-      ></span>
-    </section>
-
-    <div class="table-container">
-      <table class="student-table">
-        <thead>
-          <tr>
-            <th><input type="checkbox" id="selectAll" /></th>
-            <th>Student Name</th>
-            <th>Class</th>
-            <th>Academic Year</th>
-            <th>Semester</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="studentTableBody"></tbody>
-      </table>
-    </div>
-
-    <div id="bulkActionBar" class="bulk-action-bar">
-      <span id="selectedCount">0 students selected</span>
-      <button id="btnGenerateTransferCode" type="button" class="btn-primary">
-        <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
-        Generate transfer code
-      </button>
-      <div class="tooltip-container">
-        <button id="btnChangeStatus" class="btn-secondary">
-          Change Status
-        </button>
-        <div class="tooltip-card">
-          <p style="margin: 0 0 5px 0; font-weight: 600; color: #000">
-            📌 Status Guide
-          </p>
-          <p style="margin: 0 0 6px 0">
-            This allows you to update the enrollment status (e.g., Normal,
-            Repeating, Promoted, or Graduated) for the selected student(s).
-          </p>
-          <p
-            style="
-              margin: 0;
-              font-size: 11px;
-              color: grey;
-              border-top: 0.5px solid rgb(219, 215, 215);
-              padding-top: 4px;
-            "
-          >
-            <em>Note:</em> Select the student row using the checkbox first
-            before clicking this button. <b>Recommendation: For graduated and transfer students. We recommend you set all their records to the enrolled status including old records or enrollment history</b>
-          </p>
+      <section class="enrollment-filters" aria-label="Filter enrollment records">
+        <div class="enrollment-search-field">
+          <label for="enrollmentSearch">Search</label>
+          <div class="enr-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              id="enrollmentSearch"
+              type="search"
+              placeholder="Search student name, ID, or class..."
+              autocomplete="off"
+            />
+          </div>
         </div>
-      </div>
-      <div class="tooltip-container">
-        <button id="btnSemesterMove" class="btn-primary">
-          Move to 2nd Semester
-        </button>
-        <div class="tooltip-card">
-          <p style="margin: 0 0 5px 0; font-weight: 600; color: #000">
-            📌 Semester Move Guide
-          </p>
-          <p style="margin: 0 0 6px 0">
-            This transitions the selected student(s) directly into the 2nd
-            Semester for their current class and academic year, creating their
-            new semester fee structure records.
-          </p>
-          <p
-            style="
-              margin: 0;
-              font-size: 11px;
-              color: grey;
-              border-top: 0.5px solid rgb(219, 215, 215);
-              padding-top: 4px;
-            "
-          >
-            <em>Note:</em> Apply to every student. Use this when students are staying in the same
-            grade/class for the next semester rather than changing grade levels. <b>Do it class by class</b>
-          </p>
+        <div class="enrollment-filter-field">
+          <label for="filterAcademicYear">Academic year</label>
+          <select id="filterAcademicYear"></select>
         </div>
-      </div>
-
-      <div class="tooltip-container">
-        <button id="btnPromoteStudents" class="btn-primary">
-          2nd Semester Promotion
-        </button>
-        <div class="tooltip-card">
-          <p style="margin: 0 0 5px 0; font-weight: 600; color: #000">
-            📌 Promotion Guide
-          </p>
-          <p style="margin: 0 0 6px 0">
-            This will promote this student to the next class and 2nd semester
-            with the fee structure.
-          </p>
-          <p
-            style="
-              margin: 0;
-              font-size: 11px;
-              color: grey;
-              border-top: 0.5px solid rgb(219, 215, 215);
-              padding-top: 4px;
-            "
-          >
-            <em>Note:</em> Use for all grades, including Grade 9 to 10. This action creates the enrollment and fee record. Use the separate Grade 9 to 10 action when creating a login during promotion. <b>Do it class by class</b>
-          </p>
+        <div class="enrollment-filter-field">
+          <label for="filterSemester">Semester</label>
+          <select id="filterSemester"></select>
         </div>
-      </div>
-
-      <div class="tooltip-container">
-        <button id="btnNewYearMove">New Year Movement</button>
-        <div class="tooltip-card">
-          <p style="margin: 0 0 5px 0; font-weight: 600; color: #000">
-            📌 New Year Movement Guide
-          </p>
-          <p style="margin: 0 0 6px 0">
-            Moves or shifts students to the next academic year while keeping them in the same class, allowing them
-            for the new academic year to get the new fee structure.
-          </p>
-          <p
-            style="
-              margin: 0;
-              font-size: 11px;
-              color: grey;
-              border-top: 0.5px solid rgb(219, 215, 215);
-              padding-top: 4px;
-            "
-          >
-            <em>Note:</em> Use for every students. This is for students who are staying in the same grade/class for the next academic year rather than changing grade levels. This allows students to get the new fee structure for the new academic year and
-            adjustments without grade progression. <b>Do it class by class</b>
-          </p>
+        <div class="enrollment-filter-field">
+          <label for="filterStatus">Status</label>
+          <select id="filterStatus">
+            <option value="">All statuses</option>
+            <option value="Normal">Normal</option>
+            <option value="Repeating">Repeating</option>
+            <option value="Promoted">Promoted</option>
+            <option value="Graduated">Graduated</option>
+            <option value="Transferred">Transferred</option>
+          </select>
         </div>
-      </div>
-
-      <div class="tooltip-container">
-        <button id="btnPromoteNextYear">New year promotion</button>
-        <div class="tooltip-card">
-          <p style="margin: 0 0 5px 0; font-weight: 600; color: #000">
-            📌 New Year Promotion Guide
-          </p>
-          <p style="margin: 0 0 6px 0">
-            Advances students from their current grade level to the next
-            sequential grade for the upcoming academic year.
-          </p>
-          <p
-            style="
-              margin: 0;
-              font-size: 11px;
-              color: grey;
-              border-top: 0.5px solid rgb(219, 215, 215);
-              padding-top: 4px;
-            "
-          >
-            <em>Note:</em> Use for all grades, including Grade 9 to 10. This action creates the enrollment and fee record. Use the separate Grade 9 to 10 action when creating a login during promotion. <b>Do it class by class</b>
-          </p>
+        <div class="enrollment-filter-field">
+          <label for="filterClass">Class</label>
+          <select id="filterClass"></select>
         </div>
-      </div>
-
-      <div class="tooltip-container">
-        <button id="btnPromoteGrade9To10" class="btn btn-primary">
-          Promote Grade 9 to 10 2nd semester (Create User)
-        </button>
-        <div class="tooltip-card">
-          <p style="margin: 0 0 5px 0; font-weight: 600; color: #000">
-            📌 Grade 9 to 10 Promotion Guide
-          </p>
-          <p style="margin: 0 0 6px 0">
-            This will promote this student to the next class and 2nd semester
-            with the fee structure.
-          </p>
-          <p
-            style="
-              margin: 0;
-              font-size: 11px;
-              color: grey;
-              border-top: 0.5px solid rgb(219, 215, 215);
-              padding-top: 4px;
-            "
-          >
-            <em>Note:</em> Only apply to students coming from Grade 9 going to Grade 10. <b>Do it 1 student at a time</b>
-          </p>
-        </div>
-      </div>
-
-      <div class="tooltip-container">
-        <button id="btnPromoteGrade9To10yearly" class="btn btn-primary">
-          Promote Grade 9 to 10 yearly (Create User)
-        </button>
-        <div class="tooltip-card">
-          <p style="margin: 0 0 5px 0; font-weight: 600; color: #000">
-            📌 Grade 9 to 10 yearly Promotion Guide
-          </p>
-          <p style="margin: 0 0 6px 0">
-            This will promote this student to the next class and next academic
-            year and 1st semester with the fee structure.
-          </p>
-          <p
-            style="
-              margin: 0;
-              font-size: 11px;
-              color: grey;
-              border-top: 0.5px solid rgb(219, 215, 215);
-              padding-top: 4px;
-            "
-          >
-            <em>Note:</em> Only apply to students coming from Grade 9 going to Grade 10 for the upcoming academic year. <b>Do it 1 student at a time</b>
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <div id="actionModal" class="modal-overlay">
-      <div class="modal-content">
-        <h3 id="modalTitle">Action Title</h3>
-        <div id="modalBody" style="margin-top: 12px"></div>
-        <div
-          style="
-            margin-top: 20px;
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-          "
+        <button
+          id="clearEnrollmentFilters"
+          type="button"
+          class="clear-filters-btn"
         >
+          Clear filters
+        </button>
+        <div class="enr-filter-meta">
+          <span
+            id="enrollmentResultCount"
+            class="enrollment-result-count"
+            aria-live="polite"
+          ></span>
+        </div>
+      </section>
+
+      <section class="enrollment-table-card">
+        <div class="table-container">
+          <table class="student-table">
+            <thead>
+              <tr>
+                <th scope="col" class="enr-check-col">
+                  <input type="checkbox" id="selectAll" aria-label="Select all visible enrollments" />
+                </th>
+                <th scope="col">Student</th>
+                <th scope="col">Class</th>
+                <th scope="col">Academic Year</th>
+                <th scope="col">Semester</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody id="studentTableBody"></tbody>
+          </table>
+        </div>
+        <div class="enr-table-footer">
+          <span id="enrollmentFooterSummary" class="enr-table-footer-summary" aria-live="polite">Showing 0 enrollments</span>
+        </div>
+      </section>
+    </main>
+
+    <div id="bulkActionBar" class="bulk-action-bar" role="region" aria-label="Bulk enrollment actions">
+      <div class="enr-bulk-header">
+        <span id="selectedCount" class="enr-selected-badge">0 records selected</span>
+        <button
+          id="clearEnrollmentSelectionBtn"
+          type="button"
+          class="enr-bulk-clear-btn"
+          data-no-auto-icon="true"
+        >
+          Clear selection
+        </button>
+      </div>
+
+      <div class="enr-bulk-actions">
+        <button id="btnGenerateTransferCode" type="button" class="btn-primary enr-bulk-btn enr-bulk-btn--primary">
+          <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
+          <span>Generate Transfer Code</span>
+        </button>
+
+        <div class="tooltip-container">
+          <button id="btnChangeStatus" type="button" class="btn-secondary enr-bulk-btn enr-bulk-btn--slate">
+            <i class="fa-solid fa-tags" aria-hidden="true"></i>
+            <span>Change Status</span>
+          </button>
+          <div class="tooltip-card">
+            <p class="tooltip-title">Status Guide</p>
+            <p class="tooltip-desc">
+              Update the enrollment status (e.g., Normal, Repeating, Promoted, or Graduated) for the selected student(s).
+            </p>
+            <p class="tooltip-note">
+              <em>Note:</em> Select student row(s) first. For graduated or transferred students, ensure old enrollment records reflect their completed status cleanly.
+            </p>
+          </div>
+        </div>
+
+        <div class="tooltip-container">
+          <button id="btnSemesterMove" type="button" class="btn-primary enr-bulk-btn">
+            <i class="fa-solid fa-forward-step" aria-hidden="true"></i>
+            <span>Move to 2nd Semester</span>
+          </button>
+          <div class="tooltip-card">
+            <p class="tooltip-title">Semester Move Guide</p>
+            <p class="tooltip-desc">
+              Transitions selected student(s) into the 2nd Semester for their current class and academic year, creating their fee structure records.
+            </p>
+            <p class="tooltip-note">
+              <em>Note:</em> Apply to students staying in the same class for the next semester. <strong>Process class by class.</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="tooltip-container">
+          <button id="btnPromoteStudents" type="button" class="btn-primary enr-bulk-btn">
+            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            <span>2nd Semester Promotion</span>
+          </button>
+          <div class="tooltip-card">
+            <p class="tooltip-title">Promotion Guide</p>
+            <p class="tooltip-desc">
+              Promotes selected student(s) to the next class and 2nd semester with their fee structure.
+            </p>
+            <p class="tooltip-note">
+              <em>Note:</em> Use the dedicated Grade 9 to 10 action if a student account needs to be created during promotion. <strong>Process class by class.</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="tooltip-container">
+          <button id="btnNewYearMove" type="button" class="btn-primary enr-bulk-btn">
+            <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>
+            <span>New Year Movement</span>
+          </button>
+          <div class="tooltip-card">
+            <p class="tooltip-title">New Year Movement Guide</p>
+            <p class="tooltip-desc">
+              Moves students into the next academic year while keeping them in the same class so new-year fees apply.
+            </p>
+            <p class="tooltip-note">
+              <em>Note:</em> Use for repeating or same-grade continuity into a new academic year. <strong>Process class by class.</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="tooltip-container">
+          <button id="btnPromoteNextYear" type="button" class="btn-primary enr-bulk-btn">
+            <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+            <span>New Year Promotion</span>
+          </button>
+          <div class="tooltip-card">
+            <p class="tooltip-title">New Year Promotion Guide</p>
+            <p class="tooltip-desc">
+              Advances students from their current grade level to the next sequential grade for the upcoming academic year.
+            </p>
+            <p class="tooltip-note">
+              <em>Note:</em> Use the dedicated Grade 9 to 10 action if creating a student portal login during promotion. <strong>Process class by class.</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="tooltip-container">
+          <button id="btnPromoteGrade9To10" type="button" class="btn-primary enr-bulk-btn enr-bulk-btn--emerald">
+            <i class="fa-solid fa-user-check" aria-hidden="true"></i>
+            <span>Grade 9 → 10 (2nd Sem User)</span>
+          </button>
+          <div class="tooltip-card">
+            <p class="tooltip-title">Grade 9 to 10 Promotion Guide</p>
+            <p class="tooltip-desc">
+              Creates a high school student portal account and promotes the student to Grade 10 (2nd semester) with fees.
+            </p>
+            <p class="tooltip-note">
+              <em>Note:</em> For students advancing from Grade 9 to Grade 10. <strong>Process 1 student at a time.</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="tooltip-container">
+          <button id="btnPromoteGrade9To10yearly" type="button" class="btn-primary enr-bulk-btn enr-bulk-btn--emerald">
+            <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+            <span>Grade 9 → 10 (Yearly User)</span>
+          </button>
+          <div class="tooltip-card">
+            <p class="tooltip-title">Grade 9 to 10 Yearly Promotion Guide</p>
+            <p class="tooltip-desc">
+              Creates a high school student portal account and promotes the student to Grade 10 (1st semester) for the new academic year.
+            </p>
+            <p class="tooltip-note">
+              <em>Note:</em> For students advancing from Grade 9 to Grade 10 across academic years. <strong>Process 1 student at a time.</strong>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="actionModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-content">
+        <div class="enr-modal-header">
+          <h3 id="modalTitle">Action Title</h3>
+          <button type="button" id="closeActionModal" class="enr-modal-close" aria-label="Close modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div id="modalBody" class="enr-modal-body"></div>
+        <div class="enr-modal-footer">
           <button id="modalCancel" type="button" class="btn-secondary">
             Cancel
           </button>

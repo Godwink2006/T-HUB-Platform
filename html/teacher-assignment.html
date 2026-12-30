@@ -15,45 +15,55 @@
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/teacher-assignment.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="teacher-assignment-page">
     <div class="assigns-container">
       <main class="assigns-main-content">
         <header class="topbar">
-          <div>
-            <h1>Teacher Assignments</h1>
-            <p>Manage teacher assignment.</p>
+          <div class="assign-topbar-left">
+            <div class="assign-topbar-title-row">
+              <h1>Teacher Assignments</h1>
+              <span id="assignScopeChip" class="assign-scope-chip" hidden></span>
+            </div>
+            <p>Assign teachers to classes and subjects, designate class teachers, and bulk import schedules.</p>
+          </div>
 
+          <div class="topbar-actions">
+            <button
+              id="refreshAssignmentsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh assignments"
+              title="Refresh assignments"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
             <button
               type="button"
               data-nav="academics.html"
               class="back-academics-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
             </button>
-          </div>
-
-          <div class="topbar-actions">
             <input
               type="file"
               id="assignmentImportFile"
@@ -63,32 +73,59 @@
             <button
               type="button"
               id="downloadAssignmentTemplateBtn"
-              class="import-template-btn"
+              class="import-template-btn assign-btn--secondary"
             >
-              <i class="fa-solid fa-download"></i>
-              Template
+              <i class="fa-solid fa-download" aria-hidden="true"></i>
+              <span>Template</span>
             </button>
             <button
               type="button"
               id="importAssignmentsBtn"
-              class="import-assignments-btn"
+              class="import-assignments-btn assign-btn--secondary"
             >
-              <i class="fa-solid fa-file-import"></i>
-              Import CSV
+              <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+              <span>Import CSV</span>
             </button>
-            <button id="addAssign" class="add-assigns-btn">
-              <i class="fa-solid fa-plus"></i>
-              Assign
+            <button id="addAssign" type="button" class="add-assigns-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Assign</span>
             </button>
           </div>
         </header>
 
-        <section class="toolbar">
-          <input
-            type="search"
-            id="assignSearchInput"
-            placeholder="Search assignments..."
-          />
+        <section class="assigns-kpis" aria-label="Assignment overview">
+          <article class="assign-kpi-card">
+            <span class="assign-kpi-label">Loaded Assignments</span>
+            <strong id="assignKpiTotal">--</strong>
+            <small id="assignKpiTotalSub">In current table view</small>
+          </article>
+          <article class="assign-kpi-card assign-kpi-card--active">
+            <span class="assign-kpi-label">Active Allocations</span>
+            <strong id="assignKpiActive">--</strong>
+            <small id="assignKpiActiveSub">Active teaching rows</small>
+          </article>
+          <article class="assign-kpi-card">
+            <span class="assign-kpi-label">Class Teachers</span>
+            <strong id="assignKpiClassTeachers">--</strong>
+            <small id="assignKpiClassTeachersSub">Homeroom leads in view</small>
+          </article>
+          <article class="assign-kpi-card">
+            <span class="assign-kpi-label">Subjects Covered</span>
+            <strong id="assignKpiSubjects">--</strong>
+            <small id="assignKpiSubjectsSub">Distinct subjects in view</small>
+          </article>
+        </section>
+
+        <section class="toolbar" aria-label="Filter teacher assignments">
+          <div class="assign-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="assignSearchInput"
+              placeholder="Search teacher, Staff ID, subject, class..."
+              aria-label="Search assignments"
+            />
+          </div>
 
           <select id="filterSubject" aria-label="Filter by subject">
             <option value="">All Subjects</option>
@@ -103,32 +140,44 @@
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
+
+          <button
+            type="button"
+            id="clearAssignmentFiltersBtn"
+            class="assign-clear-btn"
+            data-no-auto-icon="true"
+            hidden
+          >
+            Reset
+          </button>
         </section>
 
         <section class="assigns-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Teacher</th>
-                <th>Subject</th>
-                <th>Class</th>
-                <th>Academic Year</th>
-                <th>Class Teacher</th>
-                <th>Description</th>
-                <th>Created At</th>
-                <th>Updated At</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+          <div class="assign-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Teacher</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Academic Year</th>
+                  <th scope="col">Class Teacher</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Created At</th>
+                  <th scope="col">Updated At</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
 
-            <tbody id="assignmentsTableBody"></tbody>
-          </table>
+              <tbody id="assignmentsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="assignment-pagination">
+            <span id="assignmentsTableSummary" class="assign-page-summary" aria-live="polite">Showing 0 assignments</span>
+            <button id="nextAssignmentsPage" type="button" hidden>Load more assignments</button>
+          </div>
         </section>
-
-        <div class="assignment-pagination">
-          <button id="nextAssignmentsPage" type="button" hidden>Next</button>
-        </div>
       </main>
     </div>
 
@@ -175,7 +224,7 @@
                 <th>Class Teacher</th>
                 <th>Status</th>
                 <th>Description</th>
-                <th style="text-align: right;">Action</th>
+                <th class="assign-text-right">Action</th>
               </tr>
             </thead>
             <tbody id="assignmentImportPreviewBody"></tbody>
@@ -209,11 +258,13 @@
       </section>
     </div>
 
-    <div id="assignModal" class="modal-assign modern-view-modal" style="display: none">
+    <div id="assignModal" class="modal-assign modern-view-modal" style="display: none" role="dialog" aria-modal="true" aria-labelledby="assignModalTitle">
       <div class="assign-modal-content modern-view-modal__content">
         <div class="assign-modal-header modern-view-modal__header">
-          <h2>Assign Teacher</h2>
-          <button id="closeAssignModal" type="button">&times;</button>
+          <h2 id="assignModalTitle">Assign Teacher</h2>
+          <button id="closeAssignModal" type="button" aria-label="Close Assign Teacher modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="assign-modal-body modern-view-modal__body">
@@ -294,11 +345,13 @@
       </div>
     </div>
 
-    <div id="editAssignModal" class="edit-modal-assign modern-view-modal" style="display: none">
+    <div id="editAssignModal" class="edit-modal-assign modern-view-modal" style="display: none" role="dialog" aria-modal="true" aria-labelledby="editAssignModalTitle">
       <div class="edit-assign-modal-content modern-view-modal__content">
         <div class="edit-assign-modal-header modern-view-modal__header">
-          <h2>Edit Assign Teacher</h2>
-          <button id="closeEditAssignModal" type="button">&times;</button>
+          <h2 id="editAssignModalTitle">Edit Assign Teacher</h2>
+          <button id="closeEditAssignModal" type="button" aria-label="Close Edit Assignment modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="edit-assign-modal-body modern-view-modal__body">
@@ -369,6 +422,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/teacher-assignment.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

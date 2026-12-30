@@ -14,7 +14,7 @@
     />
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/books.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="/css/utils.css" />
     <link
@@ -35,7 +35,7 @@
     <meta name="theme-color" content="#2563eb" />
       <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="books-page">
     <div class="students-container">
       <button
         class="menu-toggle"
@@ -62,6 +62,13 @@
             <a href="dashboard.html">
               <i class="fa-solid fa-house"></i>
               <span>Dashboard</span>
+            </a>
+          </li>
+
+          <li class="admin-receptionist-only">
+            <a href="front-desk.html">
+              <i class="fa-solid fa-bell-concierge"></i>
+              <span>Front Desk</span>
             </a>
           </li>
 
@@ -127,29 +134,86 @@
         <div id="booksPageNotice" class="books-page-notice" role="status" aria-live="polite" hidden></div>
 
         <div class="catalog-container" id="booksCatalog" hidden>
-
-          <div class="catalog-header">
-            <div class="catalog-title-actions">
+          <header class="catalog-header">
+            <div class="catalog-header-left">
               <h2>Library Catalog</h2>
-              <button id="refreshBooksBtn" class="page-refresh-button" type="button" aria-label="Refresh books" title="Refresh books">
+              <p>Browse available books, shelf locations, and your personal borrowing history.</p>
+            </div>
+            <div class="catalog-title-actions">
+              <button
+                id="refreshBooksBtn"
+                class="page-refresh-button"
+                type="button"
+                aria-label="Refresh books"
+                title="Refresh books"
+              >
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i>
               </button>
             </div>
+          </header>
+
+          <section class="books-kpis" aria-label="Catalog overview">
+            <article class="book-kpi-card">
+              <span class="book-kpi-label">Active Catalog</span>
+              <strong id="bookKpiTotal">--</strong>
+              <small id="bookKpiTotalSub">Books in library</small>
+            </article>
+            <article class="book-kpi-card book-kpi-card--available">
+              <span class="book-kpi-label">Available Now</span>
+              <strong id="bookKpiAvailable">0</strong>
+              <small>Titles ready to borrow</small>
+            </article>
+            <article class="book-kpi-card book-kpi-card--out">
+              <span class="book-kpi-label">Out of Stock</span>
+              <strong id="bookKpiOut">0</strong>
+              <small>All copies borrowed</small>
+            </article>
+            <article class="book-kpi-card">
+              <span class="book-kpi-label">Matching View</span>
+              <strong id="bookKpiMatching">0</strong>
+              <small id="bookKpiMatchingSub">Shown in catalog</small>
+            </article>
+          </section>
+
+          <section class="books-toolbar" aria-label="Filter library books">
             <div class="catalog-search-box">
-              <i class="fa-solid fa-magnifying-glass"></i>
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
               <input
                 type="search"
                 id="catalogSearchInput"
-                placeholder="Search by title, author, or category..."
+                placeholder="Search by title, author, book code, or category..."
+                aria-label="Search library books"
               />
             </div>
-          </div>
 
-          <div id="bookCardGrid" class="book-card-grid">
+            <select id="catalogCategoryFilter" aria-label="Filter by category">
+              <option value="">All Categories</option>
+            </select>
 
-          </div>
+            <select id="catalogAvailabilityFilter" aria-label="Filter by availability">
+              <option value="">All Availability</option>
+              <option value="available">Available Now</option>
+              <option value="unavailable">Out of Stock</option>
+            </select>
+
+            <button
+              type="button"
+              id="clearBooksFiltersBtn"
+              class="books-clear-btn"
+              data-no-auto-icon="true"
+              hidden
+            >
+              Reset
+            </button>
+          </section>
+
+          <div id="bookCardGrid" class="book-card-grid"></div>
+
           <div class="books-pagination">
-            <button id="nextBooksPage" type="button" hidden>Next</button>
+            <span id="booksCatalogSummary" class="books-page-summary" aria-live="polite">
+              Showing 0 books
+            </span>
+            <button id="nextBooksPage" type="button" hidden>Load more books</button>
           </div>
         </div>
       </main>

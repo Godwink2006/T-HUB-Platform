@@ -166,6 +166,37 @@
       ],
     },
     {
+      id: "front-desk",
+      category: "getting-started",
+      title: "Front Desk & Visitor Log",
+      path: "Sidebar → Front Desk",
+      href: "front-desk.html",
+      icon: "fa-bell-concierge",
+      roles: ["admin", "receptionist"],
+      summary:
+        "Check campus visitors in and out, link arrivals to a staff host, department, or student, monitor who is currently on campus, and print the daily visitor log.",
+      prerequisites: "Signed-in Active Administrator or Receptionist account while the school is Active.",
+      actions: [
+        {
+          name: "Check In Visitor",
+          desc: "Record visitor full name (required, 1–150 chars), optional phone, quick purpose preset + visit purpose (required, 1–500 chars), optional staff host, department, optional student (listed with Student ID), and notes.",
+        },
+        {
+          name: "Check Out",
+          desc: "Marks an active visit Checked Out and records the departure timestamp (check-in details stay locked for audit integrity).",
+        },
+        {
+          name: "View & Print Log / Print Pass",
+          desc: "Search by visitor, host, department, student name, or Student ID, filter by Today, Last 7 Days, This Month, or Status (Checked In / Checked Out), inspect full visit records, or print a visitor pass / daily log sheet.",
+        },
+      ],
+      rules: [
+        "All check-ins start as checked_in with no checkout timestamp; checkout can only update status and checked_out_at.",
+        "Assigning a different active Staff Host on check-in automatically sends them a host-arrival notification and Web Push (if enabled in Settings); students and parents are never auto-notified for walk-in front desk logs.",
+        "Every check-in and check-out action writes automatically to audit_logs under the Front Desk module.",
+      ],
+    },
+    {
       id: "notifications",
       category: "getting-started",
       title: "Notifications Center",
@@ -423,7 +454,7 @@
       path: "Academics → Timetable",
       href: "timetable.html",
       icon: "fa-calendar-days",
-      roles: ["admin"],
+      roles: ["admin", "receptionist"],
       summary:
         "Build Monday–Friday class schedules combining Periods, Subjects, and assigned Teachers, view printable timetables, or bulk import schedules via CSV.",
       prerequisites: "Create Active Periods (Settings → Periods), Active Classes, Active Subjects, Active Academic Year, and Active Teacher Assignments first.",
@@ -449,6 +480,7 @@
         "One timetable is allowed per Class + Academic Year, and one lesson slot per Timetable + Day + Period.",
         "Lesson validation rules: Non-break lessons require the assigned teacher to hold an Active matching Teacher Assignment for that class and subject, and block scheduling the same teacher in two classes during the same Day + Period + Academic Year.",
         "Attendance requires an Active timetable with an active non-break lesson for the selected weekday, period, subject, and teacher.",
+        "Receptionist accounts open Timetables in read-only mode (View and Print only; Create, Edit, Copy, and CSV Import are restricted to Admins).",
       ],
     },
     {
@@ -1003,7 +1035,6 @@
     "school-onboarding-guide.html",
     "teachers.html",
     "teacher-assignment.html",
-    "timetable.html",
     "library.html",
     "student-report-cards.html",
     "reports.html",
@@ -1023,6 +1054,7 @@
   ]);
   const ADMIN_OR_TEACHER_PATHS = new Set(["attendance.html", "grades.html"]);
   const TEACHER_ONLY_PATHS = new Set(["my-assignments.html", "my-timetable.html"]);
+  const ADMIN_OR_RECEPTIONIST_PATHS = new Set(["front-desk.html", "timetable.html"]);
 
   function canAccessHref(href, role) {
     if (!href) return false;
@@ -1032,6 +1064,7 @@
     if (ADMIN_OR_ACCOUNTANT_PATHS.has(href)) return role === "accountant";
     if (ADMIN_OR_TEACHER_PATHS.has(href)) return role === "teacher";
     if (TEACHER_ONLY_PATHS.has(href)) return role === "teacher";
+    if (ADMIN_OR_RECEPTIONIST_PATHS.has(href)) return role === "receptionist";
     if (href === "parent-messages.html") {
       return ["accountant", "teacher", "librarian"].includes(role);
     }
@@ -1074,7 +1107,93 @@
     query: "",
     currentUserRole: "",
     highlightedId: "",
+    compactMode: false,
+    expandedIds: new Set(),
   };
+
+  function summarizeGuideLibrary(allSections = [], filteredSections = [], roleKey = "") {
+    const all = Array.isArray(allSections) ? allSections : [];
+    const filtered = Array.isArray(filteredSections) ? filteredSections : all;
+    const normRole = String(roleKey || "").trim().toLowerCase();
+    const categorySet = new Set();
+
+    let actionCount = 0;
+    let ruleCount = 0;
+    filtered.forEach((sec) => {
+      if (sec?.category) categorySet.add(sec.category);
+      actionCount += Array.isArray(sec?.actions) ? sec.actions.length : 0;
+      ruleCount += Array.isArray(sec?.rules) ? sec.rules.length : 0;
+    });
+
+    const roleCount = normRole
+      ? all.filter((sec) => Array.isArray(sec?.roles) && sec.roles.includes(normRole)).length
+      : all.length;
+
+    return {
+      total: all.length,
+      matched: filtered.length,
+      categoryCount: categorySet.size,
+      roleCount,
+      actionCount,
+      ruleCount,
+    };
+  }
+
+  function updateGuideDashboardStats(filtered) {
+    const summary = summarizeGuideLibrary(
+      GUIDE_SECTIONS,
+      filtered,
+      state.currentUserRole,
+    );
+    const hasFilter = Boolean(
+      state.roleFilter !== "all" || state.categoryFilter !== "all" || state.query.trim(),
+    );
+
+    const kpiTotalEl = document.getElementById("ugKpiTotal");
+    const kpiTotalSubEl = document.getElementById("ugKpiTotalSub");
+    const kpiRoleCountEl = document.getElementById("ugKpiRoleCount");
+    const kpiRoleSubEl = document.getElementById("ugKpiRoleSub");
+    const kpiActionsEl = document.getElementById("ugKpiActions");
+    const kpiActionsSubEl = document.getElementById("ugKpiActionsSub");
+    const kpiMatchedEl = document.getElementById("ugKpiMatched");
+    const kpiMatchedSubEl = document.getElementById("ugKpiMatchedSub");
+    const resetFiltersBtn = document.getElementById("ugResetFiltersBtn");
+    const clearSearchBtn = document.getElementById("guideClearSearchBtn");
+    const kbdEl = document.querySelector(".ug-kbd");
+    const myRoleBtn = document.getElementById("ugFilterMyRoleBtn");
+
+    if (kpiTotalEl) kpiTotalEl.textContent = String(summary.total);
+    if (kpiTotalSubEl) {
+      kpiTotalSubEl.textContent = `${CATEGORIES.length} workflow categories`;
+    }
+
+    if (kpiRoleCountEl) kpiRoleCountEl.textContent = String(summary.roleCount);
+    if (kpiRoleSubEl) {
+      const roleLabel = ROLE_LABELS[state.currentUserRole];
+      kpiRoleSubEl.textContent = roleLabel
+        ? `Available to ${roleLabel}`
+        : "Across all staff roles";
+    }
+
+    if (kpiActionsEl) kpiActionsEl.textContent = String(summary.actionCount);
+    if (kpiActionsSubEl) {
+      kpiActionsSubEl.textContent = `${summary.ruleCount} validation rules covered`;
+    }
+
+    if (kpiMatchedEl) kpiMatchedEl.textContent = String(summary.matched);
+    if (kpiMatchedSubEl) {
+      kpiMatchedSubEl.textContent = `Across ${summary.categoryCount} active categor${summary.categoryCount === 1 ? "y" : "ies"}`;
+    }
+
+    if (resetFiltersBtn) resetFiltersBtn.hidden = !hasFilter;
+    if (clearSearchBtn) clearSearchBtn.hidden = !state.query.trim();
+    if (kbdEl) kbdEl.hidden = Boolean(state.query.trim());
+
+    if (myRoleBtn && state.currentUserRole) {
+      const isFocused = state.roleFilter === state.currentUserRole;
+      myRoleBtn.classList.toggle("is-active", isFocused);
+    }
+  }
 
   function getFilteredSections() {
     const q = state.query.trim().toLowerCase();
@@ -1119,7 +1238,10 @@
   function renderContent(filtered) {
     const contentEl = document.getElementById("guideContent");
     const countEl = document.getElementById("guideResultCount");
+    updateGuideDashboardStats(filtered);
     if (!contentEl) return;
+
+    contentEl.classList.toggle("is-compact", state.compactMode);
 
     if (countEl) {
       countEl.textContent = `${filtered.length} of ${GUIDE_SECTIONS.length} guide sections`;
@@ -1148,7 +1270,11 @@
       `);
 
       for (const section of items) {
-        const highlighted = state.highlightedId === section.id ? " is-highlighted" : "";
+        const isHighlighted = state.highlightedId === section.id;
+        const isExpanded =
+          !state.compactMode || isHighlighted || state.expandedIds.has(section.id);
+        const highlighted = isHighlighted ? " is-highlighted" : "";
+        const expandedClass = isExpanded ? " is-expanded" : "";
         const roleBadges = section.roles.map(formatRolePill).join("");
         const openBtn =
           section.href && canAccessHref(section.href, state.currentUserRole)
@@ -1188,7 +1314,7 @@
           : "";
 
         html.push(`
-          <article id="section-${escapeText(section.id)}" class="ug-card${highlighted}">
+          <article id="section-${escapeText(section.id)}" class="ug-card${highlighted}${expandedClass}">
             <div class="ug-card-head">
               <div class="ug-card-title-wrap">
                 <span class="ug-card-icon"><i class="fa-solid ${escapeText(section.icon)}" aria-hidden="true"></i></span>
@@ -1200,15 +1326,34 @@
               <div class="ug-card-meta">
                 ${roleBadges}
                 ${openBtn}
+                <button
+                  type="button"
+                  class="ug-copy-link"
+                  data-copy-section="${escapeText(section.id)}"
+                  title="Copy direct link to ${escapeText(section.title)}"
+                  aria-label="Copy direct link to ${escapeText(section.title)}"
+                >
+                  <i class="fa-solid fa-link" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="ug-card-expand-btn"
+                  data-toggle-section="${escapeText(section.id)}"
+                  aria-expanded="${isExpanded ? "true" : "false"}"
+                >
+                  Details <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                </button>
               </div>
             </div>
             <p class="ug-summary">${escapeText(section.summary)}</p>
-            ${prereqHtml}
-            <div class="ug-section-label">Buttons &amp; Actions</div>
-            <div class="ug-actions-grid">${actionsHtml}</div>
-            ${rulesHtml}
-            ${tipHtml}
-            ${warnHtml}
+            <div class="ug-card-details">
+              ${prereqHtml}
+              <div class="ug-section-label">Buttons &amp; Actions</div>
+              <div class="ug-actions-grid">${actionsHtml}</div>
+              ${rulesHtml}
+              ${tipHtml}
+              ${warnHtml}
+            </div>
           </article>
         `);
       }
@@ -1230,6 +1375,16 @@
     document.querySelectorAll("[data-cat-filter]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.catFilter === state.categoryFilter);
     });
+  }
+
+  function resetAllGuideFilters() {
+    const searchInput = document.getElementById("guideSearchInput");
+    state.roleFilter = "all";
+    state.categoryFilter = "all";
+    state.query = "";
+    if (searchInput) searchInput.value = "";
+    syncFilterChipState();
+    renderAll();
   }
 
   function resolveInitialSectionId() {
@@ -1278,8 +1433,17 @@
     const schoolLabel = document.getElementById("guideSchoolLabel");
     const setupLink = document.getElementById("openSetupChecklistLink");
     const searchInput = document.getElementById("guideSearchInput");
+    const compactBtn = document.getElementById("ugToggleCompactBtn");
+    const clearSearchBtn = document.getElementById("guideClearSearchBtn");
+    const resetFiltersBtn = document.getElementById("ugResetFiltersBtn");
+    const myRoleBtn = document.getElementById("ugFilterMyRoleBtn");
+    const tocTopBtn = document.getElementById("ugTocTopBtn");
+    const backToTopBtn = document.getElementById("ugBackToTopBtn");
 
     state.highlightedId = resolveInitialSectionId();
+    if (state.highlightedId) {
+      state.expandedIds.add(state.highlightedId);
+    }
     renderAll();
 
     document.querySelectorAll("[data-role-filter]").forEach((btn) => {
@@ -1303,14 +1467,68 @@
       renderAll();
     });
 
-    document.getElementById("guideContent")?.addEventListener("click", (event) => {
+    clearSearchBtn?.addEventListener("click", () => {
+      state.query = "";
+      if (searchInput) {
+        searchInput.value = "";
+        searchInput.focus();
+      }
+      renderAll();
+    });
+
+    resetFiltersBtn?.addEventListener("click", resetAllGuideFilters);
+
+    compactBtn?.addEventListener("click", () => {
+      state.compactMode = !state.compactMode;
+      compactBtn.setAttribute("aria-pressed", state.compactMode ? "true" : "false");
+      compactBtn.innerHTML = state.compactMode
+        ? '<i class="fa-solid fa-expand" aria-hidden="true"></i> Full Details'
+        : '<i class="fa-solid fa-compress" aria-hidden="true"></i> Compact View';
+      renderAll();
+    });
+
+    myRoleBtn?.addEventListener("click", () => {
+      if (!state.currentUserRole) return;
+      state.roleFilter =
+        state.roleFilter === state.currentUserRole ? "all" : state.currentUserRole;
+      syncFilterChipState();
+      renderAll();
+    });
+
+    document.getElementById("guideContent")?.addEventListener("click", async (event) => {
       if (event.target.closest("#resetGuideFiltersBtn")) {
-        state.roleFilter = "all";
-        state.categoryFilter = "all";
-        state.query = "";
-        if (searchInput) searchInput.value = "";
-        syncFilterChipState();
-        renderAll();
+        resetAllGuideFilters();
+        return;
+      }
+
+      const toggleBtn = event.target.closest("[data-toggle-section]");
+      if (toggleBtn) {
+        const id = toggleBtn.dataset.toggleSection;
+        const card = toggleBtn.closest(".ug-card");
+        if (!id || !card) return;
+        const nextExpanded = !card.classList.contains("is-expanded");
+        if (nextExpanded) state.expandedIds.add(id);
+        else state.expandedIds.delete(id);
+        card.classList.toggle("is-expanded", nextExpanded);
+        toggleBtn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
+        return;
+      }
+
+      const copyBtn = event.target.closest("[data-copy-section]");
+      if (copyBtn) {
+        const id = copyBtn.dataset.copySection;
+        if (!id) return;
+        const url = `${window.location.origin}${window.location.pathname}#section-${id}`;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(url);
+            window.showToast?.("Direct link copied to clipboard.", "success");
+          } else {
+            window.showToast?.(`Section anchor: #section-${id}`, "info");
+          }
+        } catch {
+          window.showToast?.(`Section anchor: #section-${id}`, "info");
+        }
       }
     });
 
@@ -1318,10 +1536,52 @@
       const link = event.target.closest("[data-toc-id]");
       if (!link) return;
       state.highlightedId = link.dataset.tocId || "";
+      if (state.highlightedId) {
+        state.expandedIds.add(state.highlightedId);
+      }
       renderAll();
       const targetEl = document.getElementById(`section-${state.highlightedId}`);
       targetEl?.scrollIntoView({ behavior: "smooth", block: "start" });
       event.preventDefault();
+    });
+
+    const scrollTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+    tocTopBtn?.addEventListener("click", scrollTop);
+    backToTopBtn?.addEventListener("click", scrollTop);
+
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (backToTopBtn) {
+          backToTopBtn.hidden = window.scrollY < 380;
+        }
+      },
+      { passive: true },
+    );
+
+    document.addEventListener("keydown", (event) => {
+      const activeTag = document.activeElement?.tagName || "";
+      if (
+        event.key === "/" &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !["INPUT", "TEXTAREA", "SELECT"].includes(activeTag)
+      ) {
+        event.preventDefault();
+        searchInput?.focus();
+        return;
+      }
+
+      if (event.key === "Escape" && document.activeElement === searchInput) {
+        if (searchInput.value) {
+          state.query = "";
+          searchInput.value = "";
+          renderAll();
+        } else {
+          searchInput.blur();
+        }
+      }
     });
 
     try {
@@ -1330,6 +1590,10 @@
       state.currentUserRole = role;
       if (roleLabel) {
         roleLabel.textContent = ROLE_LABELS[role] || (role ? role : "Staff Member");
+      }
+      if (myRoleBtn && ROLE_LABELS[role]) {
+        myRoleBtn.hidden = false;
+        myRoleBtn.innerHTML = `<i class="fa-solid fa-filter" aria-hidden="true"></i> Focus on ${ROLE_LABELS[role]}`;
       }
       if (setupLink && role === "admin") {
         setupLink.hidden = false;
@@ -1359,5 +1623,7 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", initUserGuide);
+  if (typeof document !== "undefined") {
+    document.addEventListener("DOMContentLoaded", initUserGuide);
+  }
 })();

@@ -185,6 +185,11 @@ function filterStudents() {
   )
     .trim()
     .toLowerCase();
+  const selectedGender = (
+    document.getElementById("studentGenderFilter")?.value || ""
+  )
+    .trim()
+    .toLowerCase();
 
   const students = window.allStudentsCache || [];
 
@@ -205,20 +210,111 @@ function filterStudents() {
     const studentStatus = (profile.status || "active").toLowerCase();
     const matchesStatus = !selectedStatus || studentStatus === selectedStatus;
 
-    return matchesSearch && matchesClass && matchesStatus;
+    const studentGender = (student.gender || "").trim().toLowerCase();
+    const matchesGender = !selectedGender || studentGender === selectedGender;
+
+    return matchesSearch && matchesClass && matchesStatus && matchesGender;
   });
 
+  const clearBtn = document.getElementById("clearStudentFiltersBtn");
+  if (clearBtn) {
+    clearBtn.hidden =
+      !searchVal && !selectedClassName && !selectedStatus && !selectedGender;
+  }
+
+  const showingEl = document.getElementById("stuKpiShowing");
+  if (showingEl) showingEl.textContent = String(filtered.length);
+  const showingSubEl = document.getElementById("stuKpiShowingSub");
+  if (showingSubEl) {
+    showingSubEl.textContent =
+      filtered.length === students.length
+        ? `of ${students.length} loaded`
+        : `filtered from ${students.length} loaded`;
+  }
+  const summaryEl = document.getElementById("studentsTableSummary");
+  if (summaryEl) {
+    summaryEl.textContent =
+      filtered.length === students.length
+        ? `Showing ${filtered.length} loaded student${filtered.length === 1 ? "" : "s"}`
+        : `Showing ${filtered.length} of ${students.length} loaded students`;
+  }
+
   renderStudentsTable(filtered);
+}
+
+async function loadStudentKpis(schoolId) {
+  const totalEl = document.getElementById("stuKpiTotal");
+  const activeEl = document.getElementById("stuKpiActive");
+  const genderEl = document.getElementById("stuKpiGender");
+  if (!totalEl && !activeEl && !genderEl) return;
+  const targetSchoolId = schoolId || studentsSchoolId;
+  if (!targetSchoolId || !window.supabaseClient) return;
+
+  try {
+    const [totalRes, activeRes, maleRes, femaleRes] = await Promise.all([
+      window.supabaseClient
+        .from("students")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", targetSchoolId),
+      window.supabaseClient
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", targetSchoolId)
+        .eq("role", "student")
+        .ilike("status", "active"),
+      window.supabaseClient
+        .from("students")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", targetSchoolId)
+        .ilike("gender", "male"),
+      window.supabaseClient
+        .from("students")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", targetSchoolId)
+        .ilike("gender", "female"),
+    ]);
+
+    const total = totalRes.error ? null : (totalRes.count ?? 0);
+    const active = activeRes.error ? null : (activeRes.count ?? 0);
+    const males = maleRes.error ? null : (maleRes.count ?? 0);
+    const females = femaleRes.error ? null : (femaleRes.count ?? 0);
+
+    if (totalEl && total !== null) totalEl.textContent = total.toLocaleString();
+    if (activeEl && active !== null) {
+      activeEl.textContent = active.toLocaleString();
+      const activeSub = document.getElementById("stuKpiActiveSub");
+      if (activeSub && total !== null) {
+        activeSub.textContent = `${Math.max(0, total - active).toLocaleString()} inactive`;
+      }
+    }
+    if (genderEl && males !== null && females !== null) {
+      genderEl.textContent = `${males.toLocaleString()} / ${females.toLocaleString()}`;
+    }
+  } catch (err) {
+    console.warn("Could not load student summary KPIs:", err);
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const searchInput = document.getElementById("studentSearchInput");
   const classFilter = document.getElementById("studentClassFilter");
   const statusFilter = document.getElementById("studentStatusFilter");
+  const genderFilter = document.getElementById("studentGenderFilter");
+  const clearFiltersBtn = document.getElementById("clearStudentFiltersBtn");
 
   if (searchInput) searchInput.addEventListener("input", filterStudents);
   if (classFilter) classFilter.addEventListener("change", filterStudents);
   if (statusFilter) statusFilter.addEventListener("change", filterStudents);
+  if (genderFilter) genderFilter.addEventListener("change", filterStudents);
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (classFilter) classFilter.value = "";
+      if (statusFilter) statusFilter.value = "";
+      if (genderFilter) genderFilter.value = "";
+      filterStudents();
+    });
+  }
 
   document.getElementById("studentsTableBody")?.addEventListener("click", (event) => {
     const viewButton = event.target.closest(".students-actions-btn.view[data-student-id]");
@@ -1026,7 +1122,7 @@ async function loadStudentsTable(options = {}) {
     if (nextButton) {
       nextButton.hidden = true;
       nextButton.disabled = false;
-      nextButton.textContent = "Next";
+      nextButton.textContent = "Load more students";
     }
     if (!silent) tableBody.innerHTML = `
       <tr>
@@ -1042,6 +1138,7 @@ async function loadStudentsTable(options = {}) {
   }
 
   try {
+    if (!append) void loadStudentKpis(studentsSchoolId);
     let studentsQuery = supabaseClient
       .from("students")
       .select(
@@ -1091,9 +1188,10 @@ async function loadStudentsTable(options = {}) {
     if (!append && visibleStudents.length === 0) {
       window.allStudentsCache = [];
       window.PageDataCache?.set(studentsCacheKey, { students: [], hasMore: false });
+      filterStudents();
       tableBody.innerHTML = `
         <tr>
-          <td colspan="5" style="text-align: center; padding: 20px;">
+          <td colspan="5" style="text-align: center; padding: 28px; color: #64748b;">
             No students found.
           </td>
         </tr>
@@ -1144,7 +1242,7 @@ async function loadStudentsTable(options = {}) {
     if (nextButton) {
       nextButton.hidden = !studentsHasMore;
       nextButton.disabled = false;
-      nextButton.textContent = "Next";
+      nextButton.textContent = "Load more students";
     }
     if (studentsReloadRequested) {
       const reloadOptions = studentsReloadRequested;

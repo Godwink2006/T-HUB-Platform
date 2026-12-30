@@ -14,6 +14,7 @@
     />
     <title>Student Reports - HSMS</title>
     <link rel="stylesheet" href="/css/student-reports.css" />
+    <link rel="stylesheet" href="/css/utils.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -33,94 +34,212 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="student-reports-page">
     <div class="students-report-container">
       <main class="students-report-main-content">
         <header class="topbar">
-          <div>
-            <h1>Student Reports</h1>
+          <div class="sr-topbar-left">
+            <div class="sr-topbar-title-row">
+              <h1>Student Reports</h1>
+              <span class="sr-scope-chip" id="srScopeChip">All Years · All Classes</span>
+            </div>
             <p>Student directory, demographic distribution, class placement, and account status.</p>
           </div>
 
-          <button
-            type="button"
-            data-nav-referrer="reports.html"
-            data-nav-fallback="students.html"
-            class="back-students-report-btn"
-          >
-            <i class="fa-solid fa-chevron-left"></i>
-            Back
-          </button>
+          <div class="sr-topbar-actions">
+            <button
+              id="refreshStudentReportsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh student reports"
+              title="Refresh student reports"
+            >
+              <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+
+            <button
+              type="button"
+              class="sr-top-action-btn sr-top-action-btn--print"
+              data-report-fn="printStudentReport"
+              title="Print report"
+            >
+              <i class="fa-solid fa-print"></i>
+              <span>Print</span>
+            </button>
+
+            <button
+              type="button"
+              class="sr-top-action-btn sr-top-action-btn--pdf"
+              data-report-fn="printStudentReport"
+              title="Save or print PDF"
+            >
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>PDF</span>
+            </button>
+
+            <button
+              type="button"
+              class="sr-top-action-btn sr-top-action-btn--excel"
+              data-report-fn="exportStudentReport"
+              title="Export to Excel CSV"
+            >
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Excel</span>
+            </button>
+
+            <button
+              type="button"
+              data-nav-referrer="reports.html"
+              data-nav-fallback="students.html"
+              class="back-students-report-btn"
+            >
+              <i class="fa-solid fa-chevron-left"></i>
+              <span>Back</span>
+            </button>
+          </div>
         </header>
 
-        <section class="toolbar">
-          <select id="filterYear">
+        <!-- Executive KPI Strip -->
+        <section class="sr-kpis" aria-label="Student report key metrics">
+          <article class="sr-kpi-card">
+            <span class="sr-kpi-label">Total Students</span>
+            <strong id="srKpiTotal">0</strong>
+            <small id="srKpiStatusSub">0 active · 0 inactive</small>
+          </article>
+
+          <article class="sr-kpi-card sr-kpi-card--demographics">
+            <span class="sr-kpi-label">Gender Split</span>
+            <strong id="srKpiGenderSplit">0 / 0</strong>
+            <small id="srKpiGenderSub">0 male · 0 female</small>
+          </article>
+
+          <article class="sr-kpi-card sr-kpi-card--active">
+            <span class="sr-kpi-label">Active Accounts</span>
+            <strong id="srKpiActive">0</strong>
+            <small id="srKpiActiveSub">0% of visible students</small>
+          </article>
+
+          <article class="sr-kpi-card">
+            <span class="sr-kpi-label">Classes Represented</span>
+            <strong id="srKpiClasses">0</strong>
+            <small id="srKpiClassesSub">Across current directory filter</small>
+          </article>
+        </section>
+
+        <!-- Filter & Search Controls -->
+        <section class="toolbar" aria-label="Student report filters">
+          <div class="sr-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="search"
+              id="studentSearchInput"
+              placeholder="Search student ID, student name, class, or academic year..."
+              aria-label="Search students"
+            />
+          </div>
+
+          <select id="filterYear" aria-label="Filter by academic year">
             <option value="">All Academic Years</option>
           </select>
 
-          <select id="filterClass">
+          <select id="filterClass" aria-label="Filter by class">
             <option value="">All Classes</option>
           </select>
 
-          <select id="filterGender">
+          <select id="filterGender" aria-label="Filter by gender">
             <option value="">All Genders</option>
             <option value="male">Male</option>
             <option value="female">Female</option>
           </select>
+
+          <select id="filterStatus" aria-label="Filter by account status">
+            <option value="">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+
+          <button
+            type="button"
+            id="clearStudentReportFiltersBtn"
+            class="sr-clear-btn"
+            hidden
+          >
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Reset</span>
+          </button>
         </section>
 
         <!-- Executive Summary Table -->
-        <section class="students-report-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Total Students</th>
-                <th>Male Students</th>
-                <th>Female Students</th>
-                <th>Active Students</th>
-                <th>Inactive Students</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="students-report-table-card sr-summary-section">
+          <div class="sr-card-header">
+            <div>
+              <h3>Executive Summary</h3>
+              <p>Live totals across active filters with print, PDF, and CSV export shortcuts.</p>
+            </div>
+          </div>
 
-            <tbody id="studentSummaryBody">
-              <tr>
-                <td colspan="6" style="text-align: center; padding: 24px; color: #64748b;">
-                  <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i>
-                  Loading student statistics...
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="sr-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Total Students</th>
+                  <th>Male Students</th>
+                  <th>Female Students</th>
+                  <th>Active Students</th>
+                  <th>Inactive Students</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="studentSummaryBody">
+                <tr>
+                  <td colspan="6" class="sr-loading-cell">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    Loading student statistics...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <!-- Detailed Breakdown -->
         <section class="report-detail-section">
           <div class="report-detail-header">
-            <h3>Student Roster</h3>
+            <div>
+              <h3>Student Roster</h3>
+              <p class="sr-detail-subtitle" id="detailSubtitle">
+                Directory listing with class placement, academic year assignment, and account status.
+              </p>
+            </div>
             <span class="report-detail-count" id="detailRecordCount">0 students</span>
           </div>
 
           <div class="students-report-table-card">
-            <table>
-              <thead>
-                <tr>
-                  <th>Student ID</th>
-                  <th>Student Name</th>
-                  <th>Gender</th>
-                  <th>Class</th>
-                  <th>Academic Year</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="studentDetailBody">
-                <tr>
-                  <td colspan="6" style="text-align: center; padding: 20px; color: #94a3b8;">
-                    Loading student details...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="sr-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Student ID</th>
+                    <th>Student Name</th>
+                    <th>Gender</th>
+                    <th>Class</th>
+                    <th>Academic Year</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="studentDetailBody">
+                  <tr>
+                    <td colspan="6" class="sr-loading-cell">
+                      Loading student details...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="sr-table-footer" id="studentDetailSummaryFooter">
+              Showing 0 students (0 male, 0 female · 0 active, 0 inactive).
+            </div>
           </div>
         </section>
       </main>

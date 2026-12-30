@@ -1,4 +1,5 @@
 const appActionIconRules = [
+  [/\b(cancel|close)\b/i, "fa-xmark"],
   [/\b(add|new|create)\b/i, "fa-plus"],
   [/\b(save|submit)\b/i, "fa-floppy-disk"],
   [/\b(edit|update)\b/i, "fa-pen-to-square"],
@@ -6,7 +7,6 @@ const appActionIconRules = [
   [/\b(view|details|preview)\b/i, "fa-eye"],
   [/\b(search)\b/i, "fa-magnifying-glass"],
   [/\b(filter)\b/i, "fa-filter"],
-  [/\b(cancel|close)\b/i, "fa-xmark"],
   [/\b(download|export)\b/i, "fa-download"],
   [/\b(upload|import|choose file)\b/i, "fa-upload"],
   [/\b(print)\b/i, "fa-print"],
@@ -37,6 +37,11 @@ function addAppActionIcons(root = document) {
       button.querySelector("i, svg") ||
       button.hasAttribute("data-no-auto-icon")
     ) {
+      return;
+    }
+
+    const trimmedText = (button.textContent || "").trim();
+    if (trimmedText === "×" || trimmedText === "✕" || trimmedText === "✖") {
       return;
     }
 

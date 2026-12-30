@@ -12,37 +12,37 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>Settings - High School Management System</title>
     <link rel="stylesheet" href="/css/settings.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="/css/utils.css" />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-    <link rel="stylesheet" href="/css/utils.css" />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
-    <div class="academics-container">
+  <body class="settings-page">
+    <div class="settings-container">
       <button
         class="menu-toggle"
         id="menuToggle"
+        type="button"
         aria-label="Toggle Navigation"
       >
-        <i class="fa-solid fa-bars"></i>
+        <i class="fa-solid fa-bars" aria-hidden="true"></i>
       </button>
 
       <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -54,6 +54,7 @@
             src="https://api.dicebear.com/7.x/initials/svg?seed=School"
             alt="School Logo"
           />
+
           <h2>HSMS</h2>
         </div>
 
@@ -62,6 +63,13 @@
             <a href="dashboard.html">
               <i class="fa-solid fa-house"></i>
               <span>Dashboard</span>
+            </a>
+          </li>
+
+          <li class="admin-receptionist-only">
+            <a href="front-desk.html">
+              <i class="fa-solid fa-bell-concierge"></i>
+              <span>Front Desk</span>
             </a>
           </li>
 
@@ -125,93 +133,170 @@
 
       <main class="settings-main-content">
         <header class="topbar">
-          <div>
-            <h1>Settings</h1>
-            <p>Configure settings.</p>
+          <div class="set-topbar-left">
+            <div class="set-topbar-title-row">
+              <h1>Settings</h1>
+              <span id="settingsRoleChip" class="set-role-chip" hidden>Staff</span>
+            </div>
+            <p id="settingsSubtitle">
+              Configure school workspaces, academic setup, alerts, documentation, and account security.
+            </p>
+          </div>
+
+          <div class="set-topbar-actions">
+            <button
+              id="settingsUserGuideBtn"
+              type="button"
+              class="set-topbar-btn"
+              data-nav="user-guide.html"
+            >
+              <i class="fa-solid fa-book-open-reader" aria-hidden="true"></i>
+              <span>User Guide</span>
+            </button>
+            <button
+              id="refreshSettingsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh settings"
+              title="Refresh settings"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
           </div>
         </header>
 
+        <section class="set-controls-bar" aria-label="Filter settings">
+          <div
+            id="settingsCategoryTabs"
+            class="set-tabs"
+            role="tablist"
+            aria-label="Settings categories"
+          >
+            <button
+              type="button"
+              class="set-tab-btn is-active"
+              role="tab"
+              aria-selected="true"
+              data-settings-category="all"
+            >
+              All Settings
+            </button>
+            <button
+              type="button"
+              class="set-tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-settings-category="academic"
+            >
+              Academic
+            </button>
+            <button
+              type="button"
+              class="set-tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-settings-category="school"
+            >
+              Users &amp; School
+            </button>
+            <button
+              type="button"
+              class="set-tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-settings-category="compliance"
+            >
+              Billing &amp; Docs
+            </button>
+            <button
+              type="button"
+              class="set-tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-settings-category="device"
+            >
+              Account &amp; Device
+            </button>
+          </div>
+        </section>
+
         <div id="settingsSkeleton" class="setting-cards">
           <div class="setting-card skeleton">
+            <div class="skeleton-top"></div>
             <div class="skeleton-title"></div>
             <div class="skeleton-text"></div>
             <div class="skeleton-btn"></div>
           </div>
           <div class="setting-card skeleton">
+            <div class="skeleton-top"></div>
             <div class="skeleton-title"></div>
             <div class="skeleton-text"></div>
             <div class="skeleton-btn"></div>
           </div>
           <div class="setting-card skeleton">
+            <div class="skeleton-top"></div>
             <div class="skeleton-title"></div>
             <div class="skeleton-text"></div>
             <div class="skeleton-btn"></div>
           </div>
           <div class="setting-card skeleton">
+            <div class="skeleton-top"></div>
             <div class="skeleton-title"></div>
             <div class="skeleton-text"></div>
             <div class="skeleton-btn"></div>
           </div>
           <div class="setting-card skeleton">
+            <div class="skeleton-top"></div>
             <div class="skeleton-title"></div>
             <div class="skeleton-text"></div>
             <div class="skeleton-btn"></div>
           </div>
           <div class="setting-card skeleton">
-            <div class="skeleton-title"></div>
-            <div class="skeleton-text"></div>
-            <div class="skeleton-btn"></div>
-          </div>
-          <div class="setting-card skeleton">
-            <div class="skeleton-title"></div>
-            <div class="skeleton-text"></div>
-            <div class="skeleton-btn"></div>
-          </div>
-          <div class="setting-card skeleton">
-            <div class="skeleton-title"></div>
-            <div class="skeleton-text"></div>
-            <div class="skeleton-btn"></div>
-          </div>
-          <div class="setting-card skeleton">
+            <div class="skeleton-top"></div>
             <div class="skeleton-title"></div>
             <div class="skeleton-text"></div>
             <div class="skeleton-btn"></div>
           </div>
         </div>
 
-        <section
-          class="setting-cards"
-          id="settingsContainer"
-          style="display: none"
-        ></section>
+        <div id="settingsContainer" class="setting-cards"></div>
       </main>
     </div>
 
-    <div id="clearDataDialog" class="clear-data-modal" aria-hidden="true" hidden>
-      <section
-        class="clear-data-card"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="clearDataDialogTitle"
-        aria-describedby="clearDataDialogDescription"
-        tabindex="-1"
-      >
-        <div class="clear-data-icon" aria-hidden="true">
-          <i class="fa-solid fa-right-from-bracket"></i>
+    <div
+      id="clearDataDialog"
+      class="clear-data-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="clearDataDialogTitle"
+      aria-hidden="true"
+      hidden
+    >
+      <div class="clear-data-card">
+        <div class="clear-data-badge">
+          <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
         </div>
-        <h2 id="clearDataDialogTitle">Log out?</h2>
-        <p id="clearDataDialogDescription">
-          This signs you out on this device.
+        <h3 id="clearDataDialogTitle">Log Out?</h3>
+        <p>
+          You will be logged out of this device and returned to the login screen. Any saved local cache and session data on this browser will also be cleared.
         </p>
         <div class="clear-data-actions">
-          <button id="cancelClearDataBtn" type="button" class="clear-data-cancel">
+          <button
+            id="cancelClearDataBtn"
+            type="button"
+            class="clear-data-cancel-btn"
+          >
             Cancel
           </button>
-          <button id="confirmClearDataBtn" type="button" class="clear-data-confirm">
+          <button
+            id="confirmClearDataBtn"
+            type="button"
+            class="clear-data-confirm-btn"
+          >
             Log Out
           </button>
         </div>
-      </section>
+      </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
@@ -219,6 +304,6 @@
     <script src="/js/utils.js"></script>
     <script src="/js/push-config.js"></script>
     <script src="/js/settings.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

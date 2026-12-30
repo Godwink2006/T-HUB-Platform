@@ -1,41 +1,141 @@
-const classModal = document.getElementById("classModal");
+let currentClassesData = [];
+let originalClassData = null;
 
-const cancelClassModal = document.getElementById("cancelClassModal");
+function getSchoolLevelFromClass(className) {
+  if (!className) return "";
+  const normalized = String(className).trim();
 
-const openClassModal = document.getElementById("addClass");
+  if (
+    ["ABC", "K1", "K2", "Kindergarten 1", "Kindergarten 2"].includes(normalized)
+  ) {
+    return "nursery";
+  }
 
-const closeClassModal = document.getElementById("closeClassModal");
+  if (
+    ["Grade 10", "Grade 11", "Grade 12"].some((g) => normalized.startsWith(g))
+  ) {
+    return "senior_secondary";
+  }
 
-if (openClassModal && classModal) {
-  openClassModal.addEventListener("click", () => {
-    classModal.style.display = "flex";
-    if (typeof lockBodyScroll === "function") lockBodyScroll();
+  if (["Grade 7", "Grade 8", "Grade 9"].some((g) => normalized.startsWith(g))) {
+    return "junior_secondary";
+  }
+
+  if (["Grade 4", "Grade 5", "Grade 6"].some((g) => normalized.startsWith(g))) {
+    return "senior_primary";
+  }
+
+  if (["Grade 1", "Grade 2", "Grade 3"].some((g) => normalized.startsWith(g))) {
+    return "junior_primary";
+  }
+
+  return "other";
+}
+
+function formatSchoolLevel(level) {
+  const levels = {
+    nursery: "Nursery",
+    junior_primary: "Junior Primary",
+    senior_primary: "Senior Primary",
+    junior_secondary: "Junior Secondary",
+    senior_secondary: "Senior Secondary",
+    other: "Other",
+  };
+  return levels[level] || level || "—";
+}
+
+function getClassNaturalRank(name) {
+  const normalized = String(name || "").trim();
+  const earlyOrder = new Map([
+    ["ABC", 1],
+    ["K1", 2],
+    ["Kindergarten 1", 2.5],
+    ["K2", 3],
+    ["Kindergarten 2", 3.5],
+  ]);
+  if (earlyOrder.has(normalized)) return earlyOrder.get(normalized);
+
+  const gradeMatch = normalized.match(/^Grade\s+(\d+)(?:\s+([A-Za-z]+))?$/i);
+  if (gradeMatch) {
+    const gradeNum = Number(gradeMatch[1]);
+    const suffix = (gradeMatch[2] || "").toUpperCase();
+    const suffixOffset = suffix ? suffix.charCodeAt(0) / 100 : 0;
+    return 10 + gradeNum + suffixOffset;
+  }
+
+  return 1000;
+}
+
+function compareClassRecordsNaturally(a, b) {
+  const rankDiff =
+    getClassNaturalRank(a?.name) - getClassNaturalRank(b?.name);
+  if (rankDiff !== 0) return rankDiff;
+  return String(a?.name || "").localeCompare(String(b?.name || ""), undefined, {
+    numeric: true,
+    sensitivity: "base",
   });
 }
 
-if (closeClassModal && classModal) {
-  closeClassModal.addEventListener("click", () => {
-    classModal.style.display = "none";
-    if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+function filterClassRecords(records = [], filters = {}) {
+  const query = String(filters.query || "").trim().toLowerCase();
+  const level = String(filters.level || "all").trim().toLowerCase();
+  const status = String(filters.status || "all").trim().toLowerCase();
+
+  return records.filter((item) => {
+    const itemLevel = String(item?.school_level || "").trim().toLowerCase();
+    const itemStatus = String(item?.status || "").trim().toLowerCase();
+
+    if (level && level !== "all" && itemLevel !== level) {
+      return false;
+    }
+
+    if (status && status !== "all" && itemStatus !== status) {
+      return false;
+    }
+
+    if (!query) return true;
+
+    const haystack = [
+      item?.name,
+      formatSchoolLevel(item?.school_level),
+      item?.description,
+      item?.status,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return haystack.includes(query);
   });
 }
 
-if (cancelClassModal && classModal) {
-  cancelClassModal.addEventListener("click", () => {
-    classModal.style.display = "none";
-    if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+function summarizeClassRecords(records = []) {
+  let activeCount = 0;
+  let totalActiveCapacity = 0;
+  let totalCapacity = 0;
+  const activeLevels = new Set();
+
+  records.forEach((item) => {
+    const capacity = Number(item?.capacity) || 0;
+    totalCapacity += capacity;
+    const isActive =
+      String(item?.status || "").trim().toLowerCase() === "active";
+    if (isActive) {
+      activeCount += 1;
+      totalActiveCapacity += capacity;
+      if (item?.school_level) activeLevels.add(String(item.school_level));
+    }
   });
+
+  return {
+    total: records.length,
+    activeCount,
+    inactiveCount: Math.max(records.length - activeCount, 0),
+    totalActiveCapacity,
+    totalCapacity,
+    activeLevelsCount: activeLevels.size,
+  };
 }
-
-window.addEventListener("click", (e) => {
-  if (e.target === classModal) closeModal("classModal");
-  if (e.target === editClassModal) closeModal("editClassModal");
-});
-
-const closeEditClassModal = document.getElementById("closeEditClassModal");
-const cancelEditClassModal = document.getElementById("cancelEditClassModal");
-const editClassModal = document.getElementById("editClassModal");
-const editButtons = document.querySelectorAll(".edit");
 
 function getClassErrorMessage(error, action) {
   const code = String(error?.code || "").toUpperCase();
@@ -91,17 +191,121 @@ function showClassError(error, action) {
   return message;
 }
 
-closeEditClassModal.addEventListener("click", () => {
-  editClassModal.style.display = "none";
+function formatDateTime(isoString) {
+  if (!isoString) return "N/A";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "N/A";
 
-  unLockBodyScroll();
-});
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
-cancelEditClassModal.addEventListener("click", () => {
-  editClassModal.style.display = "none";
+function getClassFilterValues() {
+  return {
+    query: document.getElementById("classSearchInput")?.value || "",
+    level: document.getElementById("levelFilter")?.value || "all",
+    status: document.getElementById("statusFilter")?.value || "all",
+  };
+}
 
-  unLockBodyScroll();
-});
+function syncAddClassNameOptions() {
+  const select = document.getElementById("className");
+  if (!select) return;
+
+  const existingNames = new Set(
+    currentClassesData.map((c) => String(c?.name || "").trim()),
+  );
+
+  Array.from(select.options).forEach((opt) => {
+    if (!opt.value) return;
+    if (!opt.dataset.baseLabel) {
+      opt.dataset.baseLabel = opt.textContent;
+    }
+    const exists = existingNames.has(opt.value);
+    opt.disabled = exists;
+    opt.textContent = exists
+      ? `${opt.dataset.baseLabel} (Already created)`
+      : opt.dataset.baseLabel;
+  });
+}
+
+function updateClassOverviewUI(filteredCount) {
+  const summary = summarizeClassRecords(currentClassesData);
+
+  const activeChip = document.getElementById("clsActiveChip");
+  if (activeChip) {
+    activeChip.textContent = `${summary.activeCount} active`;
+    activeChip.hidden = false;
+  }
+
+  const countChip = document.getElementById("clsCountChip");
+  if (countChip) {
+    countChip.textContent = `${summary.total} class${summary.total === 1 ? "" : "es"}`;
+    countChip.hidden = false;
+  }
+
+  const kpiTotal = document.getElementById("clsKpiTotal");
+  const kpiTotalSub = document.getElementById("clsKpiTotalSub");
+  if (kpiTotal) kpiTotal.textContent = String(summary.total);
+  if (kpiTotalSub) {
+    kpiTotalSub.textContent = `${summary.activeCount} Active · ${summary.inactiveCount} Inactive`;
+  }
+
+  const kpiActiveCard = document.getElementById("clsKpiActiveCard");
+  const kpiActive = document.getElementById("clsKpiActive");
+  const kpiActiveSub = document.getElementById("clsKpiActiveSub");
+  if (kpiActiveCard) kpiActiveCard.classList.toggle("is-live", summary.activeCount > 0);
+  if (kpiActive) kpiActive.textContent = String(summary.activeCount);
+  if (kpiActiveSub) {
+    kpiActiveSub.textContent =
+      summary.activeCount > 0
+        ? "Open for enrollment & timetables"
+        : "No active classrooms configured";
+  }
+
+  const kpiCapacity = document.getElementById("clsKpiCapacity");
+  const kpiCapacitySub = document.getElementById("clsKpiCapacitySub");
+  if (kpiCapacity) {
+    kpiCapacity.textContent = `${summary.totalActiveCapacity.toLocaleString()} seats`;
+  }
+  if (kpiCapacitySub) {
+    kpiCapacitySub.textContent = `${summary.totalCapacity.toLocaleString()} total across all classes`;
+  }
+
+  const kpiLevels = document.getElementById("clsKpiLevels");
+  const kpiLevelsSub = document.getElementById("clsKpiLevelsSub");
+  if (kpiLevels) kpiLevels.textContent = String(summary.activeLevelsCount);
+  if (kpiLevelsSub) {
+    kpiLevelsSub.textContent = "Active school divisions";
+  }
+
+  const filters = getClassFilterValues();
+  const hasFilters =
+    filters.query.trim() !== "" ||
+    filters.level !== "all" ||
+    filters.status !== "all";
+
+  const resetBtn = document.getElementById("clsResetFiltersBtn");
+  if (resetBtn) resetBtn.hidden = !hasFilters;
+
+  const shownPill = document.getElementById("clsShownPill");
+  if (shownPill) {
+    shownPill.textContent = hasFilters
+      ? `${filteredCount} of ${currentClassesData.length} shown`
+      : `${currentClassesData.length} total`;
+    shownPill.hidden = currentClassesData.length === 0;
+  }
+
+  const footerSummary = document.getElementById("clsFooterSummary");
+  if (footerSummary) {
+    footerSummary.textContent = hasFilters
+      ? `Showing ${filteredCount} of ${currentClassesData.length} configured classes`
+      : `Showing all ${currentClassesData.length} configured class${currentClassesData.length === 1 ? "" : "es"}`;
+  }
+}
 
 function openModal(modalId) {
   const modal = document.getElementById(modalId);
@@ -117,74 +321,18 @@ function closeModal(modalId) {
     modal.style.display = "none";
     if (typeof unLockBodyScroll === "function") unLockBodyScroll();
   }
-}
-
-function getSchoolLevelFromClass(className) {
-  if (!className) return "";
-
-  if (["ABC", "K1", "K2"].includes(className)) return "nursery";
-
-  if (
-    ["Grade 10", "Grade 11", "Grade 12"].some((g) => className.startsWith(g))
-  ) {
-    return "senior_secondary";
+  if (modalId === "editClassModal") {
+    originalClassData = null;
   }
-
-  if (["Grade 7", "Grade 8", "Grade 9"].some((g) => className.startsWith(g))) {
-    return "junior_secondary";
-  }
-
-  if (["Grade 4", "Grade 5", "Grade 6"].some((g) => className.startsWith(g))) {
-    return "senior_primary";
-  }
-
-  if (["Grade 1", "Grade 2", "Grade 3"].some((g) => className.startsWith(g))) {
-    return "junior_primary";
-  }
-
-  return "other";
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  const classSelect = document.getElementById("className");
-  const levelSelect = document.getElementById("schoolLevel");
-  const hiddenLevelInput = document.getElementById("schoolLevelHidden");
-
-  if (classSelect && levelSelect) {
-    classSelect.addEventListener("change", (e) => {
-      const selectedClass = e.target.value;
-      const autoLevel = getSchoolLevelFromClass(selectedClass);
-
-      levelSelect.value = autoLevel;
-
-      if (hiddenLevelInput) {
-        hiddenLevelInput.value = autoLevel;
-      }
-    });
-  }
-});
-
-let currentClassesData = [];
-
-function formatSchoolLevel(level) {
-  const levels = {
-    nursery: "Nursery",
-    junior_primary: "Junior Primary",
-    senior_primary: "Senior Primary",
-    junior_secondary: "Junior Secondary",
-    senior_secondary: "Senior Secondary",
-  };
-  return levels[level] || level;
 }
 
 async function loadClasses() {
   const tbody = document.getElementById("classesTableBody");
-
   if (!tbody) return;
 
   tbody.innerHTML = `
     <tr>
-      <td colspan="8" style="text-align: center; padding: 2rem; color: #64748b;">
+      <td colspan="8" style="text-align: center; padding: 2.2rem; color: #64748b;">
         <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
         Loading classes...
       </td>
@@ -197,7 +345,7 @@ async function loadClasses() {
         new Error("Supabase client is not initialized."),
         "load",
       );
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="cls-error-row">${escapeHTML(message)}<br><button type="button" class="cls-retry-btn" data-action="retry-load-classes">Try again</button></td></tr>`;
       return;
     }
 
@@ -208,76 +356,97 @@ async function loadClasses() {
 
     if (error) throw error;
 
-    currentClassesData = data || [];
-    renderClassesTable(currentClassesData);
+    currentClassesData = [...(data || [])].sort(compareClassRecordsNaturally);
+    syncAddClassNameOptions();
+    filterClasses();
   } catch (err) {
     const message = showClassError(err, "load");
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;">${escapeHTML(message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="cls-error-row">${escapeHTML(message)}<br><button type="button" class="cls-retry-btn" data-action="retry-load-classes">Try again</button></td></tr>`;
   }
 }
 
-function renderClassesTable(classes) {
+function filterClasses() {
+  const filters = getClassFilterValues();
+  const filtered = filterClassRecords(currentClassesData, filters);
+  updateClassOverviewUI(filtered.length);
+  renderClassesTable(filtered, currentClassesData.length === 0);
+}
+
+function renderClassesTable(classes, hasNoRecordsAtAll = false) {
   const tbody = document.getElementById("classesTableBody");
-  if (tbody && !tbody.dataset.actionsBound) {
-    tbody.dataset.actionsBound = "true";
-    tbody.addEventListener("click", (event) => {
-      const editBtn = event.target.closest(".classes-actions-btn.edit[data-id]");
-      if (editBtn?.dataset.id) {
-        openEditModal(editBtn.dataset.id);
-      }
-    });
-  }
-  tbody.innerHTML = "";
+  if (!tbody) return;
 
   if (classes.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;">No classes found.</td></tr>`;
+    const message = hasNoRecordsAtAll
+      ? "No classes configured yet. Click <strong>Add Class</strong> to create your first classroom."
+      : "No classes match your current search or filter selection.";
+    tbody.innerHTML = `<tr><td colspan="8" class="cls-empty-row">${message}</td></tr>`;
     return;
   }
 
-  classes.forEach((item) => {
-    const tr = document.createElement("tr");
+  tbody.innerHTML = classes
+    .map((item) => {
+      const isStatusActive =
+        String(item.status || "").trim().toLowerCase() === "active";
+      const statusClass = isStatusActive
+        ? "classes-status-active"
+        : "classes-status-inactive";
+      const statusText = isStatusActive ? "Active" : "Inactive";
+      const descriptionText = item.description ? escapeHTML(item.description) : "—";
+      const levelKey = String(item.school_level || "other").trim().toLowerCase();
+      const levelLabel = formatSchoolLevel(item.school_level);
+      const cap = Number(item.capacity) || 0;
 
-    const isStatusActive = item.status === "active";
-    const statusClass = isStatusActive
-      ? "classes-status-active"
-      : "classes-status-inactive";
-    const statusText = isStatusActive ? "Active" : "Inactive";
-    const descriptionText = item.description || "-";
-
-    tr.innerHTML = `
-      <td>${escapeHTML(item.name || "-")}</td>
-  <td>${escapeHTML(formatSchoolLevel(item.school_level))}</td>
-  <td>${escapeHTML(item.capacity || 0)}</td>
-  <td>
-    <span class="${statusClass}">${statusText}</span>
-  </td>
-  <td>${escapeHTML(descriptionText || "-")}</td>
-       <td>${formatDateTime(item.created_at)}</td>
-          <td>${formatDateTime(item.updated_at)}</td>
-      <td>
-        <button type="button" class="classes-actions-btn edit" data-id="${escapeHTML(item.id)}">
-          <i class="fa-solid fa-pen"></i>
-        </button>
-      </td>
+      return `
+      <tr>
+        <td>
+          <div class="cls-name-cell">
+            <span class="cls-name-icon${isStatusActive ? "" : " is-inactive"}" aria-hidden="true">
+              <i class="fa-solid fa-chalkboard-user"></i>
+            </span>
+            <strong>${escapeHTML(item.name || "-")}</strong>
+          </div>
+        </td>
+        <td>
+          <span class="cls-level-pill cls-level-pill--${escapeHTML(levelKey)}">
+            ${escapeHTML(levelLabel)}
+          </span>
+        </td>
+        <td>
+          <span class="cls-capacity-pill">
+            <i class="fa-solid fa-chair" aria-hidden="true"></i>
+            ${escapeHTML(cap)} seat${cap === 1 ? "" : "s"}
+          </span>
+        </td>
+        <td>
+          <span class="${statusClass}">
+            <span class="cls-status-dot" aria-hidden="true"></span>
+            ${statusText}
+          </span>
+        </td>
+        <td>
+          <div class="cls-desc-cell" title="${descriptionText}">
+            ${descriptionText}
+          </div>
+        </td>
+        <td>${escapeHTML(formatDateTime(item.created_at))}</td>
+        <td>${escapeHTML(formatDateTime(item.updated_at))}</td>
+        <td>
+          <button
+            type="button"
+            class="classes-actions-btn edit"
+            data-id="${escapeHTML(item.id)}"
+            aria-label="Edit ${escapeHTML(item.name || "class")}"
+          >
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+            <span>Edit</span>
+          </button>
+        </td>
+      </tr>
     `;
-
-    tbody.appendChild(tr);
-  });
+    })
+    .join("");
 }
-
-function formatDateTime(isoString) {
-  if (!isoString) return "N/A";
-  const date = new Date(isoString);
-  if (isNaN(date.getTime())) return "N/A";
-
-  return date.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-let originalClassData = null;
 
 async function openEditModal(classId) {
   if (!window.supabaseClient) {
@@ -307,7 +476,15 @@ async function openEditModal(classId) {
     const descInput = document.getElementById("editDescription");
 
     if (idInput) idInput.value = data.id;
-    if (nameInput) nameInput.value = data.name || "";
+    if (nameInput) {
+      if (
+        data.name &&
+        !Array.from(nameInput.options).some((opt) => opt.value === data.name)
+      ) {
+        nameInput.add(new Option(data.name, data.name));
+      }
+      nameInput.value = data.name || "";
+    }
     if (levelInput) levelInput.value = data.school_level || "";
     if (capInput) capInput.value = data.capacity || "";
     if (statusInput) statusInput.value = data.status || "";
@@ -329,7 +506,7 @@ async function handleEditClass(event) {
   const status = document.getElementById("editStatus").value;
   const description = document.getElementById("editDescription").value.trim();
 
-  if (!name || !schoolLevel || isNaN(capacity) || !status) {
+  if (!name || !schoolLevel || Number.isNaN(capacity) || !status) {
     showToast("Please fill in all required fields.", "error");
     return;
   }
@@ -395,21 +572,6 @@ async function handleEditClass(event) {
   }
 }
 
-function filterClasses() {
-  const searchVal = document
-    .getElementById("classSearchInput")
-    .value.toLowerCase();
-  const statusVal = document.getElementById("statusFilter").value;
-
-  const filtered = currentClassesData.filter((item) => {
-    const matchesSearch = item.name.toLowerCase().includes(searchVal);
-    const matchesStatus = statusVal === "all" || item.status === statusVal;
-    return matchesSearch && matchesStatus;
-  });
-
-  renderClassesTable(filtered);
-}
-
 async function handleAddClass(event) {
   event.preventDefault();
 
@@ -419,7 +581,7 @@ async function handleAddClass(event) {
   const status = document.getElementById("status").value;
   const description = document.getElementById("description").value.trim();
 
-  if (!name || !schoolLevel || isNaN(capacity) || !status) {
+  if (!name || !schoolLevel || Number.isNaN(capacity) || !status) {
     showToast("Please fill in all required fields.", "error");
     return;
   }
@@ -463,6 +625,8 @@ async function handleAddClass(event) {
 
     showToast("Class created successfully!", "success");
     form.reset();
+    const hiddenLevelInput = document.getElementById("schoolLevelHidden");
+    if (hiddenLevelInput) hiddenLevelInput.value = "";
     closeModal("classModal");
     await loadClasses();
   } catch (err) {
@@ -475,26 +639,139 @@ async function handleAddClass(event) {
   }
 }
 
-document
-  .getElementById("editClassForm")
-  ?.addEventListener("submit", handleEditClass);
-document
-  .getElementById("closeEditClassModal")
-  ?.addEventListener("click", () => closeModal("editClassModal"));
-document
-  .getElementById("cancelEditClassModal")
-  ?.addEventListener("click", () => closeModal("editClassModal"));
+function bindClassesPageHandlers() {
+  const classSelect = document.getElementById("className");
+  const levelSelect = document.getElementById("schoolLevel");
+  const hiddenLevelInput = document.getElementById("schoolLevelHidden");
 
-document
-  .getElementById("classSearchInput")
-  ?.addEventListener("input", filterClasses);
-document
-  .getElementById("statusFilter")
-  ?.addEventListener("change", filterClasses);
+  if (classSelect && !classSelect.dataset.bound) {
+    classSelect.dataset.bound = "true";
+    classSelect.addEventListener("change", (e) => {
+      const selectedClass = e.target.value;
+      const autoLevel = getSchoolLevelFromClass(selectedClass);
+      if (levelSelect) levelSelect.value = autoLevel;
+      if (hiddenLevelInput) hiddenLevelInput.value = autoLevel;
+    });
+  }
 
-document
-  .getElementById("classForm")
-  ?.addEventListener("submit", handleAddClass);
+  const openClassModalBtn = document.getElementById("addClass");
+  if (openClassModalBtn && !openClassModalBtn.dataset.bound) {
+    openClassModalBtn.dataset.bound = "true";
+    openClassModalBtn.addEventListener("click", () => {
+      syncAddClassNameOptions();
+      openModal("classModal");
+    });
+  }
 
-document.addEventListener("DOMContentLoaded", loadClasses);
+  const closeClassBtn = document.getElementById("closeClassModal");
+  if (closeClassBtn && !closeClassBtn.dataset.bound) {
+    closeClassBtn.dataset.bound = "true";
+    closeClassBtn.addEventListener("click", () => closeModal("classModal"));
+  }
 
+  const cancelClassBtn = document.getElementById("cancelClassModal");
+  if (cancelClassBtn && !cancelClassBtn.dataset.bound) {
+    cancelClassBtn.dataset.bound = "true";
+    cancelClassBtn.addEventListener("click", () => closeModal("classModal"));
+  }
+
+  const closeEditBtn = document.getElementById("closeEditClassModal");
+  if (closeEditBtn && !closeEditBtn.dataset.bound) {
+    closeEditBtn.dataset.bound = "true";
+    closeEditBtn.addEventListener("click", () => closeModal("editClassModal"));
+  }
+
+  const cancelEditBtn = document.getElementById("cancelEditClassModal");
+  if (cancelEditBtn && !cancelEditBtn.dataset.bound) {
+    cancelEditBtn.dataset.bound = "true";
+    cancelEditBtn.addEventListener("click", () => closeModal("editClassModal"));
+  }
+
+  const classForm = document.getElementById("classForm");
+  if (classForm && !classForm.dataset.bound) {
+    classForm.dataset.bound = "true";
+    classForm.addEventListener("submit", handleAddClass);
+  }
+
+  const editClassForm = document.getElementById("editClassForm");
+  if (editClassForm && !editClassForm.dataset.bound) {
+    editClassForm.dataset.bound = "true";
+    editClassForm.addEventListener("submit", handleEditClass);
+  }
+
+  const searchInput = document.getElementById("classSearchInput");
+  if (searchInput && !searchInput.dataset.bound) {
+    searchInput.dataset.bound = "true";
+    searchInput.addEventListener("input", filterClasses);
+  }
+
+  const levelFilter = document.getElementById("levelFilter");
+  if (levelFilter && !levelFilter.dataset.bound) {
+    levelFilter.dataset.bound = "true";
+    levelFilter.addEventListener("change", filterClasses);
+  }
+
+  const statusFilter = document.getElementById("statusFilter");
+  if (statusFilter && !statusFilter.dataset.bound) {
+    statusFilter.dataset.bound = "true";
+    statusFilter.addEventListener("change", filterClasses);
+  }
+
+  const resetBtn = document.getElementById("clsResetFiltersBtn");
+  if (resetBtn && !resetBtn.dataset.bound) {
+    resetBtn.dataset.bound = "true";
+    resetBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (levelFilter) levelFilter.value = "all";
+      if (statusFilter) statusFilter.value = "all";
+      filterClasses();
+      searchInput?.focus();
+    });
+  }
+
+  const tbody = document.getElementById("classesTableBody");
+  if (tbody && !tbody.dataset.actionsBound) {
+    tbody.dataset.actionsBound = "true";
+    tbody.addEventListener("click", (event) => {
+      const editBtn = event.target.closest(".classes-actions-btn.edit[data-id]");
+      if (editBtn?.dataset.id) {
+        openEditModal(editBtn.dataset.id);
+        return;
+      }
+      if (event.target.closest('[data-action="retry-load-classes"]')) {
+        loadClasses();
+      }
+    });
+  }
+
+  if (!window.__classesModalBackdropBound) {
+    window.__classesModalBackdropBound = true;
+    window.addEventListener("click", (e) => {
+      const classModal = document.getElementById("classModal");
+      const editClassModal = document.getElementById("editClassModal");
+      if (classModal && e.target === classModal) closeModal("classModal");
+      if (editClassModal && e.target === editClassModal) closeModal("editClassModal");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const editModal = document.getElementById("editClassModal");
+      const addModal = document.getElementById("classModal");
+      if (editModal?.style.display === "flex") {
+        closeModal("editClassModal");
+      } else if (addModal?.style.display === "flex") {
+        closeModal("classModal");
+      }
+    });
+  }
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", () => {
+    bindClassesPageHandlers();
+    if (typeof window.bindPageRefreshButton === "function") {
+      window.bindPageRefreshButton("refreshClassesBtn", loadClasses);
+    }
+    loadClasses();
+  });
+}

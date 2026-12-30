@@ -727,3 +727,94 @@ test("finance table uses thin cell grid borders and all finance buttons round on
     /\.finance-page \.recordPayment-modal \.form-group input,[\s\S]*?\.finance-page \.recordPayment-modal \.item-payment-input\s*\{\s*border-radius:\s*10px;/,
   );
 });
+
+test("upgraded finance workspace markup, quick-fill controls, and KPI helper work", async () => {
+  const html = await readFile(
+    path.join(projectRoot, "html", "finance.html"),
+    "utf8",
+  );
+  const css = await readFile(
+    path.join(projectRoot, "css", "payment.css"),
+    "utf8",
+  );
+  const source = await readFile(
+    path.join(projectRoot, "js", "payment.js"),
+    "utf8",
+  );
+
+  assert.match(html, /<body\s+class="finance-page"/);
+  for (const id of [
+    "financeScopeChip",
+    "refreshFinanceBtn",
+    "finKpiBilled",
+    "finKpiPaid",
+    "finKpiBalance",
+    "finKpiRecords",
+    "clearFinanceFiltersBtn",
+    "financeTableSummary",
+    "fillAllRemainingBtn",
+    "clearAllAllocationsBtn",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Missing #${id} in html/finance.html`);
+  }
+
+  assert.match(css, /body\.finance-page/);
+  assert.match(css, /\.finance-kpis/);
+  assert.match(css, /\.finance-class-pill/);
+
+  assert.match(source, /finance-class-pill/);
+
+  const summaryFn = source.match(
+    /function summarizeFinanceFeeRows\(rows = \[\]\) \{[\s\S]*?\r?\n\}/,
+  )?.[0];
+  assert.ok(summaryFn, "summarizeFinanceFeeRows helper exists");
+
+  const context = vm.createContext({});
+  vm.runInContext(
+    `${summaryFn}\nglobalThis.summarize = summarizeFinanceFeeRows;`,
+    context,
+  );
+
+  assert.deepEqual(
+    { ...context.summarize([]) },
+    {
+      total: 0,
+      paidCount: 0,
+      partialCount: 0,
+      unpaidCount: 0,
+      totalBilled: 0,
+      totalCollected: 0,
+      totalBalance: 0,
+      currencyCode: null,
+      hasMixedCurrencies: false,
+    },
+  );
+
+  assert.deepEqual(
+    {
+      ...context.summarize([
+        { fee: { status: "Paid", total_fees: 500, total_paid: 500, balance: 0, currency_code: "USD" } },
+        { fee: { status: "Partial", total_fees: 500, total_paid: 200, balance: 300, currency_code: "USD" } },
+        { fee: { status: "Unpaid", total_fees: 500, total_paid: 0, balance: 500, currency_code: "USD" } },
+      ]),
+    },
+    {
+      total: 3,
+      paidCount: 1,
+      partialCount: 1,
+      unpaidCount: 1,
+      totalBilled: 1500,
+      totalCollected: 700,
+      totalBalance: 800,
+      currencyCode: "USD",
+      hasMixedCurrencies: false,
+    },
+  );
+
+  const mixed = context.summarize([
+    { fee: { status: "Paid", total_fees: 100, total_paid: 100, balance: 0, currency_code: "USD" } },
+    { fee: { status: "Unpaid", total_fees: 20000, total_paid: 0, balance: 20000, currency_code: "LRD" } },
+  ]);
+  assert.equal(mixed.hasMixedCurrencies, true);
+  assert.equal(mixed.currencyCode, null);
+});

@@ -14,7 +14,7 @@
     />
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/dashboard.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="/css/utils.css" />
     <link
@@ -84,6 +84,13 @@
             </a>
           </li>
 
+          <li class="admin-receptionist-only">
+            <a href="front-desk.html">
+              <i class="fa-solid fa-bell-concierge"></i>
+              <span>Front Desk</span>
+            </a>
+          </li>
+
           <li class="admin-accountant-only">
             <a href="students.html">
               <i class="fa-solid fa-user-graduate"></i>
@@ -145,43 +152,39 @@
 
       <main class="dashboard-main-content">
         <header class="topbar">
-          <div>
-            <h1>Dashboard</h1>
-            <p id="welcomeUserText" style="color: green">Welcome back...</p>
+          <div class="dash-topbar-left">
+            <div class="dash-topbar-title-row">
+              <h1>Dashboard</h1>
+              <span id="dashboardRoleChip" class="dash-role-chip" hidden>Staff</span>
+              <span id="dashboardTodayChip" class="dash-date-chip" hidden></span>
+            </div>
+            <p id="welcomeUserText">Welcome back...</p>
           </div>
 
           <div class="top-right">
+            <button
+              type="button"
+              id="refreshDashboardBtn"
+              class="page-refresh-button"
+              aria-label="Refresh dashboard"
+              title="Refresh dashboard"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
             <a
               href="notifications.html"
-              class="sidebar-item"
+              class="sidebar-item dash-bell-btn"
               id="navNotifications"
-              style="display: flex; align-items: center"
+              aria-label="View notifications"
+              title="Notifications"
             >
-              <i class="fa-solid fa-bell"></i>
-              <span
-                id="sidebarNotificationBadge"
-                style="
-                  background: #ef4444;
-                  color: white;
-                  border-radius: 15px;
-                  padding: 0px 6px;
-                  font-size: 10px;
-                  margin-left: -10px;
-                  display: none;
-                  margin-bottom: 15px;
-                "
-              ></span>
+              <i class="fa-solid fa-bell" aria-hidden="true"></i>
+              <span id="sidebarNotificationBadge" class="dash-notif-badge"></span>
             </a>
             <img
               id="profileAvatar"
               src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
               alt="Profile Picture"
-              style="
-                width: 50px;
-                height: 50px;
-                border-radius: 50%;
-                object-fit: cover;
-              "
               data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
             />
           </div>
@@ -194,8 +197,14 @@
               Announcements
             </h3>
 
-            <button class="save-btn" id="openAnnouncementModal">
-              <i class="fa-solid fa-plus"></i>
+            <button
+              type="button"
+              class="save-btn dash-announce-add-btn"
+              id="openAnnouncementModal"
+              aria-label="New announcement"
+            >
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>New Announcement</span>
             </button>
           </div>
 
@@ -318,9 +327,8 @@
 
             <ul id="recentActivitiesList" class="dashboard-activity-list">
               <li>
-                <span class=".dashboard-icon"></span>
+                <i class="fas fa-spinner fa-spin" style="color: grey" aria-hidden="true"></i>
                 Loading activities...
-                <i class="fas fa-spinner fa-spin" style="color: grey"></i>
               </li>
             </ul>
           </div>
@@ -380,7 +388,9 @@
       <div class="date-modal-content">
         <div class="date-modal-header">
           <h2>Custom Date Range</h2>
-          <button id="closeDateModal">&times;</button>
+          <button type="button" id="closeDateModal" aria-label="Close modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="date-modal-body">
@@ -409,7 +419,9 @@
       <div class="announcement-modal-content">
         <div class="announcement-modal-header">
           <h2 id="announcementModalTitle">Create Announcement</h2>
-          <button id="closeAnnouncementModal">&times;</button>
+          <button type="button" id="closeAnnouncementModal" aria-label="Close modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="announcement-modal-body">

@@ -386,3 +386,67 @@ test("grade notifications omit student scores and marks", async () => {
 
   assert.doesNotMatch(source, /Score:\s*\$\{record\.score\}|New Score:\s*\$\{scoreText\}/);
 });
+
+test("upgraded grades workspace markup, class pills, and KPI summary helper work", async () => {
+  const html = await readFile(path.join(projectRoot, "html", "grades.html"), "utf8");
+  const css = await readFile(path.join(projectRoot, "css", "grades.css"), "utf8");
+  const source = await readFile(path.join(projectRoot, "js", "grades.js"), "utf8");
+
+  assert.match(html, /<body\s+class="grades-page"/);
+  for (const id of [
+    "gradesScopeChip",
+    "refreshGradesBtn",
+    "gradesKpiTotal",
+    "gradesKpiSubmitted",
+    "gradesKpiDrafts",
+    "gradesKpiStudents",
+    "clearGradeFiltersBtn",
+    "gradesTableSummary",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Missing #${id} in html/grades.html`);
+  }
+
+  assert.match(css, /body\.grades-page/);
+  assert.match(css, /\.grades-kpis/);
+  assert.match(css, /\.grades-class-pill/);
+
+  assert.match(source, /grades-class-pill/);
+
+  const summaryFn = source.match(
+    /function summarizeGradeSessionRows\(list = \[\]\) \{[\s\S]*?\r?\n\}/,
+  )?.[0];
+  assert.ok(summaryFn, "summarizeGradeSessionRows helper exists");
+
+  const ctx = vm.createContext({});
+  vm.runInContext(
+    `${summaryFn}\nglobalThis.summarize = summarizeGradeSessionRows;`,
+    ctx,
+  );
+
+  assert.deepEqual(
+    { ...ctx.summarize([]) },
+    {
+      total: 0,
+      submitted: 0,
+      drafted: 0,
+      totalStudents: 0,
+    },
+  );
+
+  assert.deepEqual(
+    {
+      ...ctx.summarize([
+        { status: "submitted", _studentCount: 30 },
+        { status: "Drafted", _studentCount: 25 },
+        { status: "draft", _studentCount: 10 },
+        { status: "Submitted" },
+      ]),
+    },
+    {
+      total: 4,
+      submitted: 2,
+      drafted: 2,
+      totalStudents: 65,
+    },
+  );
+});

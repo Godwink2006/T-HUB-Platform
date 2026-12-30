@@ -327,3 +327,64 @@ test("teacher-assignments-2026-2027.csv validates cleanly with 13 class teachers
   const classTeacherRows = result.toCreate.filter((row) => row.is_class_teacher);
   assert.equal(classTeacherRows.length, 13);
 });
+
+test("teacher assignment page exposes modern KPIs, scope chip, summary footer, and summarizes rows accurately", async () => {
+  const html = await readFile(
+    path.join(projectRoot, "html", "teacher-assignment.html"),
+    "utf8",
+  );
+  const source = await readFile(
+    path.join(projectRoot, "js", "teacher-assignment.js"),
+    "utf8",
+  );
+
+  assert.match(html, /<body class="teacher-assignment-page">/);
+  assert.match(html, /id="assignScopeChip"/);
+  assert.match(html, /id="refreshAssignmentsBtn"/);
+  assert.match(html, /class="assigns-kpis"/);
+  assert.match(html, /id="assignKpiTotal"/);
+  assert.match(html, /id="assignKpiActive"/);
+  assert.match(html, /id="assignKpiClassTeachers"/);
+  assert.match(html, /id="assignKpiSubjects"/);
+  assert.match(html, /id="clearAssignmentFiltersBtn"/);
+  assert.match(html, /id="assignmentsTableSummary"/);
+  assert.doesNotMatch(html, /fontsgoogleapis\.com/);
+
+  const summaryFn = source.match(
+    /function summarizeTeacherAssignments\(rows = \[\]\) \{[\s\S]*?\n\}/,
+  )?.[0];
+  assert.ok(summaryFn, "expected summarizeTeacherAssignments helper");
+
+  const ctx = vm.createContext({});
+  vm.runInContext(`${summaryFn}\nglobalThis.summarize = summarizeTeacherAssignments;`, ctx);
+
+  const summary = ctx.summarize([
+    {
+      status: "active",
+      is_class_teacher: true,
+      subjects: { id: "s1" },
+      classes: { id: "c1" },
+    },
+    {
+      status: "active",
+      is_class_teacher: false,
+      subjects: { id: "s2" },
+      classes: { id: "c1" },
+    },
+    {
+      status: "inactive",
+      is_class_teacher: false,
+      subjects: { id: "s1" },
+      classes: { id: "c2" },
+    },
+  ]);
+
+  assert.deepEqual(JSON.parse(JSON.stringify(summary)), {
+    total: 3,
+    active: 2,
+    inactive: 1,
+    classTeachers: 1,
+    subjectCount: 2,
+    classCount: 2,
+  });
+});

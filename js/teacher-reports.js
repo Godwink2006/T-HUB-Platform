@@ -4,6 +4,91 @@
  * subjects/classes assigned, and weekly timetable lesson workloads.
  */
 
+function getSafeTeacherReportPhotoUrl(url) {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? trimmed : "";
+  } catch {
+    return "";
+  }
+}
+
+function getTeacherReportInitials(name = "") {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "TR";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function filterTeacherReportRows(teachers = [], filters = {}) {
+  const normalizedFilters =
+    typeof filters === "string" ? { query: filters } : filters || {};
+  const query = String(normalizedFilters.query || "").trim().toLowerCase();
+  const workload = String(normalizedFilters.workload || "").trim().toLowerCase();
+
+  return (Array.isArray(teachers) ? teachers : []).filter((item) => {
+    const periods = Number(item?.timetablePeriodsCount) || 0;
+    if (workload === "assigned" && periods <= 0) return false;
+    if (workload === "unassigned" && periods !== 0) return false;
+    if (workload === "heavy" && periods < 15) return false;
+
+    if (!query) return true;
+
+    const searchable = [
+      item?.staff_id,
+      item?.profiles?.full_name,
+      item?.profiles?.email,
+      item?.qualification,
+      item?.departments?.name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return searchable.includes(query);
+  });
+}
+
+function summarizeTeacherReportRows(teachers = []) {
+  const rows = Array.isArray(teachers) ? teachers : [];
+  const totalTeachers = rows.length;
+  let activeTeachers = 0;
+  let inactiveTeachers = 0;
+  let totalSubjectsAssigned = 0;
+  let totalClassesAssigned = 0;
+  let totalPeriods = 0;
+
+  rows.forEach((t) => {
+    const st = String(t?.profiles?.status || "active").trim().toLowerCase();
+    if (st === "active") activeTeachers++;
+    else inactiveTeachers++;
+
+    totalSubjectsAssigned += Number(t?.subjectsAssignedCount) || 0;
+    totalClassesAssigned += Number(t?.classesAssignedCount) || 0;
+    totalPeriods += Number(t?.timetablePeriodsCount) || 0;
+  });
+
+  const activeRate = totalTeachers > 0 ? Math.round((activeTeachers / totalTeachers) * 100) : 0;
+  const avgPeriods = totalTeachers > 0 ? Number((totalPeriods / totalTeachers).toFixed(1)) : 0;
+
+  return {
+    totalTeachers,
+    activeTeachers,
+    inactiveTeachers,
+    activeRate,
+    totalSubjectsAssigned,
+    totalClassesAssigned,
+    totalPeriods,
+    avgPeriods,
+  };
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const authCtx = await ReportsCommon.initAuth();
   if (!authCtx) return;
@@ -11,14 +96,31 @@ document.addEventListener("DOMContentLoaded", async () => {
   const client = window.supabaseClient || supabaseClient;
 
   // DOM Elements
+  const searchInput = document.getElementById("teacherSearchInput");
   const filterDepartment = document.getElementById("filterDepartment");
   const filterStatus = document.getElementById("filterStatus");
   const filterYear = document.getElementById("filterYear");
+  const filterWorkload = document.getElementById("filterWorkload");
+  const clearFiltersBtn = document.getElementById("clearTeacherReportFiltersBtn");
+  const scopeChip = document.getElementById("trScopeChip");
+
+  const kpiTotalEl = document.getElementById("trKpiTotal");
+  const kpiStatusSubEl = document.getElementById("trKpiStatusSub");
+  const kpiActiveEl = document.getElementById("trKpiActive");
+  const kpiActiveSubEl = document.getElementById("trKpiActiveSub");
+  const kpiAssignedEl = document.getElementById("trKpiAssigned");
+  const kpiAssignedSubEl = document.getElementById("trKpiAssignedSub");
+  const kpiPeriodsEl = document.getElementById("trKpiPeriods");
+  const kpiPeriodsSubEl = document.getElementById("trKpiPeriodsSub");
+
   const summaryBody = document.getElementById("teacherSummaryBody");
   const detailBody = document.getElementById("teacherDetailBody");
   const detailCount = document.getElementById("detailRecordCount");
+  const detailFooter = document.getElementById("teacherDetailSummaryFooter");
 
   let allTeachersData = [];
+  let visibleTeachersData = [];
+  let cachedSchoolProfile = null;
 
   // Populate lookups
   const lookups = await ReportsCommon.getLookups();
@@ -33,15 +135,108 @@ document.addEventListener("DOMContentLoaded", async () => {
     labelKey: "year_label",
   });
 
+  if (typeof window.bindPageRefreshButton === "function") {
+    window.bindPageRefreshButton("refreshTeacherReportsBtn", async () => {
+      cachedSchoolProfile = null;
+      await fetchAndRenderData();
+    });
+  }
+
   // Attach change listeners
   [filterDepartment, filterStatus, filterYear].forEach((el) => {
     if (el) el.addEventListener("change", fetchAndRenderData);
   });
 
+  if (searchInput) {
+    searchInput.addEventListener("input", applyLocalFiltersAndRender);
+  }
+  if (filterWorkload) {
+    filterWorkload.addEventListener("change", applyLocalFiltersAndRender);
+  }
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", async () => {
+      if (searchInput) searchInput.value = "";
+      if (filterDepartment) filterDepartment.value = "";
+      if (filterStatus) filterStatus.value = "";
+      if (filterYear) filterYear.value = "";
+      if (filterWorkload) filterWorkload.value = "";
+      await fetchAndRenderData();
+    });
+  }
+
   // Initial Fetch
   await fetchAndRenderData();
 
+  function syncClearButton() {
+    if (!clearFiltersBtn) return;
+    const hasFilter = Boolean(
+      searchInput?.value.trim() ||
+        filterDepartment?.value ||
+        filterStatus?.value ||
+        filterYear?.value ||
+        filterWorkload?.value,
+    );
+    clearFiltersBtn.hidden = !hasFilter;
+  }
+
+  function updateScopeAndMeta(visibleTeachers) {
+    const deptLabel = filterDepartment?.value
+      ? filterDepartment.selectedOptions?.[0]?.text || "Selected Department"
+      : "All Departments";
+    const yearLabel = filterYear?.value
+      ? filterYear.selectedOptions?.[0]?.text || "Selected Year"
+      : "All Years";
+    if (scopeChip) {
+      scopeChip.textContent = `${deptLabel} · ${yearLabel}`;
+    }
+
+    const summary = summarizeTeacherReportRows(visibleTeachers);
+    if (kpiTotalEl) {
+      kpiTotalEl.textContent = ReportsCommon.formatNumber(summary.totalTeachers);
+    }
+    if (kpiStatusSubEl) {
+      kpiStatusSubEl.textContent = `${ReportsCommon.formatNumber(summary.activeTeachers)} active · ${ReportsCommon.formatNumber(summary.inactiveTeachers)} inactive`;
+    }
+    if (kpiActiveEl) {
+      kpiActiveEl.textContent = ReportsCommon.formatNumber(summary.activeTeachers);
+    }
+    if (kpiActiveSubEl) {
+      kpiActiveSubEl.textContent = `${summary.activeRate}% of visible faculty`;
+    }
+    if (kpiAssignedEl) {
+      kpiAssignedEl.textContent = `${ReportsCommon.formatNumber(summary.totalSubjectsAssigned)} / ${ReportsCommon.formatNumber(summary.totalClassesAssigned)}`;
+    }
+    if (kpiAssignedSubEl) {
+      kpiAssignedSubEl.textContent = `${ReportsCommon.formatNumber(summary.totalSubjectsAssigned)} subjects · ${ReportsCommon.formatNumber(summary.totalClassesAssigned)} classes`;
+    }
+    if (kpiPeriodsEl) {
+      kpiPeriodsEl.textContent = ReportsCommon.formatNumber(summary.totalPeriods);
+    }
+    if (kpiPeriodsSubEl) {
+      kpiPeriodsSubEl.textContent = `${summary.avgPeriods.toFixed(1)} avg periods / teacher`;
+    }
+
+    if (detailFooter) {
+      detailFooter.textContent = `Showing ${ReportsCommon.formatNumber(summary.totalTeachers)} ${summary.totalTeachers === 1 ? "teacher" : "teachers"} across ${ReportsCommon.formatNumber(summary.totalSubjectsAssigned)} subjects, ${ReportsCommon.formatNumber(summary.totalClassesAssigned)} classes, and ${ReportsCommon.formatNumber(summary.totalPeriods)} weekly periods.`;
+    }
+  }
+
+  function applyLocalFiltersAndRender() {
+    syncClearButton();
+    visibleTeachersData = filterTeacherReportRows(allTeachersData, {
+      query: searchInput?.value || "",
+      workload: filterWorkload?.value || "",
+    });
+    updateScopeAndMeta(visibleTeachersData);
+    renderSummary(visibleTeachersData);
+    renderDetails(visibleTeachersData);
+    if (cachedSchoolProfile) {
+      renderPrintSheet(cachedSchoolProfile);
+    }
+  }
+
   async function fetchAndRenderData() {
+    syncClearButton();
     ReportsCommon.renderLoading(summaryBody, 7, "Loading teacher metrics...");
     ReportsCommon.renderLoading(detailBody, 7, "Loading faculty workload roster...");
 
@@ -92,8 +287,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (filteredTeachers.length === 0) {
         allTeachersData = [];
-        renderSummary([]);
-        renderDetails([]);
+        applyLocalFiltersAndRender();
         return;
       }
 
@@ -106,7 +300,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         assignQuery = assignQuery.eq("academic_year_id", selectedYear);
       }
 
-      const { data: assignments } = await assignQuery;
+      const { data: assignments, error: assignError } = await assignQuery;
+      if (assignError) {
+        console.warn("Could not load teacher assignments:", assignError.message);
+      }
 
       // Group assignments by teacher_id
       const teacherAssignMap = new Map();
@@ -123,9 +320,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
 
       // Fetch timetable periods taught by teacher
-      const { data: lessons } = await client
+      const { data: lessons, error: lessonsError } = await client
         .from("timetable_lessons")
         .select("id, teacher_id, period_id");
+      if (lessonsError) {
+        console.warn("Could not load timetable lessons:", lessonsError.message);
+      }
 
       const teacherPeriodsMap = new Map();
       (lessons || []).forEach((l) => {
@@ -153,10 +353,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         };
       });
 
-      renderSummary(allTeachersData);
-      renderDetails(allTeachersData);
+      applyLocalFiltersAndRender();
     } catch (err) {
       console.error("Error fetching teacher reports:", err);
+      allTeachersData = [];
+      visibleTeachersData = [];
+      updateScopeAndMeta([]);
       if (summaryBody) {
         summaryBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load teacher metrics.</td></tr>`;
       }
@@ -168,6 +370,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderSummary(teachers) {
     if (!summaryBody) return;
+
+    const summary = summarizeTeacherReportRows(teachers);
 
     if (!teachers || teachers.length === 0) {
       summaryBody.innerHTML = `
@@ -191,31 +395,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    const totalTeachers = teachers.length;
-    let activeTeachers = 0;
-    let inactiveTeachers = 0;
-    let totalSubjectsAssigned = 0;
-    let totalClassesAssigned = 0;
-    let totalPeriods = 0;
-
-    teachers.forEach((t) => {
-      const st = (t.profiles?.status || "active").toLowerCase();
-      if (st === "active") activeTeachers++;
-      else inactiveTeachers++;
-
-      totalSubjectsAssigned += t.subjectsAssignedCount;
-      totalClassesAssigned += t.classesAssignedCount;
-      totalPeriods += t.timetablePeriodsCount;
-    });
-
     summaryBody.innerHTML = `
       <tr>
-        <td><strong>${ReportsCommon.formatNumber(totalTeachers)}</strong></td>
-        <td><span style="color: #16a34a; font-weight: 600;">${ReportsCommon.formatNumber(activeTeachers)}</span></td>
-        <td><span style="color: #dc2626; font-weight: 600;">${ReportsCommon.formatNumber(inactiveTeachers)}</span></td>
-        <td><strong>${ReportsCommon.formatNumber(totalSubjectsAssigned)}</strong></td>
-        <td><strong>${ReportsCommon.formatNumber(totalClassesAssigned)}</strong></td>
-        <td><strong style="color: #2563eb;">${ReportsCommon.formatNumber(totalPeriods)}</strong></td>
+        <td><strong>${ReportsCommon.formatNumber(summary.totalTeachers)}</strong></td>
+        <td><span style="color: #16a34a; font-weight: 600;">${ReportsCommon.formatNumber(summary.activeTeachers)}</span></td>
+        <td><span style="color: #dc2626; font-weight: 600;">${ReportsCommon.formatNumber(summary.inactiveTeachers)}</span></td>
+        <td><strong>${ReportsCommon.formatNumber(summary.totalSubjectsAssigned)}</strong></td>
+        <td><strong>${ReportsCommon.formatNumber(summary.totalClassesAssigned)}</strong></td>
+        <td><strong style="color: #2563eb;">${ReportsCommon.formatNumber(summary.totalPeriods)}</strong></td>
         <td>
           <button type="button" class="teachers-report-actions-btn btn-print" title="Print Report" data-report-fn="printTeacherReport">
             <i class="fa-solid fa-print"></i> Print
@@ -235,7 +422,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!detailBody) return;
 
     if (detailCount) {
-      detailCount.textContent = `${teachers.length} ${teachers.length === 1 ? "teacher" : "teachers"}`;
+      detailCount.textContent = `${ReportsCommon.formatNumber(teachers.length)} ${teachers.length === 1 ? "teacher" : "teachers"}`;
     }
 
     if (!teachers || teachers.length === 0) {
@@ -243,29 +430,49 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+    const esc = ReportsCommon.escapeHTML;
+
     detailBody.innerHTML = teachers
       .map((item) => {
         const staffId = item.staff_id || "N/A";
         const teacherName = item.profiles?.full_name || "Unknown Teacher";
         const department = item.departments?.name || "General";
         const status = (item.profiles?.status || "active").toLowerCase();
+        const statusClass = status === "active" ? "active" : "inactive";
+        const subMeta = [item.qualification, item.profiles?.email].filter(Boolean).join(" · ");
+        const safePhotoUrl = getSafeTeacherReportPhotoUrl(item.profiles?.photo_url);
+        const avatarHtml = safePhotoUrl
+          ? `<img class="tr-avatar" src="${esc(safePhotoUrl)}" alt="" />`
+          : `<span class="tr-avatar-fallback" aria-hidden="true">${esc(getTeacherReportInitials(teacherName))}</span>`;
+
+        const subjectZeroClass = item.subjectsAssignedCount === 0 ? " tr-metric-pill--zero" : "";
+        const classZeroClass = item.classesAssignedCount === 0 ? " tr-metric-pill--zero" : "";
+        const periodClass =
+          item.timetablePeriodsCount > 0 ? " tr-metric-pill--periods" : " tr-metric-pill--zero";
 
         return `
           <tr>
-            <td><code>${ReportsCommon.escapeHTML(staffId)}</code></td>
-            <td><strong>${ReportsCommon.escapeHTML(teacherName)}</strong></td>
-            <td>${ReportsCommon.escapeHTML(department)}</td>
-            <td><span class="status-badge ${status}">${ReportsCommon.escapeHTML(status)}</span></td>
-            <td><strong>${item.subjectsAssignedCount}</strong></td>
-            <td><strong>${item.classesAssignedCount}</strong></td>
-            <td><strong>${item.timetablePeriodsCount}</strong></td>
+            <td><span class="tr-staff-pill">${esc(staffId)}</span></td>
+            <td>
+              <div class="tr-person-cell">
+                ${avatarHtml}
+                <div class="tr-person-text">
+                  <strong class="tr-person-name">${esc(teacherName)}</strong>
+                  ${subMeta ? `<span class="tr-person-meta">${esc(subMeta)}</span>` : ""}
+                </div>
+              </div>
+            </td>
+            <td><span class="tr-dept-pill">${esc(department)}</span></td>
+            <td><span class="status-badge ${statusClass}">${esc(status)}</span></td>
+            <td><span class="tr-metric-pill${subjectZeroClass}">${ReportsCommon.formatNumber(item.subjectsAssignedCount)}</span></td>
+            <td><span class="tr-metric-pill${classZeroClass}">${ReportsCommon.formatNumber(item.classesAssignedCount)}</span></td>
+            <td><span class="tr-metric-pill${periodClass}">${ReportsCommon.formatNumber(item.timetablePeriodsCount)}</span></td>
           </tr>
         `;
       })
       .join("");
   }
 
-  let cachedSchoolProfile = null;
   async function getSchoolProfileForPrint() {
     if (cachedSchoolProfile) return cachedSchoolProfile;
     const schoolId = authCtx?.schoolId || authCtx?.profile?.school_id;
@@ -277,9 +484,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       const { data, error } = await query.maybeSingle();
       if (!error && data) {
         cachedSchoolProfile = data;
-        if (data.logo_url) {
+        const safeLogoUrl = getSafeTeacherReportPhotoUrl(data.logo_url);
+        if (safeLogoUrl) {
           const preload = new Image();
-          preload.src = data.logo_url;
+          preload.src = safeLogoUrl;
         }
         return data;
       }
@@ -317,8 +525,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const schoolAddress = [school.address, school.city, school.country]
       .filter(Boolean)
       .join(", ");
-    const logoHtml = school.logo_url
-      ? `<img class="tp-logo" src="${esc(school.logo_url)}" alt="${esc(schoolName)} logo" />`
+    const safeLogoUrl = getSafeTeacherReportPhotoUrl(school.logo_url);
+    const logoHtml = safeLogoUrl
+      ? `<img class="tp-logo" src="${esc(safeLogoUrl)}" alt="${esc(schoolName)} logo" />`
       : "";
 
     const deptLabel = filterDepartment?.selectedOptions?.[0]?.text || "All Departments";
@@ -332,26 +541,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       minute: "2-digit",
     });
 
-    const totalTeachers = allTeachersData.length;
-    let activeTeachers = 0;
-    let inactiveTeachers = 0;
-    let totalSubjectsAssigned = 0;
-    let totalClassesAssigned = 0;
-    let totalPeriods = 0;
-
-    allTeachersData.forEach((t) => {
-      const st = (t.profiles?.status || "active").toLowerCase();
-      if (st === "active") activeTeachers++;
-      else inactiveTeachers++;
-
-      totalSubjectsAssigned += t.subjectsAssignedCount;
-      totalClassesAssigned += t.classesAssignedCount;
-      totalPeriods += t.timetablePeriodsCount;
-    });
+    const summary = summarizeTeacherReportRows(visibleTeachersData);
 
     const detailRowsHtml =
-      allTeachersData.length > 0
-        ? allTeachersData
+      visibleTeachersData.length > 0
+        ? visibleTeachersData
             .map((item) => {
               const status = (item.profiles?.status || "active").toLowerCase();
               const statusClass = status === "active" ? "active" : "inactive";
@@ -402,7 +596,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
         <div class="tp-meta-card">
           <span class="tp-meta-label">Total Records</span>
-          <span class="tp-meta-value">${ReportsCommon.formatNumber(totalTeachers)}</span>
+          <span class="tp-meta-value">${ReportsCommon.formatNumber(summary.totalTeachers)}</span>
         </div>
       </section>
 
@@ -411,27 +605,27 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="tp-kpi-grid">
           <div class="tp-kpi-card is-total">
             <span class="tp-kpi-label">Total Teachers</span>
-            <span class="tp-kpi-value">${ReportsCommon.formatNumber(totalTeachers)}</span>
+            <span class="tp-kpi-value">${ReportsCommon.formatNumber(summary.totalTeachers)}</span>
           </div>
           <div class="tp-kpi-card is-active">
             <span class="tp-kpi-label">Active Teachers</span>
-            <span class="tp-kpi-value">${ReportsCommon.formatNumber(activeTeachers)}</span>
+            <span class="tp-kpi-value">${ReportsCommon.formatNumber(summary.activeTeachers)}</span>
           </div>
           <div class="tp-kpi-card is-inactive">
             <span class="tp-kpi-label">Inactive Teachers</span>
-            <span class="tp-kpi-value">${ReportsCommon.formatNumber(inactiveTeachers)}</span>
+            <span class="tp-kpi-value">${ReportsCommon.formatNumber(summary.inactiveTeachers)}</span>
           </div>
           <div class="tp-kpi-card is-subjects">
             <span class="tp-kpi-label">Total Subjects Assigned</span>
-            <span class="tp-kpi-value">${ReportsCommon.formatNumber(totalSubjectsAssigned)}</span>
+            <span class="tp-kpi-value">${ReportsCommon.formatNumber(summary.totalSubjectsAssigned)}</span>
           </div>
           <div class="tp-kpi-card is-classes">
             <span class="tp-kpi-label">Total Classes Assigned</span>
-            <span class="tp-kpi-value">${ReportsCommon.formatNumber(totalClassesAssigned)}</span>
+            <span class="tp-kpi-value">${ReportsCommon.formatNumber(summary.totalClassesAssigned)}</span>
           </div>
           <div class="tp-kpi-card is-periods">
             <span class="tp-kpi-label">Total Timetable Periods</span>
-            <span class="tp-kpi-value">${ReportsCommon.formatNumber(totalPeriods)}</span>
+            <span class="tp-kpi-value">${ReportsCommon.formatNumber(summary.totalPeriods)}</span>
           </div>
         </div>
       </section>
@@ -499,7 +693,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Timetable Periods",
     ];
 
-    const rows = allTeachersData.map((t) => [
+    const rows = visibleTeachersData.map((t) => [
       t.staff_id || "N/A",
       t.profiles?.full_name || "Unknown",
       t.departments?.name || "General",

@@ -14,13 +14,12 @@
     />
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/payment.css" />
+    <link rel="stylesheet" href="/css/utils.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="/css/utils.css" />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -42,11 +41,12 @@
   <body class="finance-page">
     <div class="finances-container">
       <button
+        type="button"
         class="menu-toggle"
         id="menuToggle"
         aria-label="Toggle Navigation"
       >
-        <i class="fa-solid fa-bars"></i>
+        <i class="fa-solid fa-bars" aria-hidden="true"></i>
       </button>
 
       <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -66,6 +66,13 @@
             <a href="dashboard.html">
               <i class="fa-solid fa-house"></i>
               <span>Dashboard</span>
+            </a>
+          </li>
+
+          <li class="admin-receptionist-only">
+            <a href="front-desk.html">
+              <i class="fa-solid fa-bell-concierge"></i>
+              <span>Front Desk</span>
             </a>
           </li>
 
@@ -130,33 +137,68 @@
       <div class="payments-container">
         <main class="payments-main-content">
           <header class="topbar">
-            <div>
-              <h1>Payments</h1>
-              <p>Manage payments.</p>
+            <div class="finance-topbar-left">
+              <div class="finance-topbar-title-row">
+                <h1>Payments</h1>
+                <span id="financeScopeChip" class="finance-scope-chip" hidden></span>
+              </div>
+              <p>Track student fee balances, record itemized payments, print receipts, and send private parent reminders.</p>
             </div>
             <div class="finance-topbar-actions">
-              <button id="refreshFinanceBtn" class="page-refresh-button" type="button" aria-label="Refresh finance records" title="Refresh finance records">
+              <button
+                id="refreshFinanceBtn"
+                class="page-refresh-button"
+                type="button"
+                aria-label="Refresh finance records"
+                title="Refresh finance records"
+              >
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i>
               </button>
-              <a href="structures.html" class="finance-topbar-link">
+              <a href="structures.html" class="finance-topbar-link finance-link--secondary">
                 <i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i>
-                Fee Structures
+                <span>Fee Structures</span>
               </a>
               <a href="financial-report.html" class="finance-topbar-link finance-topbar-link--primary">
                 <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
-                Financial Report
+                <span>Financial Report</span>
               </a>
             </div>
           </header>
 
+          <section class="finance-kpis" aria-label="Finance overview">
+            <article class="finance-kpi-card">
+              <span class="finance-kpi-label">Total Billed</span>
+              <strong id="finKpiBilled">--</strong>
+              <small id="finKpiBilledSub">Across filtered records</small>
+            </article>
+            <article class="finance-kpi-card finance-kpi-card--collected">
+              <span class="finance-kpi-label">Collected</span>
+              <strong id="finKpiPaid">--</strong>
+              <small id="finKpiPaidSub">Payments received</small>
+            </article>
+            <article class="finance-kpi-card finance-kpi-card--balance">
+              <span class="finance-kpi-label">Outstanding</span>
+              <strong id="finKpiBalance">--</strong>
+              <small id="finKpiBalanceSub">Remaining balance</small>
+            </article>
+            <article class="finance-kpi-card">
+              <span class="finance-kpi-label">Accounts Status</span>
+              <strong id="finKpiRecords">--</strong>
+              <small id="finKpiStatusBreakdown">Loaded student fee rows</small>
+            </article>
+          </section>
+
           <section class="toolbar" aria-label="Filter payment records">
-            <input
-              id="financeStudentSearch"
-              type="search"
-              placeholder="Search student name or ID…"
-              aria-label="Search students by name or ID"
-              autocomplete="off"
-            />
+            <div class="finance-search-wrap">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input
+                id="financeStudentSearch"
+                type="search"
+                placeholder="Search student name or ID…"
+                aria-label="Search students by name or ID"
+                autocomplete="off"
+              />
+            </div>
 
             <select id="financeTermFilter" aria-label="Filter by semester"></select>
 
@@ -173,6 +215,16 @@
               <option value="Unpaid">Unpaid</option>
               <option value="Partial">Partial</option>
             </select>
+
+            <button
+              type="button"
+              id="clearFinanceFiltersBtn"
+              class="finance-clear-btn"
+              data-no-auto-icon="true"
+              hidden
+            >
+              Reset
+            </button>
           </section>
 
           <section
@@ -180,31 +232,37 @@
             tabindex="0"
             aria-label="Payment records table; scroll horizontally to see all columns"
           >
-            <table>
-              <thead>
-                <tr>
-                  <th>Student</th>
-                  <th>Class</th>
-                  <th>Total Fees</th>
-                  <th>Paid</th>
-                  <th>Balance</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
+            <div class="finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Student</th>
+                    <th scope="col">Class</th>
+                    <th scope="col">Total Fees</th>
+                    <th scope="col">Paid</th>
+                    <th scope="col">Balance</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="finance-text-right">Actions</th>
+                  </tr>
+                </thead>
 
-              <tbody id="student-fees-tbody">
-                <tr>
-                  <td colspan="7" class="payments-empty-state">
-                    Loading payment records…
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                <tbody id="student-fees-tbody">
+                  <tr>
+                    <td colspan="7" class="payments-empty-state">
+                      Loading payment records…
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="finance-pagination">
+              <span id="financeTableSummary" class="finance-page-summary" aria-live="polite">
+                Showing 0 payment records
+              </span>
+              <button id="nextFinancePage" type="button" hidden>Next</button>
+            </div>
           </section>
-          <div class="finance-pagination">
-            <button id="nextFinancePage" type="button" hidden>Next</button>
-          </div>
         </main>
       </div>
 
@@ -216,14 +274,20 @@
         <div class="recordPayment-modal-content">
           <div class="recordPayment-modal-header">
             <h2>Record Itemized Payment</h2>
-            <button id="cancelAddRecordPaymentModal">&times;</button>
+            <button
+              type="button"
+              id="cancelAddRecordPaymentModal"
+              aria-label="Close record payment dialog"
+            >
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
           </div>
 
           <div class="recordPayment-modal-body">
             <form id="recordPaymentForm">
               <div class="form-grid">
                 <div class="form-group">
-                  <label>Payment Method *</label>
+                  <label for="payment-method-select">Payment Method *</label>
                   <select id="payment-method-select">
                     <option value="Cash">Cash</option>
                     <option value="Mobile Money">Mobile Money</option>
@@ -231,7 +295,7 @@
                 </div>
 
                 <div class="form-group">
-                  <label>Reference Number (Optional)</label>
+                  <label for="payment-reference-input">Reference Number (Optional)</label>
                   <input
                     type="text"
                     id="payment-reference-input"
@@ -253,11 +317,33 @@
               </div>
 
               <div class="fee-allocation-section">
-                <h4>Allocate Payment to Fee Items</h4>
+                <div class="fee-allocation-header">
+                  <h4>Allocate Payment to Fee Items</h4>
+                  <div class="fee-allocation-quick-actions">
+                    <button
+                      type="button"
+                      id="fillAllRemainingBtn"
+                      class="finance-quick-btn finance-quick-btn--fill"
+                      data-no-auto-icon="true"
+                    >
+                      <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+                      <span>Pay Remaining</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="clearAllAllocationsBtn"
+                      class="finance-quick-btn finance-quick-btn--clear"
+                      data-no-auto-icon="true"
+                    >
+                      <i class="fa-solid fa-eraser" aria-hidden="true"></i>
+                      <span>Clear</span>
+                    </button>
+                  </div>
+                </div>
                 <div id="item-allocations-container"></div>
                 <div class="allocation-total-display">
-                  <strong>Total Payment: </strong
-                  ><span id="calculated-total-payment">0.00</span>
+                  <span>Total Payment</span>
+                  <strong id="calculated-total-payment">0.00</strong>
                 </div>
               </div>
 
@@ -267,10 +353,12 @@
                   class="cancel-btn"
                   id="closeAddRecordPaymentModal"
                 >
-                  Cancel
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                  <span>Cancel</span>
                 </button>
                 <button type="button" id="savePaymentBtn" class="save-btn">
-                  Save Payment
+                  <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                  <span>Save Payment</span>
                 </button>
               </div>
             </form>
@@ -286,7 +374,13 @@
         <div class="view-payment-modal-content modern-view-modal__content">
           <div class="view-payment-modal-header modern-view-modal__header">
             <h2>Payment Details</h2>
-            <button id="closeViewPaymentModal">&times;</button>
+            <button
+              type="button"
+              id="closeViewPaymentModal"
+              aria-label="Close payment details dialog"
+            >
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
           </div>
 
           <div class="view-payment-body modern-view-modal__body">
@@ -354,9 +448,13 @@
             </section>
 
             <div class="view-payment-modal-footer">
-              <button id="closeViewBtn" class="cancel-btn">Close</button>
+              <button type="button" id="closeViewBtn" class="cancel-btn">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Close</span>
+              </button>
               <button type="button" id="addRecordPayment" class="save-btn">
-                Record Payment
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>Record Payment</span>
               </button>
             </div>
           </div>
@@ -374,7 +472,11 @@
         <div class="recordPayment-modal-content fee-reminder-modal-content">
           <div class="recordPayment-modal-header">
             <h2 id="feeReminderTitle">Send private fee reminder</h2>
-            <button type="button" id="closeFeeReminderModal" aria-label="Close">
+            <button
+              type="button"
+              id="closeFeeReminderModal"
+              aria-label="Close fee reminder dialog"
+            >
               <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
           </div>
@@ -397,7 +499,10 @@
               <textarea id="offlineFeeReminderMessage" rows="4" maxlength="1200"></textarea>
             </div>
             <div class="recordPayment-modal-footer">
-              <button type="button" class="cancel-btn" id="cancelFeeReminderBtn">Cancel</button>
+              <button type="button" class="cancel-btn" id="cancelFeeReminderBtn">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
+              </button>
               <button type="button" class="save-btn" id="sendFeeReminderBtn" disabled>
                 <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
                 <span id="feeReminderActionLabel">Send reminder</span>

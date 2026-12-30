@@ -14,6 +14,7 @@
     />
     <title>Teacher Reports - HSMS</title>
     <link rel="stylesheet" href="/css/teacher-reports.css" />
+    <link rel="stylesheet" href="/css/utils.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -33,95 +34,214 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="teacher-reports-page">
     <div class="teachers-report-container">
       <main class="teachers-report-main-content">
         <header class="topbar">
-          <div>
-            <h1>Teacher Reports</h1>
+          <div class="tr-topbar-left">
+            <div class="tr-topbar-title-row">
+              <h1>Teacher Reports</h1>
+              <span class="tr-scope-chip" id="trScopeChip">All Departments · All Years</span>
+            </div>
             <p>Faculty roster overview, subject assignments, and weekly timetable workload distribution.</p>
           </div>
 
-          <button
-            type="button"
-            data-nav="reports.html"
-            class="back-teachers-report-btn"
-          >
-            <i class="fa-solid fa-chevron-left"></i>
-            Back
-          </button>
+          <div class="tr-topbar-actions">
+            <button
+              id="refreshTeacherReportsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh teacher reports"
+              title="Refresh teacher reports"
+            >
+              <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+
+            <button
+              type="button"
+              class="tr-top-action-btn tr-top-action-btn--print"
+              data-report-fn="printTeacherReport"
+              title="Print report"
+            >
+              <i class="fa-solid fa-print"></i>
+              <span>Print</span>
+            </button>
+
+            <button
+              type="button"
+              class="tr-top-action-btn tr-top-action-btn--pdf"
+              data-report-fn="printTeacherReport"
+              title="Save or print PDF"
+            >
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>PDF</span>
+            </button>
+
+            <button
+              type="button"
+              class="tr-top-action-btn tr-top-action-btn--excel"
+              data-report-fn="exportTeacherReport"
+              title="Export to Excel CSV"
+            >
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Excel</span>
+            </button>
+
+            <button
+              type="button"
+              data-nav="reports.html"
+              class="back-teachers-report-btn"
+            >
+              <i class="fa-solid fa-chevron-left"></i>
+              <span>Back</span>
+            </button>
+          </div>
         </header>
 
-        <section class="toolbar">
-          <select id="filterDepartment">
+        <!-- Executive KPI Strip -->
+        <section class="tr-kpis" aria-label="Teacher report key metrics">
+          <article class="tr-kpi-card">
+            <span class="tr-kpi-label">Total Teachers</span>
+            <strong id="trKpiTotal">0</strong>
+            <small id="trKpiStatusSub">0 active · 0 inactive</small>
+          </article>
+
+          <article class="tr-kpi-card tr-kpi-card--active">
+            <span class="tr-kpi-label">Active Faculty</span>
+            <strong id="trKpiActive">0</strong>
+            <small id="trKpiActiveSub">0% of visible faculty</small>
+          </article>
+
+          <article class="tr-kpi-card">
+            <span class="tr-kpi-label">Assigned Load</span>
+            <strong id="trKpiAssigned">0</strong>
+            <small id="trKpiAssignedSub">0 subjects · 0 classes</small>
+          </article>
+
+          <article class="tr-kpi-card tr-kpi-card--periods">
+            <span class="tr-kpi-label">Weekly Periods</span>
+            <strong id="trKpiPeriods">0</strong>
+            <small id="trKpiPeriodsSub">0.0 avg periods / teacher</small>
+          </article>
+        </section>
+
+        <!-- Filter & Search Controls -->
+        <section class="toolbar" aria-label="Teacher report filters">
+          <div class="tr-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="search"
+              id="teacherSearchInput"
+              placeholder="Search staff ID, name, email, qualification, or department..."
+              aria-label="Search teachers"
+            />
+          </div>
+
+          <select id="filterDepartment" aria-label="Filter by department">
             <option value="">All Departments</option>
           </select>
 
-          <select id="filterStatus">
+          <select id="filterStatus" aria-label="Filter by status">
             <option value="">All Statuses</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
 
-          <select id="filterYear">
+          <select id="filterYear" aria-label="Filter by academic year">
             <option value="">All Academic Years</option>
           </select>
+
+          <select id="filterWorkload" aria-label="Filter by timetable workload">
+            <option value="">All Workloads</option>
+            <option value="assigned">Has Timetable Periods</option>
+            <option value="unassigned">Unassigned (0 Periods)</option>
+            <option value="heavy">Heavy Load (15+ Periods)</option>
+          </select>
+
+          <button
+            type="button"
+            id="clearTeacherReportFiltersBtn"
+            class="tr-clear-btn"
+            hidden
+          >
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Reset</span>
+          </button>
         </section>
 
         <!-- Executive Summary Table -->
-        <section class="teachers-report-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Total Teachers</th>
-                <th>Active Teachers</th>
-                <th>Inactive Teachers</th>
-                <th>Total Subjects Assigned</th>
-                <th>Total Classes Assigned</th>
-                <th>Total Timetable Periods</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="teachers-report-table-card tr-summary-section">
+          <div class="tr-card-header">
+            <div>
+              <h3>Executive Summary</h3>
+              <p>Live totals across the active filter scope with print and spreadsheet exports.</p>
+            </div>
+          </div>
 
-            <tbody id="teacherSummaryBody">
-              <tr>
-                <td colspan="7" style="text-align: center; padding: 24px; color: #64748b;">
-                  <i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i>
-                  Loading teacher metrics...
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="tr-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Total Teachers</th>
+                  <th>Active Teachers</th>
+                  <th>Inactive Teachers</th>
+                  <th>Total Subjects Assigned</th>
+                  <th>Total Classes Assigned</th>
+                  <th>Total Timetable Periods</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="teacherSummaryBody">
+                <tr>
+                  <td colspan="7" class="tr-loading-cell">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    Loading teacher metrics...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <!-- Detailed Breakdown -->
         <section class="report-detail-section">
           <div class="report-detail-header">
-            <h3>Faculty Workload Roster</h3>
+            <div>
+              <h3>Faculty Workload Roster</h3>
+              <p class="tr-detail-subtitle" id="detailSubtitle">
+                Per-teacher department membership, assignment breadth, and weekly timetable periods.
+              </p>
+            </div>
             <span class="report-detail-count" id="detailRecordCount">0 teachers</span>
           </div>
 
           <div class="teachers-report-table-card">
-            <table>
-              <thead>
-                <tr>
-                  <th>Staff ID</th>
-                  <th>Teacher Name</th>
-                  <th>Department</th>
-                  <th>Status</th>
-                  <th>Subjects Assigned</th>
-                  <th>Classes Assigned</th>
-                  <th>Timetable Periods</th>
-                </tr>
-              </thead>
-              <tbody id="teacherDetailBody">
-                <tr>
-                  <td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">
-                    Loading faculty details...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="tr-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Staff ID</th>
+                    <th>Teacher Name</th>
+                    <th>Department</th>
+                    <th>Status</th>
+                    <th>Subjects Assigned</th>
+                    <th>Classes Assigned</th>
+                    <th>Timetable Periods</th>
+                  </tr>
+                </thead>
+                <tbody id="teacherDetailBody">
+                  <tr>
+                    <td colspan="7" class="tr-loading-cell">
+                      Loading faculty details...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="tr-table-footer" id="teacherDetailSummaryFooter">
+              Showing 0 teachers across 0 subjects, 0 classes, and 0 weekly periods.
+            </div>
           </div>
         </section>
       </main>

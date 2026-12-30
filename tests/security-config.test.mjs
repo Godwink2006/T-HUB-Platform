@@ -598,6 +598,7 @@ test("in-app user guide and onboarding guide cover all staff modules and remain 
     "subscription-plans",
     "mid-year-onboarding",
     "dashboard",
+    "front-desk",
     "notifications",
     "my-profile",
     "students",
@@ -712,9 +713,88 @@ test("public pilot school beta agreement & privacy page is accessible without si
   assert.match(settingsJs, /id="nav-legal-privacy"[\s\S]*data-nav="legal\.html\?from=settings"/);
   assert.match(subHtml, /href="legal\.html\?from=subscription"/);
 
-  for (const listName of ["ADMIN_ONLY_PAGES", "ADMIN_ACCOUNTANT_PAGES", "ADMIN_TEACHER_PAGES", "TEACHER_ONLY_PAGES"]) {
+  for (const listName of [
+    "ADMIN_ONLY_PAGES",
+    "ADMIN_ACCOUNTANT_PAGES",
+    "ADMIN_TEACHER_PAGES",
+    "TEACHER_ONLY_PAGES",
+    "ADMIN_RECEPTIONIST_PAGES",
+  ]) {
     const block = utilsJs.match(new RegExp(`const ${listName} = \\[([\\s\\S]*?)\\];`));
     assert.ok(block, `${listName} exists`);
     assert.doesNotMatch(block[1], /"legal\.html"/, `legal.html must stay public (not in ${listName})`);
   }
+});
+
+test("receptionist Front Desk workflow, navigation gating, read-only Academics, and SQL stay aligned", async () => {
+  const [
+    frontDeskHtml,
+    frontDeskCss,
+    frontDeskJs,
+    utilsJs,
+    utilsCss,
+    academicsJs,
+    timetableJs,
+    dashboardJs,
+    migrationSql,
+  ] = await Promise.all([
+    readFile(path.join(projectRoot, "html/front-desk.html"), "utf8"),
+    readFile(path.join(projectRoot, "css/front-desk.css"), "utf8"),
+    readFile(path.join(projectRoot, "js/front-desk.js"), "utf8"),
+    readFile(path.join(projectRoot, "js/utils.js"), "utf8"),
+    readFile(path.join(projectRoot, "css/utils.css"), "utf8"),
+    readFile(path.join(projectRoot, "js/academics.js"), "utf8"),
+    readFile(path.join(projectRoot, "js/timetable.js"), "utf8"),
+    readFile(path.join(projectRoot, "js/dashboard.js"), "utf8"),
+    readFile(
+      path.join(
+        projectRoot,
+        "supabase/migrations/20261229010000_receptionist_workflow_and_front_desk.sql",
+      ),
+      "utf8",
+    ),
+  ]);
+
+  assert.match(frontDeskHtml, /<script[^>]+src="\/js\/utils\.js"/);
+  assert.match(frontDeskHtml, /<script[^>]+src="\/js\/front-desk\.js"/);
+  assert.match(frontDeskCss, /@media print/);
+  assert.match(utilsCss, /\.admin-receptionist-only/);
+  assert.match(utilsJs, /ADMIN_RECEPTIONIST_PAGES\s*=\s*\[\s*"front-desk\.html",\s*"timetable\.html"\s*\]/);
+  assert.match(academicsJs, /isReceptionist/);
+  const vm = await import("node:vm");
+  const acadCtx = vm.createContext({});
+  vm.runInContext(`${academicsJs.split("async function resolveAcademicsAuth")[0]}`, acadCtx);
+  const receptionistModules = acadCtx.getAcademicModulesForRole("receptionist");
+  const receptionistHtml = receptionistModules.map(acadCtx.buildAcademicCardHtml).join("\n");
+  assert.deepEqual(
+    Array.from(receptionistModules, (card) => card.route),
+    ["front-desk.html", "timetable.html"],
+  );
+  assert.match(receptionistHtml, /data-nav="front-desk\.html"/);
+  assert.match(receptionistHtml, /data-nav="timetable\.html"/);
+  assert.match(timetableJs, /isReadOnlyViewer/);
+  assert.match(dashboardJs, /"receptionist"/);
+  assert.match(frontDeskJs, /validateFrontDeskDraft/);
+
+  assert.match(migrationSql, /create table if not exists public\.front_desk_visits/i);
+  assert.match(migrationSql, /private\.front_desk_student_in_school/i);
+  assert.match(migrationSql, /grant execute on function private\.front_desk_student_in_school\(uuid, uuid\)[\s\S]*to authenticated/i);
+  assert.match(migrationSql, /audit_log_front_desk_visits/i);
+  assert.match(migrationSql, /'admin'::text,\s*'receptionist'::text/);
+
+  const notifyAndStudentIdSql = await readFile(
+    path.join(
+      projectRoot,
+      "supabase/migrations/20261229020000_front_desk_notifications_and_student_ids.sql",
+    ),
+    "utf8",
+  );
+  assert.match(frontDeskJs, /rpc\("get_front_desk_students"\)/);
+  assert.match(frontDeskJs, /formatFrontDeskStudentLabel/);
+  assert.match(notifyAndStudentIdSql, /function public\.get_front_desk_students\(\)/i);
+  assert.doesNotMatch(notifyAndStudentIdSql, /medical_notes|date_of_birth|select\s+\*/i);
+  assert.match(notifyAndStudentIdSql, /grant execute on function public\.get_front_desk_students\(\) to authenticated/i);
+  assert.match(notifyAndStudentIdSql, /function private\.notify_front_desk_host\(\)/i);
+  assert.match(notifyAndStudentIdSql, /'front_desk_visitor'/i);
+  assert.match(notifyAndStudentIdSql, /pg_trigger_depth\(\) > 0/i);
 });

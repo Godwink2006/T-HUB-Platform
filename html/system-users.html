@@ -12,86 +12,161 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>System Users - High School Management System</title>
     <link rel="stylesheet" href="/css/system-users.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="system-users-page">
     <div class="systemUser-container">
       <main class="systemUser-main-content">
         <header class="topbar">
-          <div>
-            <h1>System Users</h1>
-            <p>Manage Users.</p>
+          <div class="su-topbar-left">
+            <div class="su-topbar-title-row">
+              <h1>System Users</h1>
+              <span id="suActiveSeatsChip" class="su-scope-chip" hidden>0 / 3 active roles</span>
+              <span id="suCountChip" class="su-count-chip" hidden>0 accounts</span>
+            </div>
+            <p>
+              Manage portal accounts, contact numbers, profile photos, and active status for Librarians, Receptionists, and Accountants.
+            </p>
+          </div>
+
+          <div class="su-topbar-actions">
+            <button
+              id="refreshSystemUsersBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh system users"
+              title="Refresh system users"
+            >
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+            </button>
 
             <button
               type="button"
               data-nav="settings.html"
               class="back-systemUsers-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+
+            <button id="addSystemUser" type="button" class="add-systemUsers-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add User</span>
             </button>
           </div>
-
-          <button id="addSystemUser" class="add-systemUsers-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add User
-          </button>
         </header>
 
-        <section class="toolbar">
-          <input type="search" id="searchInput" placeholder="Search users..." />
+        <section class="su-kpis" aria-label="System users overview">
+          <article class="su-kpi-card su-kpi-card--total">
+            <span class="su-kpi-label">Staff Accounts</span>
+            <strong id="suKpiTotal">--</strong>
+            <small id="suKpiTotalSub">0 Active · 0 Inactive</small>
+          </article>
 
-          <select id="roleFilter">
-            <option value="">Role</option>
-            <option value="Librarian">Librarian</option>
-            <option value="Receptionist">Receptionist</option>
-            <option value="Accountant">Accountant</option>
-          </select>
+          <article class="su-kpi-card su-kpi-card--seats" id="suKpiSeatsCard">
+            <span class="su-kpi-label">Active Role Coverage</span>
+            <strong id="suKpiSeats">--</strong>
+            <small id="suKpiSeatsSub">Librarian, Receptionist &amp; Accountant</small>
+          </article>
 
-          <select id="statusFilter">
-            <option value="">Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          <article class="su-kpi-card su-kpi-card--support">
+            <span class="su-kpi-label">Front Desk &amp; Library</span>
+            <strong id="suKpiSupport">--</strong>
+            <small id="suKpiSupportSub">Receptionist &amp; Librarian accounts</small>
+          </article>
+
+          <article class="su-kpi-card su-kpi-card--finance">
+            <span class="su-kpi-label">Finance Office</span>
+            <strong id="suKpiFinance">--</strong>
+            <small id="suKpiFinanceSub">Accountant portal accounts</small>
+          </article>
         </section>
 
-        <section class="systemUsers-table-card">
-          <table id="usersTable">
-            <thead>
-              <tr>
-                <th>User</th>
-                <th>Phone Number</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Created At</th>
-                <th>Updated At</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="toolbar" aria-label="Filter system users">
+          <div class="su-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="searchInput"
+              placeholder="Search name, email, phone, or role..."
+              aria-label="Search system users"
+            />
+          </div>
 
-            <tbody></tbody>
-          </table>
+          <div class="su-filter-group">
+            <select id="roleFilter" aria-label="Filter by role">
+              <option value="">All Roles</option>
+              <option value="librarian">Librarian</option>
+              <option value="receptionist">Receptionist</option>
+              <option value="accountant">Accountant</option>
+            </select>
+
+            <select id="statusFilter" aria-label="Filter by status">
+              <option value="">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+
+            <button
+              id="suResetFiltersBtn"
+              type="button"
+              class="su-reset-btn"
+              hidden
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+
+            <span id="suShownPill" class="su-shown-pill" hidden>0 shown</span>
+          </div>
+        </section>
+
+        <section class="systemUsers-table-card" aria-label="System users list">
+          <div class="su-table-scroll">
+            <table id="usersTable">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Phone Number</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Created At</th>
+                  <th>Updated At</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div id="suTableFooter" class="su-table-footer">
+            <span id="suFooterSummary">Loading system users...</span>
+            <span class="su-footer-hint">
+              <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+              Each school allows one Active account per staff role (Librarian, Receptionist, Accountant).
+            </span>
+          </div>
         </section>
       </main>
     </div>
@@ -99,29 +174,48 @@
     <div id="systemUserModal" class="modal-systemUser">
       <div class="systemUser-modal-content">
         <div class="systemUser-modal-header">
-          <h2>Add User</h2>
+          <div class="su-modal-title-wrap">
+            <span class="su-modal-icon" aria-hidden="true">
+              <i class="fa-solid fa-user-plus"></i>
+            </span>
+            <div>
+              <h2>Add User</h2>
+              <p>Create a new staff portal login and assign their role.</p>
+            </div>
+          </div>
 
-          <button id="closeSystemUserModal">&times;</button>
+          <button
+            id="closeSystemUserModal"
+            type="button"
+            aria-label="Close Add User modal"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="systemUser-modal-body">
           <form id="systemUserForm">
+            <div class="su-modal-note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <span>
+                Use a 2–4 word full name, a 10-digit Liberian phone number (`077` or `088`), and a 12+ character password with uppercase, lowercase, and special characters.
+              </span>
+            </div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label>Full Name *</label>
-
+                <label for="fullName">Full Name *</label>
                 <input
                   id="fullName"
                   name="full_name"
                   type="text"
-                  placeholder="Must be at least 2 to 4 words"
+                  placeholder="Must be 2 to 4 words"
                   required
                 />
               </div>
 
               <div class="form-group">
-                <label>Email Address *</label>
-
+                <label for="email">Email Address *</label>
                 <input
                   id="email"
                   name="email"
@@ -132,35 +226,33 @@
               </div>
 
               <div class="form-group">
-                <label>Phone Number *</label>
-
+                <label for="phoneNumber">Phone Number *</label>
                 <input
                   id="phoneNumber"
                   name="phone_number"
                   type="tel"
-                  placeholder="077 or 088"
+                  placeholder="077xxxxxxx or 088xxxxxxx"
+                  maxlength="10"
                   required
                 />
               </div>
 
               <div class="form-group">
-                <label>Role *</label>
-
+                <label for="role">Role *</label>
                 <select id="role" name="role" required>
-                  <option value="librarian">librarian</option>
-                  <option value="receptionist">receptionist</option>
-                  <option value="accountant">accountant</option>
+                  <option value="librarian">Librarian</option>
+                  <option value="receptionist">Receptionist</option>
+                  <option value="accountant">Accountant</option>
                 </select>
               </div>
 
               <div class="form-group">
                 <label for="newPassword">Password *</label>
-
                 <div class="password-field">
                   <input
                     type="password"
                     id="newPassword"
-                    placeholder="Must be 12 characters or more with uppercase, lowercase, and special characters"
+                    placeholder="Min 12 chars (upper, lower &amp; symbol)"
                     required
                   />
 
@@ -168,11 +260,12 @@
                     type="button"
                     class="toggle-password"
                     data-toggle-password="newPassword"
+                    aria-label="Show password"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
+                      width="19"
+                      height="19"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -189,12 +282,11 @@
 
               <div class="form-group">
                 <label for="confirmPassword">Confirm Password *</label>
-
                 <div class="password-field">
                   <input
                     type="password"
                     id="confirmPassword"
-                    placeholder="Must match the password above"
+                    placeholder="Re-enter password"
                     required
                   />
 
@@ -202,11 +294,12 @@
                     type="button"
                     class="toggle-password"
                     data-toggle-password="confirmPassword"
+                    aria-label="Show confirm password"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
+                      width="19"
+                      height="19"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -222,14 +315,13 @@
               </div>
 
               <div class="avatar-upload-group">
-                <label class="form-label">Profile photo (Optional)</label>
+                <label class="form-label" for="addAvatarInput">Profile Photo (Optional)</label>
                 <div class="avatar-edit-container">
                   <div class="avatar-preview-wrapper">
                     <img
                       id="addAvatarPreview"
-                      src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
+                      src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' width='128' height='128'><circle cx='64' cy='64' r='64' fill='%23E4E6EB'/><circle cx='64' cy='46' r='22' fill='%23B0B3B8'/><path d='M24 112c0-22 18-40 40-40s40 18 40 40' fill='%23B0B3B8'/></svg>"
                       alt="Profile Preview"
-                      data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                     />
                   </div>
 
@@ -238,7 +330,8 @@
                       for="addAvatarInput"
                       class="btn-secondary upload-btn"
                     >
-                      <i class="bx bx-upload"></i> Add Photo
+                      <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                      <span>Upload Photo</span>
                     </label>
                     <input
                       type="file"
@@ -247,18 +340,17 @@
                       hidden
                     />
                     <span id="addFileNameDisplay" class="file-name-text"
-                      >No new file chosen</span
+                      >No file chosen</span
                     >
                   </div>
                 </div>
               </div>
 
               <div class="form-group">
-                <label>Status *</label>
-
+                <label for="status">Status *</label>
                 <select id="status" name="status">
-                  <option>Active</option>
-                  <option>Inactive</option>
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
                 </select>
               </div>
             </div>
@@ -272,7 +364,7 @@
                 Cancel
               </button>
 
-              <button type="submit" class="save-btn">Save</button>
+              <button type="submit" class="save-btn">Save User</button>
             </div>
           </form>
         </div>
@@ -282,43 +374,83 @@
     <div id="editSystemUserModal" class="edit-modal-systemUser">
       <div class="edit-systemUser-modal-content">
         <div class="edit-systemUser-modal-header">
-          <h2>Edit User</h2>
+          <div class="su-modal-title-wrap">
+            <span class="su-modal-icon su-modal-icon--edit" aria-hidden="true">
+              <i class="fa-solid fa-user-pen"></i>
+            </span>
+            <div>
+              <h2>Edit User</h2>
+              <p>Update user details, role assignment, photo, or active status.</p>
+            </div>
+          </div>
 
-          <button id="closeEditSystemUserModal">&times;</button>
+          <button
+            id="closeEditSystemUserModal"
+            type="button"
+            aria-label="Close Edit User modal"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="edit-systemUser-modal-body">
           <form id="editSystemUserForm">
+            <div class="su-modal-note">
+              <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+              <span>
+                Sign-in email is locked. Activating a singleton role requires any existing active user in that role to be set Inactive first.
+              </span>
+            </div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label>Full Name *</label>
-
+                <label for="editFullName">Full Name *</label>
                 <input
                   id="editFullName"
                   type="text"
-                  placeholder="Enter full name"
+                  placeholder="Enter full name (2 to 4 words)"
+                  required
                 />
               </div>
 
               <div class="form-group">
-                <label>Phone Number *</label>
-
+                <label for="editEmail">Email Address</label>
                 <input
-                  id="editPhone"
-                  type="number"
-                  placeholder="Enter phone number"
+                  id="editEmail"
+                  type="email"
+                  readonly
+                  disabled
                 />
               </div>
 
+              <div class="form-group">
+                <label for="editPhone">Phone Number *</label>
+                <input
+                  id="editPhone"
+                  type="tel"
+                  placeholder="077xxxxxxx or 088xxxxxxx"
+                  maxlength="10"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="editRole">Role *</label>
+                <select id="editRole" name="role" required>
+                  <option value="librarian">Librarian</option>
+                  <option value="receptionist">Receptionist</option>
+                  <option value="accountant">Accountant</option>
+                </select>
+              </div>
+
               <div class="avatar-upload-group">
-                <label class="form-label">Profile Picture (Optional)</label>
+                <label class="form-label" for="editAvatarInput">Profile Picture (Optional)</label>
                 <div class="avatar-edit-container">
                   <div class="avatar-preview-wrapper">
                     <img
                       id="editAvatarPreview"
-                      src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
+                      src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' width='128' height='128'><circle cx='64' cy='64' r='64' fill='%23E4E6EB'/><circle cx='64' cy='46' r='22' fill='%23B0B3B8'/><path d='M24 112c0-22 18-40 40-40s40 18 40 40' fill='%23B0B3B8'/></svg>"
                       alt="Profile Preview"
-                      data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
                     />
                   </div>
 
@@ -327,7 +459,8 @@
                       for="editAvatarInput"
                       class="btn-secondary upload-btn"
                     >
-                      <i class="bx bx-upload"></i> Change Photo
+                      <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                      <span>Change Photo</span>
                     </label>
                     <input
                       type="file"
@@ -343,8 +476,7 @@
               </div>
 
               <div class="form-group">
-                <label>Status *</label>
-
+                <label for="editStatus">Status *</label>
                 <select id="editStatus" name="status">
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
@@ -376,6 +508,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/system-users.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

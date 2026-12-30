@@ -14,35 +14,39 @@
     />
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/library.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="/css/utils.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/apple-touch-icon.png"
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="library-page">
     <div class="books-container">
       <button
+        type="button"
         class="menu-toggle"
         id="menuToggle"
         aria-label="Toggle Navigation"
       >
-        <i class="fa-solid fa-bars"></i>
+        <i class="fa-solid fa-bars" aria-hidden="true"></i>
       </button>
 
       <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -62,6 +66,13 @@
             <a href="dashboard.html">
               <i class="fa-solid fa-house"></i>
               <span>Dashboard</span>
+            </a>
+          </li>
+
+          <li class="admin-receptionist-only">
+            <a href="front-desk.html">
+              <i class="fa-solid fa-bell-concierge"></i>
+              <span>Front Desk</span>
             </a>
           </li>
 
@@ -125,27 +136,64 @@
 
       <main class="books-main-content">
         <header class="topbar">
-          <div>
-            <h1>Library</h1>
-            <p>Manage and add books to library.</p>
+          <div class="library-topbar-left">
+            <div class="library-topbar-title-row">
+              <h1>Library</h1>
+              <span id="libraryScopeChip" class="library-scope-chip" hidden></span>
+            </div>
+            <p>Manage book inventory, track available copies, and process student or staff borrowings.</p>
           </div>
 
-          <button id="refreshLibraryBtn" class="page-refresh-button" type="button" aria-label="Refresh library" title="Refresh library">
-            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-          </button>
-          <button id="addBook" class="add-books-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add Book
-          </button>
+          <div class="library-topbar-actions">
+            <button
+              id="refreshLibraryBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh library"
+              title="Refresh library"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            </button>
+            <button id="addBook" type="button" class="add-books-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add Book</span>
+            </button>
+          </div>
         </header>
 
-        <section class="toolbar">
-          <input
-            type="search"
-            id="libraryBookSearch"
-            placeholder="Search books..."
-            aria-label="Search library books"
-          />
+        <section class="library-kpis" aria-label="Library inventory overview">
+          <article class="lib-kpi-card">
+            <span class="lib-kpi-label">Catalog Titles</span>
+            <strong id="libKpiTitles">--</strong>
+            <small id="libKpiTitlesSub">Matching titles in view</small>
+          </article>
+          <article class="lib-kpi-card lib-kpi-card--active">
+            <span class="lib-kpi-label">Active Titles</span>
+            <strong id="libKpiActive">--</strong>
+            <small id="libKpiActiveSub">Open for circulation</small>
+          </article>
+          <article class="lib-kpi-card">
+            <span class="lib-kpi-label">Available Copies</span>
+            <strong id="libKpiAvailable">--</strong>
+            <small id="libKpiCopiesSub">Across loaded books</small>
+          </article>
+          <article class="lib-kpi-card lib-kpi-card--borrowed">
+            <span class="lib-kpi-label">Currently Borrowed</span>
+            <strong id="libKpiBorrowed">--</strong>
+            <small id="libKpiBorrowedSub">Copies checked out</small>
+          </article>
+        </section>
+
+        <section class="toolbar" aria-label="Filter library inventory">
+          <div class="library-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="libraryBookSearch"
+              placeholder="Search code, title, author, shelf..."
+              aria-label="Search library books"
+            />
+          </div>
 
           <select id="libraryDepartmentFilter" aria-label="Filter by department">
             <option value="">All Departments</option>
@@ -156,30 +204,46 @@
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
+
+          <button
+            type="button"
+            id="clearLibraryFiltersBtn"
+            class="library-clear-btn"
+            data-no-auto-icon="true"
+            hidden
+          >
+            Reset
+          </button>
         </section>
 
         <section class="books-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Book Cover</th>
-                <th>Book Code</th>
-                <th>Title</th>
-                <th>Author</th>
-                <th>Department</th>
-                <th>Total Copies</th>
-                <th>Available Copies</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+          <div class="library-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Book Cover</th>
+                  <th scope="col">Book Code</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Author</th>
+                  <th scope="col">Department</th>
+                  <th scope="col">Total Copies</th>
+                  <th scope="col">Available Copies</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="library-text-right">Actions</th>
+                </tr>
+              </thead>
 
-            <tbody id="booksTableBody"></tbody>
-          </table>
+              <tbody id="booksTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="library-books-pagination">
+            <span id="libraryTableSummary" class="library-page-summary" aria-live="polite">
+              Showing 0 books
+            </span>
+            <button id="nextLibraryBooksPage" type="button" hidden>Next</button>
+          </div>
         </section>
-        <div class="library-books-pagination">
-          <button id="nextLibraryBooksPage" type="button" hidden>Next</button>
-        </div>
       </main>
     </div>
 
@@ -203,6 +267,7 @@
               id="closeDeleteLibraryBook"
               aria-label="Close confirmation"
             >
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
           </div>
           <p id="deleteLibraryBookLabel" class="library-delete-book-label"></p>
@@ -213,11 +278,12 @@
           </p>
           <div class="library-delete-modal-actions">
             <button type="button" id="cancelDeleteLibraryBook">
-              Cancel
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+              <span>Cancel</span>
             </button>
             <button type="button" id="confirmDeleteLibraryBook">
-              <i class="fa-solid fa-trash"></i>
-              Delete book
+              <i class="fa-solid fa-trash" aria-hidden="true"></i>
+              <span>Delete book</span>
             </button>
           </div>
         </div>
@@ -229,15 +295,20 @@
         <div class="book-modal-header">
           <h2>Add Book</h2>
 
-          <button id="closeBookModal">&times;</button>
+          <button
+            type="button"
+            id="closeBookModal"
+            aria-label="Close add book dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="book-modal-body">
           <form id="BookForm">
             <div class="form-grid">
               <div class="form-group">
-                <label>Book Code *</label>
-
+                <label for="bookCode">Book Code *</label>
                 <input
                   type="text"
                   id="bookCode"
@@ -246,14 +317,12 @@
               </div>
 
               <div class="form-group">
-                <label>Book Title *</label>
-
+                <label for="bookTitle">Book Title *</label>
                 <input type="text" id="bookTitle" placeholder="Enter title" />
               </div>
 
               <div class="form-group">
-                <label>Author *</label>
-
+                <label for="bookAuthor">Author *</label>
                 <input
                   type="text"
                   id="bookAuthor"
@@ -262,16 +331,14 @@
               </div>
 
               <div class="form-group">
-                <label>Department *</label>
-
+                <label for="bookDepartment">Department *</label>
                 <select id="bookDepartment">
                   <option>Select Department</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label>Number of Copies *</label>
-
+                <label for="bookNumberOfCopies">Number of Copies *</label>
                 <input
                   type="number"
                   id="bookNumberOfCopies"
@@ -280,8 +347,7 @@
               </div>
 
               <div class="form-group">
-                <label>Shelf Location (Optional)</label>
-
+                <label for="bookShelfLocation">Shelf Location (Optional)</label>
                 <input
                   type="text"
                   id="bookShelfLocation"
@@ -290,8 +356,7 @@
               </div>
 
               <div class="form-group">
-                <label>Description (Optional)</label>
-
+                <label for="bookDescription">Description (Optional)</label>
                 <input
                   type="text"
                   id="bookDescription"
@@ -299,7 +364,16 @@
                 />
               </div>
 
-              <div class="avatar-upload-group">
+              <div class="form-group">
+                <label for="bookStatus">Status *</label>
+                <select id="bookStatus">
+                  <option>Select Status</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+
+              <div class="avatar-upload-group full-width">
                 <label class="form-label">Book Cover or Image (Optional)</label>
                 <div class="avatar-edit-container">
                   <div class="avatar-preview-wrapper">
@@ -316,7 +390,8 @@
                       for="addAvatarInput"
                       class="btn-secondary upload-btn"
                     >
-                      <i class="bx bx-upload"></iAdd Cover
+                      <i class="fa-solid fa-upload" aria-hidden="true"></i>
+                      <span>Add Cover</span>
                     </label>
                     <input
                       type="file"
@@ -330,25 +405,17 @@
                   </div>
                 </div>
               </div>
-
-              <div class="form-group">
-                <label>Status *</label>
-
-                <select id="bookStatus">
-                  <option>Select Status</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
             </div>
 
             <div class="book-modal-footer">
               <button type="button" class="cancel-btn" id="cancelBookModal">
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
 
               <button type="button" class="save-btn" id="saveBook">
-                Save Book
+                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                <span>Save Book</span>
               </button>
             </div>
           </form>
@@ -361,7 +428,13 @@
         <div class="edit-book-modal-header">
           <h2>Edit Book</h2>
 
-          <button id="closeEditBookModal">&times;</button>
+          <button
+            type="button"
+            id="closeEditBookModal"
+            aria-label="Close edit book dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="edit-book-modal-body">
@@ -370,13 +443,11 @@
             <div class="form-grid">
               <div class="form-group">
                 <label>Book Code *</label>
-
-                <p id="editBookCode">-</p>
+                <p id="editBookCode" class="library-readonly-code">-</p>
               </div>
 
               <div class="form-group">
-                <label>Book Title *</label>
-
+                <label for="editBookTitle">Book Title *</label>
                 <input
                   type="text"
                   id="editBookTitle"
@@ -385,8 +456,7 @@
               </div>
 
               <div class="form-group">
-                <label>Author *</label>
-
+                <label for="editBookAuthor">Author *</label>
                 <input
                   type="text"
                   id="editBookAuthor"
@@ -395,16 +465,14 @@
               </div>
 
               <div class="form-group">
-                <label>Department *</label>
-
+                <label for="editBookDepartment">Department *</label>
                 <select id="editBookDepartment">
                   <option>Select Department</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label>Number of Copies *</label>
-
+                <label for="editBookNumberOfCopies">Number of Copies *</label>
                 <input
                   type="text"
                   id="editBookNumberOfCopies"
@@ -413,8 +481,7 @@
               </div>
 
               <div class="form-group">
-                <label>Shelf Location (Optional)</label>
-
+                <label for="editBookShelfLocation">Shelf Location (Optional)</label>
                 <input
                   type="text"
                   id="editBookShelfLocation"
@@ -423,8 +490,7 @@
               </div>
 
               <div class="form-group">
-                <label>Description (Optional)</label>
-
+                <label for="editBookDescription">Description (Optional)</label>
                 <input
                   type="text"
                   id="editBookDescription"
@@ -432,7 +498,16 @@
                 />
               </div>
 
-              <div class="avatar-upload-group">
+              <div class="form-group">
+                <label for="editBookStatus">Status *</label>
+                <select id="editBookStatus">
+                  <option>Select Status</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+
+              <div class="avatar-upload-group full-width">
                 <label class="form-label">Book Cover or Image (Optional)</label>
                 <div class="avatar-edit-container">
                   <div class="avatar-preview-wrapper">
@@ -449,7 +524,8 @@
                       for="editAvatarInput"
                       class="btn-secondary upload-btn"
                     >
-                      <i class="bx bx-upload"></iChange Photo
+                      <i class="fa-solid fa-upload" aria-hidden="true"></i>
+                      <span>Change Photo</span>
                     </label>
                     <input
                       type="file"
@@ -463,25 +539,17 @@
                   </div>
                 </div>
               </div>
-
-              <div class="form-group">
-                <label>Status *</label>
-
-                <select id="editBookStatus">
-                  <option>Select Status</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
             </div>
 
             <div class="edit-book-modal-footer">
               <button type="button" class="cancel-btn" id="cancelEditBookModal">
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
 
               <button type="button" class="edit-btn" id="editBook">
-                Update Book
+                <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                <span>Update Book</span>
               </button>
             </div>
           </form>
@@ -494,7 +562,13 @@
         <div class="view-book-modal-header modern-view-modal__header">
           <h2>Book Details</h2>
 
-          <button id="closeViewBookModal">&times;</button>
+          <button
+            type="button"
+            id="closeViewBookModal"
+            aria-label="Close book details dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="view-book-body modern-view-modal__body">
@@ -572,7 +646,7 @@
               </thead>
               <tbody id="viewBorrowHistoryBody">
                 <tr>
-                  <td colspan="5" style="text-align: center; color: #666">
+                  <td colspan="5" style="text-align: center; color: #64748b">
                     Loading history...
                   </td>
                 </tr>
@@ -582,14 +656,19 @@
 
           <div class="view-modal-footer">
             <button type="button" id="borrowFromViewBtn" class="edit-btn">
-              Borrow Book
+              <i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i>
+              <span>Borrow Book</span>
             </button>
 
-            <button type="button" id="returnBookFromViewBtn" class="edit-btn">
-              Return Book
+            <button type="button" id="returnBookFromViewBtn" class="edit-btn lib-btn--return">
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Return Book</span>
             </button>
 
-            <button id="closeViewBtn" class="cancel-btn">Close</button>
+            <button type="button" id="closeViewBtn" class="cancel-btn">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+              <span>Close</span>
+            </button>
           </div>
         </div>
       </div>
@@ -599,7 +678,13 @@
       <div class="addBook-modal-content">
         <div class="addBook-modal-header">
           <h2>Borrow Book</h2>
-          <button id="cancelAddBorrowModal">&times;</button>
+          <button
+            type="button"
+            id="cancelAddBorrowModal"
+            aria-label="Close borrow dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="addBook-modal-body">
@@ -607,8 +692,8 @@
 
           <form id="borrowForm">
             <div class="form-grid">
-              <div class="form-group">
-                <label>Search borrowers</label>
+              <div class="form-group full-width">
+                <label for="studentSearchInput">Search borrowers</label>
                 <input
                   type="search"
                   id="studentSearchInput"
@@ -617,7 +702,7 @@
                 <small class="borrower-search-hint">
                   Search all active borrowers; up to 5 matches are shown.
                 </small>
-                <label>Borrower *</label>
+                <label for="borrowStudentSelect" style="margin-top: 8px;">Borrower *</label>
                 <select id="borrowStudentSelect">
                   <option value="">Select borrower</option>
                 </select>
@@ -625,21 +710,23 @@
 
               <div class="form-group">
                 <label>Borrow Date</label>
-                <p id="borrowDateDisplay">Today</p>
+                <p id="borrowDateDisplay" class="library-readonly-pill">Today</p>
               </div>
 
               <div class="form-group">
-                <label>Due Date *</label>
+                <label for="borrowDueDate">Due Date *</label>
                 <input type="date" id="borrowDueDate" />
               </div>
             </div>
 
             <div class="addBook-modal-footer">
               <button type="button" class="cancel-btn" id="closeAddBorrowModal">
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
               <button type="submit" class="save-btn" id="saveBorrowBtn">
-                Save
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                <span>Save</span>
               </button>
             </div>
           </form>
@@ -651,7 +738,13 @@
       <div class="editBook-modal-content">
         <div class="editBook-modal-header">
           <h2>Return Book</h2>
-          <button type="button" id="cancelReturnBorrowModal">&times;</button>
+          <button
+            type="button"
+            id="cancelReturnBorrowModal"
+            aria-label="Close return book dialog"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="editBook-modal-body">
@@ -659,14 +752,14 @@
             <input type="hidden" id="activeBorrowRecordId" />
 
             <div class="form-grid">
-              <div class="form-group">
-                <label>Search borrowers</label>
+              <div class="form-group full-width">
+                <label for="returnStudentSearchInput">Search borrowers</label>
                 <input
                   type="search"
                   id="returnStudentSearchInput"
                   placeholder="Search by name, role, email, or student ID"
                 />
-                <label>Currently borrowed by: *</label>
+                <label for="returnBorrowStudentSelect" style="margin-top: 8px;">Currently borrowed by: *</label>
                 <select
                   id="returnBorrowStudentSelect"
                   required
@@ -678,12 +771,12 @@
 
               <div class="form-group">
                 <label>Borrow Date</label>
-                <p id="displayBorrowDate">-</p>
+                <p id="displayBorrowDate" class="library-readonly-pill">-</p>
               </div>
 
               <div class="form-group">
                 <label>Return Date</label>
-                <p id="displayReturnDate">Today</p>
+                <p id="displayReturnDate" class="library-readonly-pill">Today</p>
               </div>
             </div>
 
@@ -693,11 +786,13 @@
                 class="cancel-btn"
                 id="closeReturnBorrowModal"
               >
-                Cancel
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>Cancel</span>
               </button>
 
               <button type="submit" class="save-btn" id="confirmReturnBtn">
-                Confirm Return
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                <span>Confirm Return</span>
               </button>
             </div>
           </form>
@@ -705,10 +800,12 @@
       </div>
     </div>
 
+    <div id="toastContainer" class="toast-container"></div>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/library.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

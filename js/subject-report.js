@@ -4,6 +4,91 @@
  * and teacher/classroom assignment coverage.
  */
 
+function getSafeSubjectReportLogoUrl(url) {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? trimmed : "";
+  } catch {
+    return "";
+  }
+}
+
+function compareSubjectClassNamesNaturally(a, b) {
+  return String(a || "").localeCompare(String(b || ""), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+function filterSubjectReportRows(subjects = [], filters = {}) {
+  const normalizedFilters =
+    typeof filters === "string" ? { query: filters } : filters || {};
+  const query = String(normalizedFilters.query || "").trim().toLowerCase();
+  const coverage = String(normalizedFilters.coverage || "").trim().toLowerCase();
+
+  return (Array.isArray(subjects) ? subjects : []).filter((item) => {
+    const assigned = Boolean(item?.isAssigned);
+    if (coverage === "assigned" && !assigned) return false;
+    if (coverage === "unassigned" && assigned) return false;
+
+    if (!query) return true;
+
+    const searchable = [
+      item?.name,
+      item?.description,
+      item?.departments?.name,
+      ...(Array.isArray(item?.teachersList) ? item.teachersList : []),
+      ...(Array.isArray(item?.classesList) ? item.classesList : []),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return searchable.includes(query);
+  });
+}
+
+function summarizeSubjectReportRows(subjects = []) {
+  const rows = Array.isArray(subjects) ? subjects : [];
+  const totalSubjects = rows.length;
+  let assignedCount = 0;
+  let unassignedCount = 0;
+  const uniqueTeachers = new Set();
+  const uniqueClasses = new Set();
+  const uniqueDepartments = new Set();
+
+  rows.forEach((s) => {
+    if (s?.isAssigned) assignedCount++;
+    else unassignedCount++;
+
+    const deptName = s?.departments?.name;
+    if (deptName) uniqueDepartments.add(String(deptName));
+
+    (Array.isArray(s?.teachersList) ? s.teachersList : []).forEach((teacherName) => {
+      if (teacherName) uniqueTeachers.add(String(teacherName));
+    });
+    (Array.isArray(s?.classesList) ? s.classesList : []).forEach((className) => {
+      if (className) uniqueClasses.add(String(className));
+    });
+  });
+
+  const coverageRate =
+    totalSubjects > 0 ? Math.round((assignedCount / totalSubjects) * 100) : 0;
+
+  return {
+    totalSubjects,
+    assignedCount,
+    unassignedCount,
+    coverageRate,
+    teacherCount: uniqueTeachers.size,
+    classCount: uniqueClasses.size,
+    departmentCount: uniqueDepartments.size,
+  };
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const authCtx = await ReportsCommon.initAuth();
   if (!authCtx) return;
@@ -11,15 +96,31 @@ document.addEventListener("DOMContentLoaded", async () => {
   const client = window.supabaseClient || supabaseClient;
 
   // DOM Elements
+  const searchInput = document.getElementById("subjectSearchInput");
   const filterDepartment = document.getElementById("filterDepartment");
   const filterClass = document.getElementById("filterClass");
   const filterYear = document.getElementById("filterYear");
+  const filterCoverage = document.getElementById("filterCoverage");
+  const clearFiltersBtn = document.getElementById("clearSubjectReportFiltersBtn");
+  const scopeChip = document.getElementById("subrScopeChip");
+
+  const kpiTotalEl = document.getElementById("subrKpiTotal");
+  const kpiCoverageSubEl = document.getElementById("subrKpiCoverageSub");
+  const kpiAssignedEl = document.getElementById("subrKpiAssigned");
+  const kpiAssignedSubEl = document.getElementById("subrKpiAssignedSub");
+  const kpiUnassignedEl = document.getElementById("subrKpiUnassigned");
+  const kpiUnassignedSubEl = document.getElementById("subrKpiUnassignedSub");
+  const kpiClassesEl = document.getElementById("subrKpiClasses");
+  const kpiClassesSubEl = document.getElementById("subrKpiClassesSub");
+
   const summaryBody = document.getElementById("subjectSummaryBody");
   const detailBody = document.getElementById("subjectDetailBody");
   const detailCount = document.getElementById("detailRecordCount");
+  const detailFooter = document.getElementById("subjectDetailSummaryFooter");
 
   let allSubjectsData = [];
   let displayedSubjectsData = [];
+  let cachedSchoolProfile = null;
 
   // Populate lookups
   const lookups = await ReportsCommon.getLookups();
@@ -39,15 +140,113 @@ document.addEventListener("DOMContentLoaded", async () => {
     labelKey: "year_label",
   });
 
+  if (typeof window.bindPageRefreshButton === "function") {
+    window.bindPageRefreshButton("refreshSubjectReportsBtn", async () => {
+      cachedSchoolProfile = null;
+      await fetchAndRenderData();
+    });
+  }
+
   // Attach change listeners
   [filterDepartment, filterClass, filterYear].forEach((el) => {
     if (el) el.addEventListener("change", fetchAndRenderData);
   });
 
+  if (searchInput) {
+    searchInput.addEventListener("input", applyLocalFiltersAndRender);
+  }
+  if (filterCoverage) {
+    filterCoverage.addEventListener("change", applyLocalFiltersAndRender);
+  }
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", async () => {
+      if (searchInput) searchInput.value = "";
+      if (filterDepartment) filterDepartment.value = "";
+      if (filterClass) filterClass.value = "";
+      if (filterYear) filterYear.value = "";
+      if (filterCoverage) filterCoverage.value = "";
+      await fetchAndRenderData();
+    });
+  }
+
   // Initial Fetch
   await fetchAndRenderData();
 
+  function syncClearButton() {
+    if (!clearFiltersBtn) return;
+    const hasFilter = Boolean(
+      searchInput?.value.trim() ||
+        filterDepartment?.value ||
+        filterClass?.value ||
+        filterYear?.value ||
+        filterCoverage?.value,
+    );
+    clearFiltersBtn.hidden = !hasFilter;
+  }
+
+  function updateScopeAndMeta(visibleSubjects) {
+    const deptLabel = filterDepartment?.value
+      ? filterDepartment.selectedOptions?.[0]?.text || "Selected Department"
+      : "All Departments";
+    const yearLabel = filterYear?.value
+      ? filterYear.selectedOptions?.[0]?.text || "Selected Year"
+      : "All Years";
+    if (scopeChip) {
+      scopeChip.textContent = `${deptLabel} · ${yearLabel}`;
+    }
+
+    const summary = summarizeSubjectReportRows(visibleSubjects);
+    if (kpiTotalEl) {
+      kpiTotalEl.textContent = ReportsCommon.formatNumber(summary.totalSubjects);
+    }
+    if (kpiCoverageSubEl) {
+      kpiCoverageSubEl.textContent = `${summary.coverageRate}% curriculum covered`;
+    }
+    if (kpiAssignedEl) {
+      kpiAssignedEl.textContent = ReportsCommon.formatNumber(summary.assignedCount);
+    }
+    if (kpiAssignedSubEl) {
+      kpiAssignedSubEl.textContent = `${ReportsCommon.formatNumber(summary.teacherCount)} ${summary.teacherCount === 1 ? "teacher" : "teachers"} actively assigned`;
+    }
+    if (kpiUnassignedEl) {
+      kpiUnassignedEl.textContent = ReportsCommon.formatNumber(summary.unassignedCount);
+    }
+    if (kpiUnassignedSubEl) {
+      kpiUnassignedSubEl.textContent = `${ReportsCommon.formatNumber(summary.unassignedCount)} awaiting teacher placement`;
+    }
+    if (kpiClassesEl) {
+      kpiClassesEl.textContent = ReportsCommon.formatNumber(summary.classCount);
+    }
+    if (kpiClassesSubEl) {
+      kpiClassesSubEl.textContent = `Across ${ReportsCommon.formatNumber(summary.departmentCount)} ${summary.departmentCount === 1 ? "department" : "departments"}`;
+    }
+
+    if (detailFooter) {
+      detailFooter.textContent = `Showing ${ReportsCommon.formatNumber(summary.totalSubjects)} ${summary.totalSubjects === 1 ? "subject" : "subjects"} · ${ReportsCommon.formatNumber(summary.assignedCount)} assigned · ${ReportsCommon.formatNumber(summary.unassignedCount)} unassigned (${summary.coverageRate}% coverage).`;
+    }
+  }
+
+  function applyLocalFiltersAndRender() {
+    syncClearButton();
+    const baseSubjects = filterClass?.value
+      ? allSubjectsData.filter((s) => s.classesList.length > 0)
+      : allSubjectsData;
+
+    displayedSubjectsData = filterSubjectReportRows(baseSubjects, {
+      query: searchInput?.value || "",
+      coverage: filterCoverage?.value || "",
+    });
+
+    updateScopeAndMeta(displayedSubjectsData);
+    renderSummary(displayedSubjectsData);
+    renderDetails(displayedSubjectsData);
+    if (cachedSchoolProfile) {
+      renderPrintSheet(cachedSchoolProfile);
+    }
+  }
+
   async function fetchAndRenderData() {
+    syncClearButton();
     ReportsCommon.renderLoading(summaryBody, 4, "Loading subject metrics...");
     ReportsCommon.renderLoading(detailBody, 5, "Loading curriculum allocations...");
 
@@ -80,9 +279,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (!subjects || subjects.length === 0) {
         allSubjectsData = [];
-        displayedSubjectsData = [];
-        renderSummary([]);
-        renderDetails([]);
+        applyLocalFiltersAndRender();
         return;
       }
 
@@ -107,7 +304,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (selectedYear) assignQuery = assignQuery.eq("academic_year_id", selectedYear);
       if (selectedClass) assignQuery = assignQuery.eq("class_id", selectedClass);
 
-      const { data: assignments } = await assignQuery;
+      const { data: assignments, error: assignError } = await assignQuery;
+      if (assignError) {
+        console.warn("Could not load subject teacher assignments:", assignError.message);
+      }
 
       // Group assignments by subject_id
       const subjectAssignMap = new Map();
@@ -126,8 +326,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       // Combine subject data
       allSubjectsData = subjects.map((sub) => {
         const assign = subjectAssignMap.get(sub.id);
-        const teachersList = assign ? Array.from(assign.teachers) : [];
-        const classesList = assign ? Array.from(assign.classes) : [];
+        const teachersList = assign
+          ? Array.from(assign.teachers).sort((a, b) => a.localeCompare(b))
+          : [];
+        const classesList = assign
+          ? Array.from(assign.classes).sort(compareSubjectClassNamesNaturally)
+          : [];
         const isAssigned = teachersList.length > 0;
 
         return {
@@ -138,17 +342,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         };
       });
 
-      // If user filtered by class, we can prioritize subjects assigned to that class
-      let displaySubjects = allSubjectsData;
-      if (selectedClass) {
-        displaySubjects = allSubjectsData.filter((s) => s.classesList.length > 0);
-      }
-      displayedSubjectsData = displaySubjects;
-
-      renderSummary(displaySubjects);
-      renderDetails(displaySubjects);
+      applyLocalFiltersAndRender();
     } catch (err) {
       console.error("Error fetching subject report:", err);
+      allSubjectsData = [];
+      displayedSubjectsData = [];
+      updateScopeAndMeta([]);
       if (summaryBody) {
         summaryBody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load subject metrics.</td></tr>`;
       }
@@ -160,6 +359,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderSummary(subjects) {
     if (!summaryBody) return;
+
+    const summary = summarizeSubjectReportRows(subjects);
 
     if (!subjects || subjects.length === 0) {
       summaryBody.innerHTML = `
@@ -180,20 +381,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    const totalSubjects = subjects.length;
-    let assignedCount = 0;
-    let unassignedCount = 0;
-
-    subjects.forEach((s) => {
-      if (s.isAssigned) assignedCount++;
-      else unassignedCount++;
-    });
-
     summaryBody.innerHTML = `
       <tr>
-        <td><strong>${ReportsCommon.formatNumber(totalSubjects)}</strong></td>
-        <td><strong style="color: #16a34a;">${ReportsCommon.formatNumber(assignedCount)}</strong></td>
-        <td><strong style="color: #dc2626;">${ReportsCommon.formatNumber(unassignedCount)}</strong></td>
+        <td><strong>${ReportsCommon.formatNumber(summary.totalSubjects)}</strong></td>
+        <td><strong style="color: #16a34a;">${ReportsCommon.formatNumber(summary.assignedCount)}</strong></td>
+        <td><strong style="color: #dc2626;">${ReportsCommon.formatNumber(summary.unassignedCount)}</strong></td>
         <td>
           <button type="button" class="subjects-report-actions-btn btn-print" title="Print Report" data-report-fn="printSubjectReport">
             <i class="fa-solid fa-print"></i> Print
@@ -213,7 +405,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!detailBody) return;
 
     if (detailCount) {
-      detailCount.textContent = `${subjects.length} ${subjects.length === 1 ? "subject" : "subjects"}`;
+      detailCount.textContent = `${ReportsCommon.formatNumber(subjects.length)} ${subjects.length === 1 ? "subject" : "subjects"}`;
     }
 
     if (!subjects || subjects.length === 0) {
@@ -221,24 +413,42 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+    const esc = ReportsCommon.escapeHTML;
+
     detailBody.innerHTML = subjects
       .map((item) => {
         const subjectName = item.name || "N/A";
+        const description = item.description ? String(item.description).trim() : "";
         const department = item.departments?.name || "General";
-        const teachersText =
-          item.teachersList.length > 0 ? item.teachersList.join(", ") : "-";
-        const classesText =
-          item.classesList.length > 0 ? item.classesList.join(", ") : "-";
+
+        const teachersHtml =
+          item.teachersList.length > 0
+            ? `<div class="subr-chip-list">${item.teachersList
+                .map((teacherName) => `<span class="subr-teacher-chip">${esc(teacherName)}</span>`)
+                .join("")}</div>`
+            : `<span class="subr-muted-dash">Unassigned</span>`;
+
+        const classesHtml =
+          item.classesList.length > 0
+            ? `<div class="subr-chip-list">${item.classesList
+                .map((className) => `<span class="subr-class-chip">${esc(className)}</span>`)
+                .join("")}</div>`
+            : `<span class="subr-muted-dash">—</span>`;
 
         const badgeClass = item.isAssigned ? "assigned" : "unassigned";
         const badgeLabel = item.isAssigned ? "Assigned" : "Unassigned";
 
         return `
           <tr>
-            <td><strong>${ReportsCommon.escapeHTML(subjectName)}</strong></td>
-            <td>${ReportsCommon.escapeHTML(department)}</td>
-            <td>${ReportsCommon.escapeHTML(teachersText)}</td>
-            <td>${ReportsCommon.escapeHTML(classesText)}</td>
+            <td>
+              <div class="subr-subject-cell">
+                <strong class="subr-subject-name">${esc(subjectName)}</strong>
+                ${description ? `<span class="subr-subject-desc">${esc(description)}</span>` : ""}
+              </div>
+            </td>
+            <td><span class="subr-dept-pill">${esc(department)}</span></td>
+            <td class="subr-chip-col">${teachersHtml}</td>
+            <td class="subr-chip-col">${classesHtml}</td>
             <td><span class="coverage-badge ${badgeClass}">${badgeLabel}</span></td>
           </tr>
         `;
@@ -246,7 +456,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       .join("");
   }
 
-  let cachedSchoolProfile = null;
   async function getSchoolProfileForPrint() {
     if (cachedSchoolProfile) return cachedSchoolProfile;
     const schoolId = authCtx?.schoolId || authCtx?.profile?.school_id;
@@ -258,9 +467,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       const { data, error } = await query.maybeSingle();
       if (!error && data) {
         cachedSchoolProfile = data;
-        if (data.logo_url) {
+        const safeLogoUrl = getSafeSubjectReportLogoUrl(data.logo_url);
+        if (safeLogoUrl) {
           const preload = new Image();
-          preload.src = data.logo_url;
+          preload.src = safeLogoUrl;
         }
         return data;
       }
@@ -298,8 +508,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const schoolAddress = [school.address, school.city, school.country]
       .filter(Boolean)
       .join(", ");
-    const logoHtml = school.logo_url
-      ? `<img class="subp-logo" src="${esc(school.logo_url)}" alt="${esc(schoolName)} logo" />`
+    const safeLogoUrl = getSafeSubjectReportLogoUrl(school.logo_url);
+    const logoHtml = safeLogoUrl
+      ? `<img class="subp-logo" src="${esc(safeLogoUrl)}" alt="${esc(schoolName)} logo" />`
       : "";
 
     const deptLabel = filterDepartment?.selectedOptions?.[0]?.text || "All Departments";
@@ -314,14 +525,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     const subjects = displayedSubjectsData;
-    const totalSubjects = subjects.length;
-    let assignedCount = 0;
-    let unassignedCount = 0;
-
-    subjects.forEach((s) => {
-      if (s.isAssigned) assignedCount++;
-      else unassignedCount++;
-    });
+    const summary = summarizeSubjectReportRows(subjects);
 
     const detailRowsHtml =
       subjects.length > 0
@@ -378,7 +582,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
         <div class="subp-meta-card">
           <span class="subp-meta-label">Total Subjects</span>
-          <span class="subp-meta-value">${ReportsCommon.formatNumber(totalSubjects)}</span>
+          <span class="subp-meta-value">${ReportsCommon.formatNumber(summary.totalSubjects)}</span>
         </div>
       </section>
 
@@ -387,15 +591,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="subp-kpi-grid">
           <div class="subp-kpi-card is-total">
             <span class="subp-kpi-label">Total Subjects</span>
-            <span class="subp-kpi-value">${ReportsCommon.formatNumber(totalSubjects)}</span>
+            <span class="subp-kpi-value">${ReportsCommon.formatNumber(summary.totalSubjects)}</span>
           </div>
           <div class="subp-kpi-card is-assigned">
             <span class="subp-kpi-label">Assigned Subjects</span>
-            <span class="subp-kpi-value">${ReportsCommon.formatNumber(assignedCount)}</span>
+            <span class="subp-kpi-value">${ReportsCommon.formatNumber(summary.assignedCount)}</span>
           </div>
           <div class="subp-kpi-card is-unassigned">
             <span class="subp-kpi-label">Unassigned Subjects</span>
-            <span class="subp-kpi-value">${ReportsCommon.formatNumber(unassignedCount)}</span>
+            <span class="subp-kpi-value">${ReportsCommon.formatNumber(summary.unassignedCount)}</span>
           </div>
         </div>
       </section>
@@ -457,7 +661,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Coverage Status",
     ];
 
-    const rows = allSubjectsData.map((s) => [
+    const rows = displayedSubjectsData.map((s) => [
       s.name || "N/A",
       s.departments?.name || "General",
       s.teachersList.join(", ") || "None",

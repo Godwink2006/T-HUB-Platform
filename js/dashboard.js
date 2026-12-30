@@ -811,12 +811,46 @@ async function loadDashboardAnnouncements(options = {}) {
     if (welcomeText) {
       welcomeText.textContent = `Welcome back, ${profile.full_name || "User"}`;
     }
+    const roleChip = document.getElementById("dashboardRoleChip");
+    if (roleChip && profile.role) {
+      const cleanRole = String(profile.role).trim().toLowerCase();
+      const roleTitles = {
+        admin: "Administrator",
+        teacher: "Teacher",
+        accountant: "Accountant",
+        receptionist: "Receptionist",
+        librarian: "Librarian",
+      };
+      roleChip.textContent = roleTitles[cleanRole] || cleanRole;
+      roleChip.hidden = false;
+    }
+    const todayChip = document.getElementById("dashboardTodayChip");
+    if (todayChip) {
+      todayChip.textContent = new Intl.DateTimeFormat("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(new Date());
+      todayChip.hidden = false;
+    }
 
     if (profile.role === "admin") {
       if (openAnnouncementBtn) openAnnouncementBtn.style.display = "flex";
       if (openClassBtn) openClassBtn.style.display = "block";
       if (openStudentBtn) openStudentBtn.style.display = "block";
       if (openTeacherBtn) openTeacherBtn.style.display = "block";
+    } else if (String(profile.role || "").toLowerCase() === "receptionist") {
+      if (openClassBtn) openClassBtn.style.display = "block";
+      if (openStudentBtn) openStudentBtn.style.display = "block";
+      if (openTeacherBtn) openTeacherBtn.style.display = "block";
+      if (openAttendanceBtn) {
+        openAttendanceBtn.style.display = "block";
+        const cardTitle = openAttendanceBtn.querySelector("h4");
+        if (cardTitle) {
+          cardTitle.innerHTML = '<i class="fa-solid fa-bell-concierge" aria-hidden="true"></i> Visitors Today';
+        }
+      }
     }
 
     const allowedStaffRoles = ["admin", "teacher", "accountant"];
@@ -876,25 +910,25 @@ async function loadDashboardAnnouncements(options = {}) {
     previewContainer.innerHTML = filteredAnnouncements
       .map((ann) => {
 
-        let statusBg = "#e2e8f0";
-        let statusColor = "#475569";
+        let statusBg = "#475569";
+        let statusColor = "#ffff";
         let borderColor = "#3b82f6";
 
         if (ann.status === "Important") {
-          statusBg = "#fef3c7";
-          statusColor = "#d97706";
+          statusBg = "#d97706";
+          statusColor = "#ffff";
           borderColor = "#f59e0b";
         } else if (ann.status === "Urgent") {
-          statusBg = "#fee2e2";
-          statusColor = "#dc2626";
+          statusBg = "#dc2626";
+          statusColor = "#ffff";
           borderColor = "#ef4444";
         }
 
         return `
-        <div class="announcement-item dashboard-announcement" style="display: flex; flex-direction: column; gap: 12px; padding: 16px; margin-bottom: 12px;">
+        <div class="announcement-item dashboard-announcement" style="display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; margin-bottom: 12px; box-shadow: inset 3.5px 0 0 ${borderColor};">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
-            <h4 style="margin: 0; font-size: 1.05rem; font-weight: 600;">${escapeHtml(ann.title)}</h4>
-            <span class="announcement-status" style="font-size: 0.75rem; padding: 3px 10px; background: ${statusBg}; color: ${statusColor}; font-weight: 600; text-transform: uppercase; letter-spacing: 0.025em;">${escapeHtml(ann.status)}</span>
+            <h4 style="margin: 0; font-size: 1.02rem; font-weight: 600;">${escapeHtml(ann.title)}</h4>
+            <span class="announcement-status" style="font-size: 0.72rem; padding: 4px 11px; border-radius: 999px; background: ${statusBg}; color: ${statusColor}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">${escapeHtml(ann.status)}</span>
           </div>
           <p style="margin: 0; font-size: 0.95rem; line-height: 1.7; white-space: pre-wrap;">${escapeHtml(ann.message)}</p>
           <div class="dashboard-announcement-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; font-size: 0.8rem;">
@@ -1123,10 +1157,13 @@ function setDashboardMetricProgress(cardId, value) {
   card.style.setProperty("--metric-progress", `${percentage}%`);
 }
 
-async function loadDashboardStats(schoolId) {
+async function loadDashboardStats(schoolId, userRole = "") {
   try {
     const dashboardMarker = document.getElementById("totalStudentsCount");
     if (!dashboardMarker) return;
+    const normalizedRole = String(userRole || "").trim().toLowerCase();
+    const isReceptionist = normalizedRole === "receptionist";
+    const today = new Date().toISOString().split("T")[0];
 
     const [
       studentsTotalRes,
@@ -1135,7 +1172,7 @@ async function loadDashboardStats(schoolId) {
       teachersActiveRes,
       classesTotalRes,
       classesActiveRes,
-      attendanceResult,
+      fourthCardResult,
     ] = await Promise.all([
       window.supabaseClient
         .from("profiles")
@@ -1168,21 +1205,26 @@ async function loadDashboardStats(schoolId) {
         .select("id", { count: "exact", head: true })
         .eq("school_id", schoolId)
         .ilike("status", "active"),
-      (() => {
-        const today = new Date().toISOString().split("T")[0];
-        return window.supabaseClient
-          .from("attendance_records")
-          .select("status, attendance:attendance_id ( status )")
-          .eq("school_id", schoolId)
-          .gte("created_at", `${today}T00:00:00`)
-          .lte("created_at", `${today}T23:59:59`);
-      })(),
+      isReceptionist
+        ? window.supabaseClient
+            .from("front_desk_visits")
+            .select("status, checked_in_at")
+            .eq("school_id", schoolId)
+            .order("checked_in_at", { ascending: false })
+            .limit(200)
+        : window.supabaseClient
+            .from("attendance_records")
+            .select("status, attendance:attendance_id ( status )")
+            .eq("school_id", schoolId)
+            .gte("created_at", `${today}T00:00:00`)
+            .lte("created_at", `${today}T23:59:59`),
     ]);
     if (!dashboardMarker.isConnected) return;
 
     const studentError = studentsTotalRes.error || studentsActiveRes.error;
     const teacherError = teachersTotalRes.error || teachersActiveRes.error;
     const classError = classesTotalRes.error || classesActiveRes.error;
+    const attendanceResult = isReceptionist ? { data: null, error: null } : fourthCardResult;
     const { data: attendanceData, error: attError } = attendanceResult;
 
     if (studentError) {
@@ -1237,6 +1279,44 @@ async function loadDashboardStats(schoolId) {
       document.getElementById("classSubtext").textContent =
         `${activeClasses} Active / ${totalClasses} Total`;
       setDashboardMetricProgress("class-dashboard-card", totalClasses ? activeClasses / totalClasses * 100 : 0);
+    }
+
+    if (isReceptionist) {
+      const visitsRes = fourthCardResult;
+      const countEl = document.getElementById("attendanceCount");
+      const subtextEl = document.getElementById("attendanceSubtext");
+      clearDashboardMetricError("attendanceSubtext");
+      if (visitsRes?.error) {
+        if (countEl) countEl.textContent = "0";
+        if (subtextEl) {
+          subtextEl.textContent = "Front Desk ready";
+          subtextEl.style.color = "#64748b";
+          subtextEl.style.fontWeight = "normal";
+        }
+        setDashboardMetricProgress("attendance-dashboard-card", 0);
+        return;
+      }
+      const rows = visitsRes?.data || [];
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const arrivalsToday = rows.filter((row) => {
+        const d = new Date(row.checked_in_at || "");
+        if (Number.isNaN(d.getTime())) return false;
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        return key === todayKey;
+      }).length;
+      const onCampusNow = rows.filter((row) => row.status === "checked_in").length;
+      if (countEl) countEl.textContent = String(arrivalsToday);
+      if (subtextEl) {
+        subtextEl.textContent = `${onCampusNow} On Campus Now`;
+        subtextEl.style.color = onCampusNow > 0 ? "#047857" : "#64748b";
+        subtextEl.style.fontWeight = "600";
+      }
+      setDashboardMetricProgress(
+        "attendance-dashboard-card",
+        arrivalsToday ? Math.round((onCampusNow / arrivalsToday) * 100) : 0,
+      );
+      return;
     }
 
     if (attError) {
@@ -1361,10 +1441,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (enrollmentCard) enrollmentCard.hidden = !canViewEnrollmentStats;
     const dashboardLoads = [
       loadDashboardRecentActivities(schoolId),
-      loadDashboardStats(schoolId),
+      loadDashboardStats(schoolId, profile.role),
       loadSchoolInsights(schoolId, profile.role),
     ];
     if (canViewEnrollmentStats) dashboardLoads.push(loadEnrollmentStats("year"));
+    window.bindPageRefreshButton?.("refreshDashboardBtn", async () => {
+      const tasks = [
+        loadDashboardAnnouncements({ silent: true }),
+        loadDashboardRecentActivities(schoolId),
+        loadDashboardStats(schoolId, profile.role),
+        loadSchoolInsights(schoolId, profile.role),
+        updateNotificationBadge(user.id),
+      ];
+      if (canViewEnrollmentStats) tasks.push(loadEnrollmentStats("year"));
+      await Promise.allSettled(tasks);
+    });
     startDashboardSubscription(
       () => subscribeToRecentActivities(schoolId, profile.role),
       "recent activity",

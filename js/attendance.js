@@ -57,7 +57,21 @@ document.addEventListener("DOMContentLoaded", () => {
   initModalEventListeners();
   initAttendanceModalLogic();
   loadAcademicContext();
+  window.bindPageRefreshButton?.("refreshAttendanceBtn", async () => {
+    invalidateAttendanceSummaryCache();
+    await Promise.all([loadAcademicContext(), loadAttendanceTable()]);
+  });
 });
+
+function setAttendanceRosterStatus(tbodyId, selectSelector, statusValue) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  const selects = [...tbody.querySelectorAll(selectSelector)];
+  if (!selects.length) return;
+  selects.forEach((select) => {
+    select.value = statusValue;
+  });
+}
 
 function initModalEventListeners() {
   const attendanceModal = document.getElementById("attendanceModal");
@@ -100,11 +114,46 @@ function initModalEventListeners() {
     .getElementById("closeViewBtn")
     ?.addEventListener("click", () => closeModal(viewAttendanceModal));
 
+  document
+    .getElementById("markAllPresentBtn")
+    ?.addEventListener("click", () =>
+      setAttendanceRosterStatus("studentAttendanceRosterBody", ".attendance-status-dropdown", "present"),
+    );
+  document
+    .getElementById("markAllAbsentBtn")
+    ?.addEventListener("click", () =>
+      setAttendanceRosterStatus("studentAttendanceRosterBody", ".attendance-status-dropdown", "absent"),
+    );
+  document
+    .getElementById("editMarkAllPresentBtn")
+    ?.addEventListener("click", () =>
+      setAttendanceRosterStatus("editAttendanceRosterBody", ".edit-status-dropdown", "present"),
+    );
+  document
+    .getElementById("editMarkAllAbsentBtn")
+    ?.addEventListener("click", () =>
+      setAttendanceRosterStatus("editAttendanceRosterBody", ".edit-status-dropdown", "absent"),
+    );
+
   window.addEventListener("click", (e) => {
     if (e.target === attendanceModal) closeModal(attendanceModal);
     if (e.target === studentAttendanceModal) closeModal(studentAttendanceModal);
     if (e.target === viewAttendanceModal) closeModal(viewAttendanceModal);
     if (e.target === editAttendanceModal) closeModal(editAttendanceModal);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    [
+      editAttendanceModal,
+      studentAttendanceModal,
+      viewAttendanceModal,
+      attendanceModal,
+    ].forEach((modal) => {
+      if (modal && modal.classList.contains("active")) {
+        closeModal(modal);
+      }
+    });
   });
 }
 
@@ -1052,6 +1101,7 @@ async function loadAttendanceTable(options = {}) {
     attendanceViewerId = user.id;
     attendanceViewerSchoolId = profile.school_id;
     if (!append) {
+      updateAttendanceScopeChip();
       void loadAttendanceSummary(profile.school_id, role, user.id);
     }
     query = query.eq("school_id", profile.school_id);
@@ -1380,13 +1430,47 @@ function setupAttendanceFilterListeners() {
   if (yearSelect) {
     yearSelect.onchange = () => {
       populateAttendanceTermFilterForYear(yearSelect.value);
+      updateAttendanceScopeChip();
+      syncAttendanceClearFiltersButton();
       loadAttendanceTable();
     };
   }
   filterIds.forEach((id) => {
     const select = document.getElementById(id);
-    if (select) select.onchange = () => loadAttendanceTable();
+    if (select) {
+      select.onchange = () => {
+        syncAttendanceClearFiltersButton();
+        loadAttendanceTable();
+      };
+    }
   });
+  const clearBtn = document.getElementById("clearAttendanceFiltersBtn");
+  if (clearBtn && !clearBtn.dataset.bound) {
+    clearBtn.dataset.bound = "true";
+    clearBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      ["attendanceClassFilter", "attendanceSubjectFilter", "attendanceStatusFilter"].forEach(
+        (id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "all";
+        },
+      );
+      if (yearSelect && yearSelect.options.length > 0) {
+        yearSelect.selectedIndex = 0;
+        populateAttendanceTermFilterForYear(yearSelect.value);
+      }
+      const semSelect = document.getElementById("attendanceSemesterFilter");
+      if (semSelect && semSelect.options.length > 0) {
+        semSelect.value = "all";
+      }
+      const dateInput = document.getElementById("attendanceDateFilter");
+      if (dateInput) dateInput.value = "";
+      updateAttendanceScopeChip();
+      syncAttendanceClearFiltersButton();
+      loadAttendanceTable();
+    });
+  }
+  syncAttendanceClearFiltersButton();
   const loadMoreButton = document.getElementById("loadMoreAttendance");
   if (loadMoreButton) {
     loadMoreButton.onclick = () => loadAttendanceTable({ append: true });
@@ -1495,7 +1579,104 @@ function matchesAttendanceFilters(item, filters) {
   );
 }
 
+function summarizeAttendanceSessionRows(list = []) {
+  let total = 0;
+  let submitted = 0;
+  let drafted = 0;
+  let totalStudents = 0;
+
+  for (const item of list) {
+    total += 1;
+    const status = String(item?.status || "").trim().toLowerCase();
+    if (status === "drafted") {
+      drafted += 1;
+    } else if (status === "submitted") {
+      submitted += 1;
+    }
+    if (Number.isFinite(item?._studentCount)) {
+      totalStudents += item._studentCount;
+    }
+  }
+
+  return {
+    total,
+    submitted,
+    drafted,
+    totalStudents,
+  };
+}
+
+function updateAttendanceScopeChip() {
+  const chip = document.getElementById("attendanceScopeChip");
+  if (!chip) return;
+  const yearSelect = document.getElementById("attendanceAcademicYearFilter");
+  const yearLabel = yearSelect?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const roleLabel = attendanceViewerRole
+    ? attendanceViewerRole.charAt(0).toUpperCase() + attendanceViewerRole.slice(1)
+    : "";
+  const parts = [];
+  if (yearLabel && yearLabel !== "No Academic Years") parts.push(yearLabel);
+  if (roleLabel) parts.push(`${roleLabel} Scope`);
+  chip.textContent = parts.join(" · ");
+  chip.hidden = parts.length === 0;
+}
+
+function syncAttendanceClearFiltersButton() {
+  const clearBtn = document.getElementById("clearAttendanceFiltersBtn");
+  if (!clearBtn) return;
+  const yearSelect = document.getElementById("attendanceAcademicYearFilter");
+  const filters = getCurrentAttendanceFilters();
+  const hasNonDefaultYear = yearSelect && yearSelect.selectedIndex > 0;
+  const hasActiveFilter = Boolean(
+    filters.search.trim() ||
+      (filters.classId && filters.classId !== "all") ||
+      (filters.subjectId && filters.subjectId !== "all") ||
+      hasNonDefaultYear ||
+      (filters.semesterId && filters.semesterId !== "all") ||
+      (filters.status && filters.status !== "all") ||
+      filters.date,
+  );
+  clearBtn.hidden = !hasActiveFilter;
+}
+
+function updateAttendanceSummaryKpis(filteredList = []) {
+  const summary = summarizeAttendanceSessionRows(filteredList);
+  const totalEl = document.getElementById("attKpiTotal");
+  const totalSubEl = document.getElementById("attKpiTotalSub");
+  const submittedEl = document.getElementById("attKpiSubmitted");
+  const draftsEl = document.getElementById("attKpiDrafts");
+  const studentsEl = document.getElementById("attKpiStudents");
+  const footerSummaryEl = document.getElementById("attendanceTableSummary");
+
+  if (totalEl) totalEl.textContent = String(summary.total);
+  if (totalSubEl) {
+    totalSubEl.textContent = attendanceHasMore
+      ? `${allAttendanceList.length} loaded · more available`
+      : "In current view";
+  }
+  if (submittedEl) submittedEl.textContent = String(summary.submitted);
+  if (draftsEl) draftsEl.textContent = String(summary.drafted);
+  if (studentsEl) {
+    const hasAnyCount = filteredList.some((item) =>
+      Number.isFinite(item?._studentCount),
+    );
+    studentsEl.textContent =
+      filteredList.length > 0 && !hasAnyCount
+        ? "…"
+        : String(summary.totalStudents);
+  }
+  if (footerSummaryEl) {
+    const noun = summary.total === 1 ? "session" : "sessions";
+    const totalLoaded = allAttendanceList.length;
+    footerSummaryEl.textContent =
+      totalLoaded > summary.total
+        ? `Showing ${summary.total} matching ${noun} (${totalLoaded} loaded)`
+        : `Showing ${summary.total} attendance ${noun}`;
+  }
+}
+
 function applyAttendanceFilters() {
+  syncAttendanceClearFiltersButton();
   const filters = getCurrentAttendanceFilters();
   const filtered = allAttendanceList.filter((item) =>
     matchesAttendanceFilters(item, filters),
@@ -1548,7 +1729,7 @@ function createAttendanceTableRow(item, studentCount = 0) {
   row.dataset.date = String(item.date || "").split("T")[0];
   row.innerHTML = `
     <td class="bulk-select-cell">${isDraft ? `<input type="checkbox" class="attendance-draft-select" data-attendance-id="${escapeHtml(item.id)}" aria-label="Select drafted attendance for ${escapeHtml(className)} on ${escapeHtml(formatDate(item.date))}" ${selectedAttendanceDraftIds.has(String(item.id)) ? "checked" : ""}>` : ""}</td>
-    <td>${escapeHtml(className)}</td>
+    <td><span class="att-class-pill">${escapeHtml(className)}</span></td>
     <td>${escapeHtml(subjectName)}</td>
     <td data-year-id="${escapeHtml(yearId)}">${escapeHtml(yearName)}</td>
     <td data-term-id="${escapeHtml(termId)}">${escapeHtml(termName)}</td>
@@ -1692,8 +1873,13 @@ async function refreshAttendanceTableRecord(attendanceId) {
 
   if (!tbody.querySelector("tr[data-attendance-id]")) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 16px;">No attendance records found.</td></tr>`;
-    syncAttendanceBulkToolbar();
   }
+  syncAttendanceBulkToolbar();
+  updateAttendanceSummaryKpis(
+    allAttendanceList.filter((entry) =>
+      matchesAttendanceFilters(entry, getCurrentAttendanceFilters()),
+    ),
+  );
 
   invalidateAttendanceSummaryCache();
   if (item) {
@@ -2307,6 +2493,8 @@ async function renderFilteredAttendanceTable(attendanceList) {
   const tbody = document.getElementById("attendanceTableBody");
   if (!tbody) return;
 
+  updateAttendanceSummaryKpis(attendanceList || []);
+
   if (!attendanceList || attendanceList.length === 0) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 16px;">No attendance records found.</td></tr>`;
     syncAttendanceBulkToolbar();
@@ -2328,6 +2516,7 @@ async function renderFilteredAttendanceTable(attendanceList) {
     );
     if (row) row.cells[6].textContent = item._studentCount || 0;
   });
+  updateAttendanceSummaryKpis(attendanceList);
 }
 
 function attachTableActionListeners(root = document) {

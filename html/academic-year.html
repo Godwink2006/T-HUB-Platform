@@ -12,15 +12,14 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
-    <link rel="stylesheet" href="/css/academic-settings.css" />
+    <title>Academic Years - High School Management System</title>
+    <link rel="stylesheet" href="/css/academic-year.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -39,42 +38,131 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
-    <div class="academic-settings-container">
+  <body class="academic-year-page">
+    <div class="academic-year-container">
       <main class="academic-settings-main-content">
         <header class="topbar">
-          <div>
-            <h2>Academic Years.</h2>
+          <div class="ay-topbar-left">
+            <div class="ay-topbar-title-row">
+              <h1>Academic Years</h1>
+              <span id="ayActiveChip" class="ay-scope-chip" hidden>No Active Year</span>
+              <span id="ayCountChip" class="ay-count-chip" hidden>0 years</span>
+            </div>
+            <p class="ay-subtitle">
+              Manage school calendar years, control the single active academic session, and track linked semesters.
+            </p>
+          </div>
+
+          <div class="ay-topbar-actions">
+            <button
+              id="refreshAcademicYearsBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh academic years"
+              title="Refresh academic years"
+            >
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+            </button>
+
             <button
               type="button"
               data-nav="settings.html"
               class="back-academic-settings-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
-              Back
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              <span>Back</span>
+            </button>
+
+            <button id="addAcademicYear" type="button" class="add-academic-years-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add Academic Year</span>
             </button>
           </div>
-
-          <button id="addAcademicYear" class="add-academic-years-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add Academic Year
-          </button>
         </header>
 
-        <section class="academic-years-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Academic Year</th>
-                <th>Status</th>
-                <th>Created At</th>
-                <th>Updated At</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+        <section class="ay-kpis" aria-label="Academic year overview">
+          <article class="ay-kpi-card ay-kpi-card--active" id="ayKpiActiveCard">
+            <span class="ay-kpi-label">Active Academic Year</span>
+            <strong id="ayKpiActiveName">--</strong>
+            <small id="ayKpiActiveSub">Loading current school year...</small>
+          </article>
 
-            <tbody></tbody>
-          </table>
+          <article class="ay-kpi-card ay-kpi-card--total">
+            <span class="ay-kpi-label">Configured Years</span>
+            <strong id="ayKpiTotal">--</strong>
+            <small id="ayKpiTotalSub">0 Active · 0 Inactive</small>
+          </article>
+
+          <article class="ay-kpi-card ay-kpi-card--terms">
+            <span class="ay-kpi-label">Linked Semesters</span>
+            <strong id="ayKpiTerms">--</strong>
+            <small id="ayKpiTermsSub">Terms assigned to configured years</small>
+          </article>
+
+          <article class="ay-kpi-card ay-kpi-card--latest">
+            <span class="ay-kpi-label">Latest Created</span>
+            <strong id="ayKpiLatest">--</strong>
+            <small id="ayKpiLatestSub">Most recent academic year record</small>
+          </article>
+        </section>
+
+        <section class="ay-controls-bar" aria-label="Filter academic years">
+          <div class="ay-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="aySearchInput"
+              placeholder="Search academic year label, status, or semester..."
+              aria-label="Search academic years"
+            />
+          </div>
+
+          <div class="ay-filter-group">
+            <select id="ayStatusFilter" aria-label="Filter by academic year status">
+              <option value="all">All Statuses</option>
+              <option value="Active">Active Only</option>
+              <option value="Inactive">Inactive Only</option>
+            </select>
+
+            <button
+              id="ayResetFiltersBtn"
+              type="button"
+              class="ay-reset-btn"
+              hidden
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+
+            <span id="ayShownPill" class="ay-shown-pill" hidden>0 shown</span>
+          </div>
+        </section>
+
+        <section class="academic-years-table-card" aria-label="Academic years list">
+          <div class="ay-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Academic Year</th>
+                  <th>Status</th>
+                  <th>Semesters Linked</th>
+                  <th>Created At</th>
+                  <th>Updated At</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div id="ayTableFooter" class="ay-table-footer">
+            <span id="ayFooterSummary">Loading academic years...</span>
+            <span class="ay-footer-hint">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              Only one Academic Year can be Active per school at a time.
+            </span>
+          </div>
         </section>
       </main>
     </div>
@@ -82,18 +170,41 @@
     <div id="academicYearModal" class="modal-academic-year">
       <div class="academic-year-modal-content">
         <div class="academic-year-modal-header">
-          <h2>Add Academic Year</h2>
+          <div class="ay-modal-title-wrap">
+            <span class="ay-modal-icon" aria-hidden="true">
+              <i class="fa-solid fa-calendar-plus"></i>
+            </span>
+            <div>
+              <h2>Add Academic Year</h2>
+              <p>Create a school year session for enrollments, grades, and billing.</p>
+            </div>
+          </div>
 
-          <button id="closeAcademicYearModal">&times;</button>
+          <button
+            id="closeAcademicYearModal"
+            type="button"
+            aria-label="Close Add Academic Year modal"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="academic-year-modal-body">
           <form id="academicYearForm">
+            <div class="ay-modal-note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <span>
+                Setting status to <strong>Active</strong> automatically changes any currently active Academic Year to Inactive.
+              </span>
+            </div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label>Academic Year *</label>
+                <label for="addYearSelect">Academic Year *</label>
                 <select id="addYearSelect" name="year_label" required>
                   <option value="">Select Year</option>
+                  <option value="2030/2031">2030/2031</option>
+                  <option value="2029/2030">2029/2030</option>
                   <option value="2028/2029">2028/2029</option>
                   <option value="2027/2028">2027/2028</option>
                   <option value="2026/2027">2026/2027</option>
@@ -103,7 +214,7 @@
               </div>
 
               <div class="form-group">
-                <label>Status *</label>
+                <label for="addStatusSelect">Status *</label>
                 <select id="addStatusSelect" name="status" required>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
@@ -130,17 +241,40 @@
     <div id="editAcademicYearModal" class="edit-modal-academic-year">
       <div class="edit-academic-year-modal-content">
         <div class="edit-academic-year-modal-header">
-          <h2>Edit Academic Year</h2>
+          <div class="ay-modal-title-wrap">
+            <span class="ay-modal-icon ay-modal-icon--edit" aria-hidden="true">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </span>
+            <div>
+              <h2>Edit Academic Year</h2>
+              <p>Switch whether this academic year is currently active.</p>
+            </div>
+          </div>
 
-          <button id="closeEditAcademicYearModal">&times;</button>
+          <button
+            id="closeEditAcademicYearModal"
+            type="button"
+            aria-label="Close Edit Academic Year modal"
+          >
+            &times;
+          </button>
         </div>
 
         <div class="edit-academic-year-modal-body">
           <form id="editAcademicYearForm">
+            <div class="ay-modal-note">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <span>
+                The Academic Year label is locked once created to protect linked enrollments, fees, and report cards.
+              </span>
+            </div>
+
             <div class="form-grid">
               <div class="form-group">
-                <label>Academic Year *</label>
+                <label for="editYearSelect">Academic Year *</label>
                 <select id="editYearSelect" name="year_label" required>
+                  <option value="2030/2031">2030/2031</option>
+                  <option value="2029/2030">2029/2030</option>
                   <option value="2028/2029">2028/2029</option>
                   <option value="2027/2028">2027/2028</option>
                   <option value="2026/2027">2026/2027</option>
@@ -150,7 +284,7 @@
               </div>
 
               <div class="form-group">
-                <label>Status *</label>
+                <label for="editStatusSelect">Status *</label>
                 <select id="editStatusSelect" name="status" required>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>

@@ -1,3 +1,72 @@
+function getSafeReportCardPhotoUrl(url) {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? trimmed : "";
+  } catch {
+    return "";
+  }
+}
+
+function getReportCardStudentInitials(name = "") {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "ST";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function filterReportCardRosterRows(students = [], filters = {}, getSentEntry = null) {
+  const normalized = typeof filters === "string" ? { query: filters } : filters || {};
+  const search = String(normalized.query || "").trim().toLowerCase();
+  const sentFilter = String(normalized.sentFilter || "").trim().toLowerCase();
+
+  return (Array.isArray(students) ? students : []).filter((student) => {
+    if (sentFilter === "sent" || sentFilter === "unsent") {
+      const hasSent = Boolean(typeof getSentEntry === "function" ? getSentEntry(student) : null);
+      if (sentFilter === "sent" && !hasSent) return false;
+      if (sentFilter === "unsent" && hasSent) return false;
+    }
+
+    if (!search) return true;
+    const hay = `${student?.student_name_snapshot || ""} ${student?.student_code_snapshot || ""} ${student?.classes?.name || ""}`.toLowerCase();
+    return hay.includes(search);
+  });
+}
+
+function summarizeReportCardRoster(
+  students = [],
+  getSentEntry = null,
+  selectedCount = 0,
+  reportTitle = "Report Card",
+) {
+  const rows = Array.isArray(students) ? students : [];
+  const total = rows.length;
+  let sent = 0;
+
+  rows.forEach((student) => {
+    if (typeof getSentEntry === "function" && getSentEntry(student)) {
+      sent += 1;
+    }
+  });
+
+  const unsent = Math.max(0, total - sent);
+  const sentRate = total > 0 ? Math.round((sent / total) * 100) : 0;
+
+  return {
+    total,
+    sent,
+    unsent,
+    sentRate,
+    selected: Number(selectedCount) || 0,
+    reportTitle,
+  };
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const auth = await ReportsCommon.initAuth();
   if (!auth) return;
@@ -8,6 +77,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   const termSelect = document.getElementById("reportTerm");
   const assessmentSelect = document.getElementById("reportAssessment");
   const classSelect = document.getElementById("reportClass");
+  const sentFilterSelect = document.getElementById("reportSentFilter");
+  const clearFiltersButton = document.getElementById("clearReportCardFiltersBtn");
+  const scopeChip = document.getElementById("reportCardsScopeChip");
+  const kpiTotalEl = document.getElementById("rcKpiTotal");
+  const kpiSelectedSubEl = document.getElementById("rcKpiSelectedSub");
+  const kpiModeEl = document.getElementById("rcKpiMode");
+  const kpiModeSubEl = document.getElementById("rcKpiModeSub");
+  const kpiSentEl = document.getElementById("rcKpiSent");
+  const kpiSentSubEl = document.getElementById("rcKpiSentSub");
+  const kpiUnsentEl = document.getElementById("rcKpiUnsent");
+  const kpiPendingSubEl = document.getElementById("rcKpiPendingSub");
+  const rosterFooterSummary = document.getElementById("rcRosterFooterSummary");
   const searchInput = document.getElementById("studentSearch");
   const rowsBody = document.getElementById("studentRows");
   const summary = document.getElementById("rosterSummary");
@@ -91,6 +172,32 @@ document.addEventListener("DOMContentLoaded", async () => {
       loadAssessments();
     }),
   );
+
+  sentFilterSelect?.addEventListener("change", () => {
+    currentPage = 0;
+    filterRoster();
+  });
+
+  clearFiltersButton?.addEventListener("click", () => {
+    currentPage = 0;
+    selectedStudentIds.clear();
+    hideBulkSendMessage();
+    termSelect.value = "";
+    assessmentSelect.value = "";
+    classSelect.value = "";
+    searchInput.value = "";
+    if (sentFilterSelect) sentFilterSelect.value = "";
+    updateTerms();
+    loadRoster();
+    loadAssessments();
+  });
+
+  if (typeof window.bindPageRefreshButton === "function") {
+    window.bindPageRefreshButton("refreshReportCardsBtn", async () => {
+      cachedSchoolProfile = null;
+      await loadRoster();
+    });
+  }
 
   let searchTimer;
   searchInput.addEventListener("input", () => {
@@ -803,7 +910,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (let offset = 0; offset < ids.length; offset += 100) {
       const { data, error } = await client
         .from("students")
-        .select("id,student_id,profiles(full_name)")
+        .select("id,student_id,profiles(full_name,photo_url)")
         .eq("school_id", schoolId)
         .in("id", ids.slice(offset, offset + 100));
       if (error) {
@@ -825,19 +932,82 @@ document.addEventListener("DOMContentLoaded", async () => {
           "Student",
         student_code_snapshot:
           student.student_code_snapshot || record?.student_id || "—",
+        student_photo_snapshot:
+          student.student_photo_snapshot ||
+          record?.profiles?.photo_url ||
+          null,
       };
     });
   }
 
+  function syncRosterAnalytics() {
+    const reportTitle = getReportTitle();
+    const yearLabel =
+      years.find((year) => year.id === yearSelect.value)?.year_label ||
+      "Academic Year";
+    if (scopeChip) {
+      scopeChip.textContent = `${yearLabel} · ${reportTitle}`;
+    }
+
+    if (clearFiltersButton) {
+      const hasFilters = Boolean(
+        termSelect.value ||
+          assessmentSelect.value ||
+          classSelect.value ||
+          searchInput.value.trim() ||
+          sentFilterSelect?.value,
+      );
+      clearFiltersButton.hidden = !hasFilters;
+    }
+
+    const metrics = summarizeReportCardRoster(
+      rosterStudents,
+      getStudentSentEntry,
+      selectedStudentIds.size,
+      reportTitle,
+    );
+
+    if (kpiTotalEl) {
+      kpiTotalEl.textContent = ReportsCommon.formatNumber(metrics.total);
+    }
+    if (kpiSelectedSubEl) {
+      kpiSelectedSubEl.textContent = `${ReportsCommon.formatNumber(metrics.selected)} selected for bulk send`;
+    }
+    if (kpiModeEl) {
+      kpiModeEl.textContent = metrics.reportTitle;
+    }
+    if (kpiModeSubEl) {
+      kpiModeSubEl.textContent = assessmentSelect.value
+        ? assessmentSelect.options[assessmentSelect.selectedIndex]?.text ||
+          "Single assessment grade sheet"
+        : "Full term/year report card";
+    }
+    if (kpiSentEl) {
+      kpiSentEl.textContent = ReportsCommon.formatNumber(metrics.sent);
+    }
+    if (kpiSentSubEl) {
+      kpiSentSubEl.textContent = `${metrics.sentRate}% published in current scope`;
+    }
+    if (kpiUnsentEl) {
+      kpiUnsentEl.textContent = ReportsCommon.formatNumber(metrics.unsent);
+    }
+    if (kpiPendingSubEl) {
+      kpiPendingSubEl.textContent = `${ReportsCommon.formatNumber(metrics.unsent)} awaiting publication`;
+    }
+    if (rosterFooterSummary) {
+      rosterFooterSummary.textContent = `Showing ${ReportsCommon.formatNumber(metrics.total)} ${metrics.total === 1 ? "student" : "students"} · ${ReportsCommon.formatNumber(metrics.sent)} sent · ${ReportsCommon.formatNumber(metrics.unsent)} pending publication`;
+    }
+  }
+
   function filterRoster() {
-    const search = searchInput.value.trim().toLocaleLowerCase();
-    rosterStudents = search
-      ? allRosterStudents.filter((student) =>
-          `${student.student_name_snapshot || ""} ${student.student_code_snapshot || ""}`
-            .toLocaleLowerCase()
-            .includes(search),
-        )
-      : [...allRosterStudents];
+    rosterStudents = filterReportCardRosterRows(
+      allRosterStudents,
+      {
+        query: searchInput.value,
+        sentFilter: sentFilterSelect?.value || "",
+      },
+      getStudentSentEntry,
+    );
     renderRoster();
     updatePager(rosterStudents.length);
     const yearLabel =
@@ -881,7 +1051,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   assessmentSelect.addEventListener("change", () => {
     selectedStudentIds.clear();
     hideBulkSendMessage();
-    renderRoster();
+    filterRoster();
   });
 
   function getReportTitle() {
@@ -912,6 +1082,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       sendSelectedButton.disabled = isBulkSending || count === 0;
       sendSelectedButton.innerHTML = `<i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send selected (${count})`;
     }
+    syncRosterAnalytics();
   }
 
   function renderRoster() {
@@ -938,16 +1109,33 @@ document.addEventListener("DOMContentLoaded", async () => {
           ? "checked"
           : "";
         const disabled = isBulkSending ? "disabled" : "";
+        const safePhotoUrl = getSafeReportCardPhotoUrl(
+          student.student_photo_snapshot,
+        );
+        const avatarHtml = safePhotoUrl
+          ? `<img class="rc-avatar" src="${escapeHTML(safePhotoUrl)}" alt="" />`
+          : `<span class="rc-avatar-fallback" aria-hidden="true">${escapeHTML(getReportCardStudentInitials(name))}</span>`;
         return `<tr>
         <td class="select-col">
           <input type="checkbox" data-select-student="${escapeHTML(student.student_id)}" aria-label="Select ${escapeHTML(name)}" ${checked} ${disabled} />
         </td>
-        <td><span class="student-name">${escapeHTML(name)}</span></td>
-        <td>${escapeHTML(code)}</td>
-        <td>${escapeHTML(student.classes?.name || "—")}</td>
+        <td>
+          <div class="rc-person-cell">
+            ${avatarHtml}
+            <span class="student-name">${escapeHTML(name)}</span>
+          </div>
+        </td>
+        <td><span class="rc-id-pill">${escapeHTML(code)}</span></td>
+        <td><span class="rc-class-pill">${escapeHTML(student.classes?.name || "—")}</span></td>
         <td><span class="status-pill">${escapeHTML(status)}</span></td>
         <td><span class="status-pill ${sentClass}">${escapeHTML(sentLabel)}</span></td>
-        <td><button class="row-button" type="button" data-report-student="${escapeHTML(student.student_id)}"><i class="fa-solid fa-eye"></i> Preview</button> <button class="row-button" type="button" data-report-student="${escapeHTML(student.student_id)}" data-print="true"><i class="fa-solid fa-print"></i> ${actionLabel}</button> <button class="row-button" type="button" data-report-history="${escapeHTML(student.student_id)}"><i class="fa-solid fa-clock-rotate-left"></i> Sent reports</button></td>
+        <td>
+          <div class="rc-row-actions">
+            <button class="row-button" type="button" data-report-student="${escapeHTML(student.student_id)}"><i class="fa-solid fa-eye"></i> Preview</button>
+            <button class="row-button" type="button" data-report-student="${escapeHTML(student.student_id)}" data-print="true"><i class="fa-solid fa-print"></i> ${actionLabel}</button>
+            <button class="row-button" type="button" data-report-history="${escapeHTML(student.student_id)}"><i class="fa-solid fa-clock-rotate-left"></i> Sent reports</button>
+          </div>
+        </td>
       </tr>`;
       })
       .join("");

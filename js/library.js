@@ -179,6 +179,29 @@ window.addEventListener("click", (e) => {
   }
 });
 
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const deleteModal = document.getElementById("deleteLibraryBookModal");
+  if (deleteModal && deleteModal.style.display === "flex") {
+    closeLibraryBookDeleteModal();
+    return;
+  }
+  if (addBorrowModal && addBorrowModal.style.display === "flex") {
+    addBorrowModal.style.display = "none";
+    return;
+  }
+  if (returnBorrowModal && returnBorrowModal.style.display === "flex") {
+    returnBorrowModal.style.display = "none";
+    return;
+  }
+  [editBookModal, viewBookModal, bookModal].forEach((modal) => {
+    if (modal && modal.style.display === "flex") {
+      modal.style.display = "none";
+      if (typeof unLockBodyScroll === "function") unLockBodyScroll();
+    }
+  });
+});
+
 function compressImageToBlob(file, maxWidth = 800, quality = 0.7) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -474,6 +497,120 @@ function matchesLibraryBookFilters(book, query = "", department = "", status = "
   );
 }
 
+function summarizeLibraryRows(rows = []) {
+  let titles = 0;
+  let activeTitles = 0;
+  let totalCopies = 0;
+  let availableCopies = 0;
+  let borrowedCopies = 0;
+
+  for (const item of rows) {
+    titles += 1;
+    const status = String(
+      item?.dataset?.status ?? item?.status ?? "inactive",
+    )
+      .trim()
+      .toLowerCase();
+    if (status === "active") activeTitles += 1;
+
+    const total = Number(
+      item?.dataset?.totalCopies ?? item?.total_copies ?? 0,
+    );
+    const avail = Number(
+      item?.dataset?.availableCopies ?? item?.available_copies ?? 0,
+    );
+    const borrowed = Number(
+      item?.dataset?.borrowedCopies ??
+        Math.max(
+          0,
+          (Number.isFinite(total) ? total : 0) -
+            (Number.isFinite(avail) ? avail : 0),
+        ),
+    );
+    if (Number.isFinite(total)) totalCopies += Math.max(0, total);
+    if (Number.isFinite(avail)) availableCopies += Math.max(0, avail);
+    if (Number.isFinite(borrowed)) borrowedCopies += Math.max(0, borrowed);
+  }
+
+  return {
+    titles,
+    activeTitles,
+    totalCopies,
+    availableCopies,
+    borrowedCopies,
+  };
+}
+
+function syncLibraryClearFiltersButton() {
+  const clearBtn = document.getElementById("clearLibraryFiltersBtn");
+  if (!clearBtn) return;
+  const query = String(
+    document.getElementById("libraryBookSearch")?.value || "",
+  ).trim();
+  const department =
+    document.getElementById("libraryDepartmentFilter")?.value || "";
+  const status = document.getElementById("libraryStatusFilter")?.value || "";
+  clearBtn.hidden = !(query || department || status);
+}
+
+function updateLibrarySummaryKpis(visibleRows = null) {
+  const tableBody = document.getElementById("booksTableBody");
+  const allRows = tableBody
+    ? Array.from(tableBody.querySelectorAll("tr[data-library-book-row]"))
+    : [];
+  const activeRows =
+    Array.isArray(visibleRows)
+      ? visibleRows
+      : allRows.filter((row) => !row.hidden);
+  const summary = summarizeLibraryRows(activeRows);
+
+  const titlesEl = document.getElementById("libKpiTitles");
+  const titlesSubEl = document.getElementById("libKpiTitlesSub");
+  const activeEl = document.getElementById("libKpiActive");
+  const availableEl = document.getElementById("libKpiAvailable");
+  const copiesSubEl = document.getElementById("libKpiCopiesSub");
+  const borrowedEl = document.getElementById("libKpiBorrowed");
+  const scopeChip = document.getElementById("libraryScopeChip");
+  const footerSummary = document.getElementById("libraryTableSummary");
+
+  if (titlesEl) titlesEl.textContent = String(summary.titles);
+  if (titlesSubEl) {
+    titlesSubEl.textContent = libraryBooksHasMore
+      ? `${allRows.length} loaded · more available`
+      : "Matching titles in view";
+  }
+  if (activeEl) activeEl.textContent = String(summary.activeTitles);
+  if (availableEl) availableEl.textContent = String(summary.availableCopies);
+  if (copiesSubEl) {
+    copiesSubEl.textContent = `${summary.totalCopies} total copies in view`;
+  }
+  if (borrowedEl) borrowedEl.textContent = String(summary.borrowedCopies);
+
+  const department =
+    document.getElementById("libraryDepartmentFilter")?.value || "";
+  if (scopeChip) {
+    if (department) {
+      scopeChip.textContent = `${department} · ${summary.titles} titles`;
+      scopeChip.hidden = false;
+    } else if (allRows.length > 0) {
+      scopeChip.textContent = `${allRows.length} catalog titles`;
+      scopeChip.hidden = false;
+    } else {
+      scopeChip.hidden = true;
+    }
+  }
+
+  if (footerSummary) {
+    const noun = summary.titles === 1 ? "book" : "books";
+    footerSummary.textContent =
+      allRows.length > summary.titles
+        ? `Showing ${summary.titles} matching ${noun} (${allRows.length} loaded)`
+        : libraryBooksHasMore
+          ? `Showing ${summary.titles} ${noun} (more available)`
+          : `Showing ${summary.titles} ${noun}`;
+  }
+}
+
 function applyLibraryBookFilters() {
   const tableBody = document.getElementById("booksTableBody");
   if (!tableBody) return;
@@ -493,7 +630,7 @@ function applyLibraryBookFilters() {
     tableBody.querySelectorAll("tr[data-library-book-row]"),
   );
 
-  let visibleCount = 0;
+  const visibleRows = [];
   rows.forEach((row) => {
     const isVisible = matchesLibraryBookFilters(
       {
@@ -506,11 +643,14 @@ function applyLibraryBookFilters() {
       status,
     );
     row.hidden = !isVisible;
-    if (isVisible) visibleCount += 1;
+    if (isVisible) visibleRows.push(row);
   });
 
+  syncLibraryClearFiltersButton();
+  updateLibrarySummaryKpis(visibleRows);
+
   let noMatchesRow = document.getElementById("libraryNoMatchesRow");
-  if (rows.length > 0 && visibleCount === 0) {
+  if (rows.length > 0 && visibleRows.length === 0) {
     if (!noMatchesRow) {
       noMatchesRow = document.createElement("tr");
       noMatchesRow.id = "libraryNoMatchesRow";
@@ -533,6 +673,17 @@ document
 document
   .getElementById("libraryStatusFilter")
   ?.addEventListener("change", applyLibraryBookFilters);
+document
+  .getElementById("clearLibraryFiltersBtn")
+  ?.addEventListener("click", () => {
+    const searchEl = document.getElementById("libraryBookSearch");
+    const deptEl = document.getElementById("libraryDepartmentFilter");
+    const statusEl = document.getElementById("libraryStatusFilter");
+    if (searchEl) searchEl.value = "";
+    if (deptEl) deptEl.value = "";
+    if (statusEl) statusEl.value = "";
+    applyLibraryBookFilters();
+  });
 
 const LIBRARY_BOOKS_PAGE_SIZE = 30;
 let libraryBooksOffset = 0;
@@ -635,6 +786,8 @@ async function loadBooksTable(options = {}) {
         borrowings: [],
         hasMore: false,
       });
+      syncLibraryClearFiltersButton();
+      updateLibrarySummaryKpis([]);
       tableBody.innerHTML = `
         <tr>
           <td colspan="9" style="text-align: center; padding: 20px; color: #666;">
@@ -781,6 +934,8 @@ function createLibraryBookRow(book, activeBorrowedCount = 0) {
   const row = document.createElement("tr");
   const departmentName = book.departments?.name || "-";
   const totalCopies = Number(book.total_copies) || 0;
+  const borrowedCopies = Math.max(0, Number(activeBorrowedCount) || 0);
+  const availableCopies = Math.max(0, totalCopies - borrowedCopies);
   const bookStatus =
     String(book.status || "inactive").toLowerCase() === "active"
       ? "active"
@@ -788,6 +943,9 @@ function createLibraryBookRow(book, activeBorrowedCount = 0) {
 
   row.dataset.libraryBookRow = "true";
   row.dataset.bookId = book.id;
+  row.dataset.totalCopies = String(totalCopies);
+  row.dataset.availableCopies = String(availableCopies);
+  row.dataset.borrowedCopies = String(borrowedCopies);
   row.dataset.search = [
     book.book_code,
     book.title,
@@ -803,12 +961,12 @@ function createLibraryBookRow(book, activeBorrowedCount = 0) {
   row.dataset.status = bookStatus;
   row.innerHTML = `
     <td><img src="${escapeHtml(book.cover_image_url || "https://cdn-icons-png.flaticon.com/512/29/29302.png")}" alt="Book Cover" class="book-photo" data-fallback-src="https://cdn-icons-png.flaticon.com/512/149/149071.png" /></td>
-    <td>${escapeHtml(book.book_code)}</td>
+    <td><span class="library-code-pill">${escapeHtml(book.book_code)}</span></td>
     <td>${escapeHtml(book.title)}</td>
     <td>${escapeHtml(book.author)}</td>
-    <td>${escapeHtml(departmentName)}</td>
+    <td><span class="library-dept-pill">${escapeHtml(departmentName)}</span></td>
     <td>${totalCopies}</td>
-    <td>${Math.max(0, totalCopies - activeBorrowedCount)}</td>
+    <td><span class="lib-avail-badge ${availableCopies > 0 ? "lib-avail-badge--ok" : "lib-avail-badge--empty"}">${availableCopies}</span></td>
     <td><span class="books-status-${bookStatus}">${escapeHtml(book.status || "Inactive")}</span></td>
     <td>
       <button class="books-actions-btn edit" data-id="${escapeHtml(book.id)}"><i class="fa-solid fa-pen"></i></button>
@@ -1490,10 +1648,15 @@ async function refreshLibraryBookAfterBorrowChange(bookId) {
 
         const borrowedCount = count || 0;
         const totalCopies = Number(book.total_copies) || 0;
+        const availableCount = Math.max(0, totalCopies - borrowedCount);
+        row.dataset.totalCopies = String(totalCopies);
+        row.dataset.availableCopies = String(availableCount);
+        row.dataset.borrowedCopies = String(borrowedCount);
         const availableCell = row.cells[6];
         if (availableCell) {
-          availableCell.textContent = Math.max(0, totalCopies - borrowedCount);
+          availableCell.innerHTML = `<span class="lib-avail-badge ${availableCount > 0 ? "lib-avail-badge--ok" : "lib-avail-badge--empty"}">${availableCount}</span>`;
         }
+        updateLibrarySummaryKpis();
       })(),
     );
   }

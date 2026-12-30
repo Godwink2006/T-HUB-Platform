@@ -1,17 +1,131 @@
+function getSafeStudentReportPhotoUrl(url) {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? trimmed : "";
+  } catch {
+    return "";
+  }
+}
+
+function getStudentReportInitials(name = "") {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "ST";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function isStudentReportAccountInactive(rawStatus) {
+  if (
+    typeof window !== "undefined" &&
+    typeof window.isAccountExplicitlyInactive === "function"
+  ) {
+    return window.isAccountExplicitlyInactive(rawStatus);
+  }
+  return String(rawStatus || "").trim().toLowerCase() === "inactive";
+}
+
+function filterStudentReportRows(students = [], filters = {}) {
+  const normalizedFilters =
+    typeof filters === "string" ? { query: filters } : filters || {};
+  const query = String(normalizedFilters.query || "").trim().toLowerCase();
+  const statusFilter = String(normalizedFilters.status || "").trim().toLowerCase();
+
+  return (Array.isArray(students) ? students : []).filter((item) => {
+    const isInactive = isStudentReportAccountInactive(item?.profiles?.status);
+    if (statusFilter === "active" && isInactive) return false;
+    if (statusFilter === "inactive" && !isInactive) return false;
+
+    if (!query) return true;
+
+    const searchable = [
+      item?.student_id,
+      item?.profiles?.full_name,
+      item?.gender,
+      item?.classes?.name,
+      item?.academic_years?.year_label,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return searchable.includes(query);
+  });
+}
+
+function summarizeStudentReportRows(students = []) {
+  const rows = Array.isArray(students) ? students : [];
+  const totalStudents = rows.length;
+  let maleCount = 0;
+  let femaleCount = 0;
+  let activeCount = 0;
+  let inactiveCount = 0;
+  const distinctClasses = new Set();
+
+  rows.forEach((s) => {
+    const g = String(s?.gender || "").trim().toLowerCase();
+    if (g === "male") maleCount++;
+    else if (g === "female") femaleCount++;
+
+    if (isStudentReportAccountInactive(s?.profiles?.status)) {
+      inactiveCount++;
+    } else {
+      activeCount++;
+    }
+
+    const classKey = s?.class_id || s?.classes?.id || s?.classes?.name;
+    if (classKey) distinctClasses.add(String(classKey));
+  });
+
+  const activeRate = totalStudents > 0 ? Math.round((activeCount / totalStudents) * 100) : 0;
+
+  return {
+    totalStudents,
+    maleCount,
+    femaleCount,
+    activeCount,
+    inactiveCount,
+    activeRate,
+    distinctClassCount: distinctClasses.size,
+  };
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const authCtx = await ReportsCommon.initAuth();
   if (!authCtx) return;
 
   const client = window.supabaseClient || supabaseClient;
 
+  const searchInput = document.getElementById("studentSearchInput");
   const filterYear = document.getElementById("filterYear");
   const filterClass = document.getElementById("filterClass");
   const filterGender = document.getElementById("filterGender");
+  const filterStatus = document.getElementById("filterStatus");
+  const clearFiltersBtn = document.getElementById("clearStudentReportFiltersBtn");
+  const scopeChip = document.getElementById("srScopeChip");
+
+  const kpiTotalEl = document.getElementById("srKpiTotal");
+  const kpiStatusSubEl = document.getElementById("srKpiStatusSub");
+  const kpiGenderSplitEl = document.getElementById("srKpiGenderSplit");
+  const kpiGenderSubEl = document.getElementById("srKpiGenderSub");
+  const kpiActiveEl = document.getElementById("srKpiActive");
+  const kpiActiveSubEl = document.getElementById("srKpiActiveSub");
+  const kpiClassesEl = document.getElementById("srKpiClasses");
+  const kpiClassesSubEl = document.getElementById("srKpiClassesSub");
+
   const summaryBody = document.getElementById("studentSummaryBody");
   const detailBody = document.getElementById("studentDetailBody");
   const detailCount = document.getElementById("detailRecordCount");
+  const detailFooter = document.getElementById("studentDetailSummaryFooter");
 
   let allStudentsData = [];
+  let visibleStudentsData = [];
+  let cachedSchoolProfile = null;
 
   const lookups = await ReportsCommon.getLookups();
   ReportsCommon.populateSelect(filterYear, lookups.academicYears, {
@@ -25,13 +139,108 @@ document.addEventListener("DOMContentLoaded", async () => {
     labelKey: "name",
   });
 
+  if (typeof window.bindPageRefreshButton === "function") {
+    window.bindPageRefreshButton("refreshStudentReportsBtn", async () => {
+      cachedSchoolProfile = null;
+      await fetchAndRenderData();
+    });
+  }
+
   [filterYear, filterClass, filterGender].forEach((el) => {
     if (el) el.addEventListener("change", fetchAndRenderData);
   });
 
+  if (searchInput) {
+    searchInput.addEventListener("input", applyLocalFiltersAndRender);
+  }
+  if (filterStatus) {
+    filterStatus.addEventListener("change", applyLocalFiltersAndRender);
+  }
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", async () => {
+      if (searchInput) searchInput.value = "";
+      if (filterYear) filterYear.value = "";
+      if (filterClass) filterClass.value = "";
+      if (filterGender) filterGender.value = "";
+      if (filterStatus) filterStatus.value = "";
+      await fetchAndRenderData();
+    });
+  }
+
   await fetchAndRenderData();
 
+  function syncClearButton() {
+    if (!clearFiltersBtn) return;
+    const hasFilter = Boolean(
+      searchInput?.value.trim() ||
+        filterYear?.value ||
+        filterClass?.value ||
+        filterGender?.value ||
+        filterStatus?.value,
+    );
+    clearFiltersBtn.hidden = !hasFilter;
+  }
+
+  function updateScopeAndMeta(visibleStudents) {
+    const yearLabel = filterYear?.value
+      ? filterYear.selectedOptions?.[0]?.text || "Selected Year"
+      : "All Years";
+    const classLabel = filterClass?.value
+      ? filterClass.selectedOptions?.[0]?.text || "Selected Class"
+      : "All Classes";
+    if (scopeChip) {
+      scopeChip.textContent = `${yearLabel} · ${classLabel}`;
+    }
+
+    const summary = summarizeStudentReportRows(visibleStudents);
+    if (kpiTotalEl) {
+      kpiTotalEl.textContent = ReportsCommon.formatNumber(summary.totalStudents);
+    }
+    if (kpiStatusSubEl) {
+      kpiStatusSubEl.textContent = `${ReportsCommon.formatNumber(summary.activeCount)} active · ${ReportsCommon.formatNumber(summary.inactiveCount)} inactive`;
+    }
+    if (kpiGenderSplitEl) {
+      kpiGenderSplitEl.textContent = `${ReportsCommon.formatNumber(summary.maleCount)} / ${ReportsCommon.formatNumber(summary.femaleCount)}`;
+    }
+    if (kpiGenderSubEl) {
+      kpiGenderSubEl.textContent = `${ReportsCommon.formatNumber(summary.maleCount)} male · ${ReportsCommon.formatNumber(summary.femaleCount)} female`;
+    }
+    if (kpiActiveEl) {
+      kpiActiveEl.textContent = ReportsCommon.formatNumber(summary.activeCount);
+    }
+    if (kpiActiveSubEl) {
+      kpiActiveSubEl.textContent = `${summary.activeRate}% of visible students`;
+    }
+    if (kpiClassesEl) {
+      kpiClassesEl.textContent = ReportsCommon.formatNumber(summary.distinctClassCount);
+    }
+    if (kpiClassesSubEl) {
+      kpiClassesSubEl.textContent = filterClass?.value
+        ? `Filtered to ${classLabel}`
+        : "Across current directory filter";
+    }
+
+    if (detailFooter) {
+      detailFooter.textContent = `Showing ${ReportsCommon.formatNumber(summary.totalStudents)} ${summary.totalStudents === 1 ? "student" : "students"} (${ReportsCommon.formatNumber(summary.maleCount)} male, ${ReportsCommon.formatNumber(summary.femaleCount)} female · ${ReportsCommon.formatNumber(summary.activeCount)} active, ${ReportsCommon.formatNumber(summary.inactiveCount)} inactive).`;
+    }
+  }
+
+  function applyLocalFiltersAndRender() {
+    syncClearButton();
+    visibleStudentsData = filterStudentReportRows(allStudentsData, {
+      query: searchInput?.value || "",
+      status: filterStatus?.value || "",
+    });
+    updateScopeAndMeta(visibleStudentsData);
+    renderSummary(visibleStudentsData);
+    renderDetails(visibleStudentsData);
+    if (cachedSchoolProfile) {
+      renderPrintSheet(cachedSchoolProfile);
+    }
+  }
+
   async function fetchAndRenderData() {
+    syncClearButton();
     ReportsCommon.renderLoading(
       summaryBody,
       6,
@@ -79,10 +288,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (error) throw error;
 
       allStudentsData = students || [];
-      renderSummary(allStudentsData);
-      renderDetails(allStudentsData);
+      applyLocalFiltersAndRender();
     } catch (err) {
       console.error("Error fetching student reports:", err);
+      allStudentsData = [];
+      visibleStudentsData = [];
+      updateScopeAndMeta([]);
       if (summaryBody) {
         summaryBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load student statistics.</td></tr>`;
       }
@@ -94,6 +305,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderSummary(students) {
     if (!summaryBody) return;
+
+    const summary = summarizeStudentReportRows(students);
 
     if (!students || students.length === 0) {
       summaryBody.innerHTML = `
@@ -116,32 +329,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    const totalStudents = students.length;
-    let maleCount = 0;
-    let femaleCount = 0;
-    let activeCount = 0;
-    let inactiveCount = 0;
-
-    students.forEach((s) => {
-      const g = (s.gender || "").toLowerCase();
-      if (g === "male") maleCount++;
-      else if (g === "female") femaleCount++;
-
-      const isInactive =
-        typeof window.isAccountExplicitlyInactive === "function"
-          ? window.isAccountExplicitlyInactive(s.profiles?.status)
-          : String(s.profiles?.status || "").trim().toLowerCase() === "inactive";
-      if (isInactive) inactiveCount++;
-      else activeCount++;
-    });
-
     summaryBody.innerHTML = `
       <tr>
-        <td><strong>${ReportsCommon.formatNumber(totalStudents)}</strong></td>
-        <td>${ReportsCommon.formatNumber(maleCount)}</td>
-        <td>${ReportsCommon.formatNumber(femaleCount)}</td>
-        <td><span style="color: #16a34a; font-weight: 600;">${ReportsCommon.formatNumber(activeCount)}</span></td>
-        <td><span style="color: #dc2626; font-weight: 600;">${ReportsCommon.formatNumber(inactiveCount)}</span></td>
+        <td><strong>${ReportsCommon.formatNumber(summary.totalStudents)}</strong></td>
+        <td>${ReportsCommon.formatNumber(summary.maleCount)}</td>
+        <td>${ReportsCommon.formatNumber(summary.femaleCount)}</td>
+        <td><span style="color: #16a34a; font-weight: 600;">${ReportsCommon.formatNumber(summary.activeCount)}</span></td>
+        <td><span style="color: #dc2626; font-weight: 600;">${ReportsCommon.formatNumber(summary.inactiveCount)}</span></td>
         <td>
           <button type="button" class="students-report-actions-btn btn-print" title="Print Report" data-report-fn="printStudentReport">
             <i class="fa-solid fa-print"></i> Print
@@ -161,7 +355,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!detailBody) return;
 
     if (detailCount) {
-      detailCount.textContent = `${students.length} ${students.length === 1 ? "student" : "students"}`;
+      detailCount.textContent = `${ReportsCommon.formatNumber(students.length)} ${students.length === 1 ? "student" : "students"}`;
     }
 
     if (!students || students.length === 0) {
@@ -173,29 +367,45 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+    const esc = ReportsCommon.escapeHTML;
+
     detailBody.innerHTML = students
       .map((item) => {
         const studentCode = item.student_id || "N/A";
         const studentName = item.profiles?.full_name || "Unknown Student";
         const gender = item.gender || "N/A";
+        const normalizedGender = String(gender).trim().toLowerCase();
+        const genderClass =
+          normalizedGender === "male"
+            ? " sr-gender-pill--male"
+            : normalizedGender === "female"
+              ? " sr-gender-pill--female"
+              : "";
         const className = item.classes?.name || "N/A";
         const yearLabel = item.academic_years?.year_label || "N/A";
         const rawStatus = String(item.profiles?.status || "active").trim();
-        const isInactive =
-          typeof window.isAccountExplicitlyInactive === "function"
-            ? window.isAccountExplicitlyInactive(rawStatus)
-            : rawStatus.toLowerCase() === "inactive";
+        const isInactive = isStudentReportAccountInactive(rawStatus);
         const statusBadge = isInactive
-          ? `<span class="result-badge fail">${ReportsCommon.escapeHTML(rawStatus || "Inactive")}</span>`
-          : `<span class="result-badge pass">${ReportsCommon.escapeHTML(rawStatus || "Active")}</span>`;
+          ? `<span class="result-badge fail">${esc(rawStatus || "Inactive")}</span>`
+          : `<span class="result-badge pass">${esc(rawStatus || "Active")}</span>`;
+
+        const safePhotoUrl = getSafeStudentReportPhotoUrl(item.profiles?.photo_url);
+        const avatarHtml = safePhotoUrl
+          ? `<img class="sr-avatar" src="${esc(safePhotoUrl)}" alt="" />`
+          : `<span class="sr-avatar-fallback" aria-hidden="true">${esc(getStudentReportInitials(studentName))}</span>`;
 
         return `
           <tr>
-            <td><code>${ReportsCommon.escapeHTML(studentCode)}</code></td>
-            <td><strong>${ReportsCommon.escapeHTML(studentName)}</strong></td>
-            <td style="text-transform: capitalize;">${ReportsCommon.escapeHTML(gender)}</td>
-            <td>${ReportsCommon.escapeHTML(className)}</td>
-            <td>${ReportsCommon.escapeHTML(yearLabel)}</td>
+            <td><span class="sr-id-pill">${esc(studentCode)}</span></td>
+            <td>
+              <div class="sr-person-cell">
+                ${avatarHtml}
+                <strong class="sr-person-name">${esc(studentName)}</strong>
+              </div>
+            </td>
+            <td><span class="sr-gender-pill${genderClass}">${esc(gender)}</span></td>
+            <td><span class="sr-class-pill">${esc(className)}</span></td>
+            <td><span class="sr-year-pill">${esc(yearLabel)}</span></td>
             <td>${statusBadge}</td>
           </tr>
         `;
@@ -203,7 +413,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       .join("");
   }
 
-  let cachedSchoolProfile = null;
   async function getSchoolProfileForPrint() {
     if (cachedSchoolProfile) return cachedSchoolProfile;
     const schoolId = authCtx?.schoolId || authCtx?.profile?.school_id;
@@ -215,9 +424,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       const { data, error } = await query.maybeSingle();
       if (!error && data) {
         cachedSchoolProfile = data;
-        if (data.logo_url) {
+        const safeLogoUrl = getSafeStudentReportPhotoUrl(data.logo_url);
+        if (safeLogoUrl) {
           const preload = new Image();
-          preload.src = data.logo_url;
+          preload.src = safeLogoUrl;
         }
         return data;
       }
@@ -255,8 +465,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const schoolAddress = [school.address, school.city, school.country]
       .filter(Boolean)
       .join(", ");
-    const logoHtml = school.logo_url
-      ? `<img class="sp-logo" src="${esc(school.logo_url)}" alt="${esc(schoolName)} logo" />`
+    const safeLogoUrl = getSafeStudentReportPhotoUrl(school.logo_url);
+    const logoHtml = safeLogoUrl
+      ? `<img class="sp-logo" src="${esc(safeLogoUrl)}" alt="${esc(schoolName)} logo" />`
       : "";
 
     const yearLabel = filterYear?.selectedOptions?.[0]?.text || "All Academic Years";
@@ -270,34 +481,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       minute: "2-digit",
     });
 
-    const totalStudents = allStudentsData.length;
-    let maleCount = 0;
-    let femaleCount = 0;
-    let activeCount = 0;
-    let inactiveCount = 0;
-
-    allStudentsData.forEach((s) => {
-      const g = (s.gender || "").toLowerCase();
-      if (g === "male") maleCount++;
-      else if (g === "female") femaleCount++;
-
-      const isInactive =
-        typeof window.isAccountExplicitlyInactive === "function"
-          ? window.isAccountExplicitlyInactive(s.profiles?.status)
-          : String(s.profiles?.status || "").trim().toLowerCase() === "inactive";
-      if (isInactive) inactiveCount++;
-      else activeCount++;
-    });
+    const summary = summarizeStudentReportRows(visibleStudentsData);
 
     const detailRowsHtml =
-      allStudentsData.length > 0
-        ? allStudentsData
+      visibleStudentsData.length > 0
+        ? visibleStudentsData
             .map((item) => {
               const rawStatus = String(item.profiles?.status || "active").trim();
-              const isInactive =
-                typeof window.isAccountExplicitlyInactive === "function"
-                  ? window.isAccountExplicitlyInactive(rawStatus)
-                  : rawStatus.toLowerCase() === "inactive";
+              const isInactive = isStudentReportAccountInactive(rawStatus);
               const statusClass = isInactive ? "inactive" : "active";
               const statusLabel = rawStatus || (isInactive ? "Inactive" : "Active");
               return `
@@ -346,7 +537,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
         <div class="sp-meta-card">
           <span class="sp-meta-label">Total Records</span>
-          <span class="sp-meta-value">${ReportsCommon.formatNumber(totalStudents)}</span>
+          <span class="sp-meta-value">${ReportsCommon.formatNumber(summary.totalStudents)}</span>
         </div>
       </section>
 
@@ -355,23 +546,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="sp-kpi-grid">
           <div class="sp-kpi-card is-total">
             <span class="sp-kpi-label">Total Students</span>
-            <span class="sp-kpi-value">${ReportsCommon.formatNumber(totalStudents)}</span>
+            <span class="sp-kpi-value">${ReportsCommon.formatNumber(summary.totalStudents)}</span>
           </div>
           <div class="sp-kpi-card is-male">
             <span class="sp-kpi-label">Male</span>
-            <span class="sp-kpi-value">${ReportsCommon.formatNumber(maleCount)}</span>
+            <span class="sp-kpi-value">${ReportsCommon.formatNumber(summary.maleCount)}</span>
           </div>
           <div class="sp-kpi-card is-female">
             <span class="sp-kpi-label">Female</span>
-            <span class="sp-kpi-value">${ReportsCommon.formatNumber(femaleCount)}</span>
+            <span class="sp-kpi-value">${ReportsCommon.formatNumber(summary.femaleCount)}</span>
           </div>
           <div class="sp-kpi-card is-active">
             <span class="sp-kpi-label">Active</span>
-            <span class="sp-kpi-value">${ReportsCommon.formatNumber(activeCount)}</span>
+            <span class="sp-kpi-value">${ReportsCommon.formatNumber(summary.activeCount)}</span>
           </div>
           <div class="sp-kpi-card is-inactive">
             <span class="sp-kpi-label">Inactive</span>
-            <span class="sp-kpi-value">${ReportsCommon.formatNumber(inactiveCount)}</span>
+            <span class="sp-kpi-value">${ReportsCommon.formatNumber(summary.inactiveCount)}</span>
           </div>
         </div>
       </section>
@@ -434,7 +625,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Status",
     ];
 
-    const rows = allStudentsData.map((s) => [
+    const rows = visibleStudentsData.map((s) => [
       s.student_id || "N/A",
       s.profiles?.full_name || "Unknown",
       s.gender || "N/A",

@@ -1,6 +1,7 @@
 const DEFAULT_AVATAR =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' width='128' height='128'><circle cx='64' cy='64' r='64' fill='%23E4E6EB'/><circle cx='64' cy='46' r='22' fill='%23B0B3B8'/><path d='M24 112c0-22 18-40 40-40s40 18 40 40' fill='%23B0B3B8'/></svg>";
 let cachedDepartments = [];
+let teachersSchoolId = null;
 
 function teacherErrorMessage(error, action = "load") {
   const code = String(error?.code || error?.name || "").toLowerCase();
@@ -81,129 +82,291 @@ function showTeacherError(error, action = "load") {
   return message;
 }
 
-function filterTeachersTable() {
-  const searchQuery =
-    document.getElementById("teacherSearchInput")?.value.trim().toLowerCase() ||
+function getTeacherDepartmentInfo(teacher) {
+  let deptObj = teacher?.departments;
+  if (Array.isArray(deptObj)) deptObj = deptObj[0] || null;
+  const id = teacher?.department_id ?? deptObj?.id ?? "";
+  const name = String(deptObj?.name || teacher?.department || "").trim();
+  return {
+    id: id !== null && id !== undefined ? String(id) : "",
+    name,
+  };
+}
+
+function filterTeachersList(teachers, filters = {}) {
+  const searchVal =
+    filters.query ??
+    (typeof document !== "undefined"
+      ? document.getElementById("teacherSearchInput")?.value
+      : "") ??
     "";
-  const selectedDepartment =
-    document.getElementById("teacherDepartmentFilter")?.value || "";
-  const selectedStatus =
-    document.getElementById("teacherStatusFilter")?.value?.toLowerCase() || "";
+  const searchQuery = String(searchVal).trim().toLowerCase();
 
-  const tbody = document.querySelector(".teachers-table-card tbody");
-  if (!tbody) return;
+  const deptVal =
+    filters.departmentId ??
+    (typeof document !== "undefined"
+      ? document.getElementById("teacherDepartmentFilter")?.value
+      : "") ??
+    "";
+  const selectedDepartment = String(deptVal).trim();
 
-  const filteredTeachers = currentTeachersList.filter((teacher) => {
-    const profile = teacher.profiles || {};
+  const genderVal =
+    filters.gender ??
+    (typeof document !== "undefined"
+      ? document.getElementById("teacherGenderFilter")?.value
+      : "") ??
+    "";
+  const selectedGender = String(genderVal).trim().toLowerCase();
 
-    let deptId = teacher.department_id || teacher.departments?.id;
-    if (Array.isArray(teacher.departments)) deptId = teacher.departments[0]?.id;
+  const statusVal =
+    filters.status ??
+    (typeof document !== "undefined"
+      ? document.getElementById("teacherStatusFilter")?.value
+      : "") ??
+    "";
+  const selectedStatus = String(statusVal).trim().toLowerCase();
+
+  return (teachers || []).filter((teacher) => {
+    const profile = teacher?.profiles || {};
+    const deptInfo = getTeacherDepartmentInfo(teacher);
 
     const matchesDept =
-      !selectedDepartment || String(deptId) === String(selectedDepartment);
+      !selectedDepartment || deptInfo.id === selectedDepartment;
 
-    const teacherStatus = (profile.status || "active").toLowerCase();
+    const teacherGender = String(teacher?.gender || "").trim().toLowerCase();
+    const matchesGender = !selectedGender || teacherGender === selectedGender;
+
+    const teacherStatus = String(profile.status || "active")
+      .trim()
+      .toLowerCase();
     const matchesStatus = !selectedStatus || teacherStatus === selectedStatus;
 
-    const staffId = (teacher.staff_id || "").toLowerCase();
-    const name = (profile.full_name || "").toLowerCase();
-    const email = (profile.email || "").toLowerCase();
+    const staffId = String(teacher?.staff_id || "").toLowerCase();
+    const name = String(profile.full_name || "").toLowerCase();
+    const email = String(profile.email || "").toLowerCase();
+    const deptName = deptInfo.name.toLowerCase();
+    const qualification = String(teacher?.qualification || "").toLowerCase();
 
     const matchesSearch =
       !searchQuery ||
       staffId.includes(searchQuery) ||
       name.includes(searchQuery) ||
-      email.includes(searchQuery);
+      email.includes(searchQuery) ||
+      deptName.includes(searchQuery) ||
+      qualification.includes(searchQuery);
 
-    return matchesDept && matchesStatus && matchesSearch;
+    return matchesDept && matchesGender && matchesStatus && matchesSearch;
+  });
+}
+
+function updateTeacherViewStats(filteredCount, totalLoadedCount, filters = {}) {
+  const clearBtn = document.getElementById("clearTeacherFiltersBtn");
+  if (clearBtn) {
+    clearBtn.hidden =
+      !filters.query &&
+      !filters.departmentId &&
+      !filters.gender &&
+      !filters.status;
+  }
+
+  const showingEl = document.getElementById("teaKpiShowing");
+  if (showingEl) showingEl.textContent = String(filteredCount);
+
+  const showingSubEl = document.getElementById("teaKpiShowingSub");
+  if (showingSubEl) {
+    showingSubEl.textContent =
+      filteredCount === totalLoadedCount
+        ? `of ${totalLoadedCount} loaded`
+        : `filtered from ${totalLoadedCount} loaded`;
+  }
+
+  const summaryEl = document.getElementById("teachersTableSummary");
+  if (summaryEl) {
+    summaryEl.textContent =
+      filteredCount === totalLoadedCount
+        ? `Showing ${filteredCount} loaded teacher${filteredCount === 1 ? "" : "s"}`
+        : `Showing ${filteredCount} of ${totalLoadedCount} loaded teachers`;
+  }
+}
+
+function filterTeachersTable() {
+  const searchQuery =
+    document.getElementById("teacherSearchInput")?.value.trim() || "";
+  const selectedDepartment =
+    document.getElementById("teacherDepartmentFilter")?.value || "";
+  const selectedGender =
+    document.getElementById("teacherGenderFilter")?.value || "";
+  const selectedStatus =
+    document.getElementById("teacherStatusFilter")?.value || "";
+
+  const tbody =
+    document.getElementById("teachersTableBody") ||
+    document.querySelector(".teachers-table-card tbody");
+  if (!tbody) return;
+
+  const filteredTeachers = filterTeachersList(currentTeachersList, {
+    query: searchQuery,
+    departmentId: selectedDepartment,
+    gender: selectedGender,
+    status: selectedStatus,
+  });
+
+  updateTeacherViewStats(filteredTeachers.length, currentTeachersList.length, {
+    query: searchQuery,
+    departmentId: selectedDepartment,
+    gender: selectedGender,
+    status: selectedStatus,
   });
 
   if (filteredTeachers.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No matching teachers found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 24px; color: #64748b;">No matching teachers found.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = filteredTeachers
-    .map((teacher) => {
-      const profile = teacher.profiles || {};
-      const photoUrl = profile.photo_url || DEFAULT_AVATAR;
-
-      return `
-      <tr>
-        <td>
-          <span class="app-person-cell">
-          <img
-            src="${escapeHTML(photoUrl)}"
-            class="teacher-photo"
-            alt="${escapeHTML(profile.full_name || "Teacher")}"
-            loading="lazy"
-            data-fallback-avatar="true"
-          />
-            <span class="app-person-meta">
-              <span>${escapeHTML(profile.full_name || "-")}</span>
-              <small class="app-person-id">Staff ID: ${escapeHTML(teacher.staff_id || "-")}</small>
-            </span>
-          </span>
-        </td>
-        <td>${escapeHTML(teacher.gender || "-")}</td>
-        <td>${escapeHTML(profile.email || "-")}</td>
-        <td>
-          <span class="teachers-status-${String(profile.status || "active").toLowerCase() === "inactive" ? "inactive" : "active"}">
-            ${escapeHTML(profile.status || "Active")}
-          </span>
-        </td>
-        <td>
-          <button class="teachers-actions-btn view" data-id="${escapeHTML(teacher.id)}"><i class="fa-solid fa-eye"></i></button>
-          <button class="teachers-actions-btn edit" data-id="${escapeHTML(teacher.id)}"><i class="fa-solid fa-pen"></i></button>
-        </td>
-      </tr>`;
-    })
-    .join("");
+  tbody.innerHTML = filteredTeachers.map(buildTeacherRowHtml).join("");
 }
 
-function setupTeacherToolbarFilters() {
+function populateTeacherDepartmentFilter() {
+  const departmentSelect = document.getElementById("teacherDepartmentFilter");
+  if (!departmentSelect) return;
+
+  const previousSelection = departmentSelect.value;
+  const uniqueDepartments = new Map();
+
+  cachedDepartments.forEach((dept) => {
+    if (dept?.id && dept?.name) {
+      uniqueDepartments.set(String(dept.id), String(dept.name).trim());
+    }
+  });
+
+  currentTeachersList.forEach((teacher) => {
+    const deptInfo = getTeacherDepartmentInfo(teacher);
+    if (deptInfo.id) {
+      uniqueDepartments.set(
+        deptInfo.id,
+        deptInfo.name || `Department ${deptInfo.id}`,
+      );
+    }
+  });
+
+  departmentSelect.innerHTML = "";
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "";
+  defaultOption.textContent = "All Departments";
+  departmentSelect.appendChild(defaultOption);
+
+  Array.from(uniqueDepartments.entries())
+    .sort(([, aName], [, bName]) => aName.localeCompare(bName))
+    .forEach(([deptId, deptName]) => {
+      const option = document.createElement("option");
+      option.value = deptId;
+      option.textContent = deptName;
+      departmentSelect.appendChild(option);
+    });
+
+  if (previousSelection && uniqueDepartments.has(previousSelection)) {
+    departmentSelect.value = previousSelection;
+  }
+}
+
+function bindTeacherToolbarListeners() {
   const searchInput = document.getElementById("teacherSearchInput");
   const departmentSelect = document.getElementById("teacherDepartmentFilter");
+  const genderSelect = document.getElementById("teacherGenderFilter");
   const statusSelect = document.getElementById("teacherStatusFilter");
+  const clearBtn = document.getElementById("clearTeacherFiltersBtn");
 
-  if (statusSelect) {
-    statusSelect.innerHTML = `
-      <option value="">All Status</option>
-      <option value="active">Active</option>
-      <option value="inactive">Inactive</option>
-    `;
+  if (searchInput && !searchInput.dataset.filterBound) {
+    searchInput.dataset.filterBound = "true";
+    searchInput.addEventListener("input", filterTeachersTable);
   }
-
-  if (departmentSelect) {
-    const uniqueDepartments = new Map();
-
-    currentTeachersList.forEach((teacher) => {
-      let deptObj = teacher.departments;
-      if (Array.isArray(deptObj)) deptObj = deptObj[0];
-
-      if (deptObj && deptObj.id && deptObj.name) {
-        uniqueDepartments.set(deptObj.id, deptObj.name);
-      } else if (teacher.department_id) {
-        uniqueDepartments.set(
-          teacher.department_id,
-          `Department ${teacher.department_id}`,
-        );
-      }
-    });
-
-    let optionsHtml = '<option value="">All Department</option>';
-    uniqueDepartments.forEach((deptName, deptId) => {
-      optionsHtml += `<option value="${deptId}">${deptName}</option>`;
-    });
-
-    departmentSelect.innerHTML = optionsHtml;
-  }
-
-  if (searchInput) searchInput.addEventListener("input", filterTeachersTable);
-  if (departmentSelect)
+  if (departmentSelect && !departmentSelect.dataset.filterBound) {
+    departmentSelect.dataset.filterBound = "true";
     departmentSelect.addEventListener("change", filterTeachersTable);
-  if (statusSelect)
+  }
+  if (genderSelect && !genderSelect.dataset.filterBound) {
+    genderSelect.dataset.filterBound = "true";
+    genderSelect.addEventListener("change", filterTeachersTable);
+  }
+  if (statusSelect && !statusSelect.dataset.filterBound) {
+    statusSelect.dataset.filterBound = "true";
     statusSelect.addEventListener("change", filterTeachersTable);
+  }
+  if (clearBtn && !clearBtn.dataset.filterBound) {
+    clearBtn.dataset.filterBound = "true";
+    clearBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (departmentSelect) departmentSelect.value = "";
+      if (genderSelect) genderSelect.value = "";
+      if (statusSelect) statusSelect.value = "";
+      filterTeachersTable();
+    });
+  }
+}
+
+async function resolveTeachersSchoolId() {
+  if (teachersSchoolId) return teachersSchoolId;
+  try {
+    const authContext = await window.getAuthContext?.();
+    teachersSchoolId = authContext?.profile?.school_id || null;
+  } catch (err) {
+    console.warn("Could not resolve teacher school ID:", err);
+  }
+  return teachersSchoolId;
+}
+
+async function loadTeacherKpis(schoolId = null) {
+  const totalEl = document.getElementById("teaKpiTotal");
+  const activeEl = document.getElementById("teaKpiActive");
+  const genderEl = document.getElementById("teaKpiGender");
+  if (!totalEl && !activeEl && !genderEl) return;
+
+  const targetSchoolId = schoolId || (await resolveTeachersSchoolId());
+  if (!targetSchoolId || typeof supabaseClient === "undefined") return;
+
+  try {
+    const [totalRes, activeRes, maleRes, femaleRes] = await Promise.all([
+      supabaseClient
+        .from("teachers")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", targetSchoolId),
+      supabaseClient
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", targetSchoolId)
+        .eq("role", "teacher")
+        .ilike("status", "active"),
+      supabaseClient
+        .from("teachers")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", targetSchoolId)
+        .ilike("gender", "male"),
+      supabaseClient
+        .from("teachers")
+        .select("id", { count: "exact", head: true })
+        .eq("school_id", targetSchoolId)
+        .ilike("gender", "female"),
+    ]);
+
+    const total = totalRes.error ? null : (totalRes.count ?? 0);
+    const active = activeRes.error ? null : (activeRes.count ?? 0);
+    const males = maleRes.error ? null : (maleRes.count ?? 0);
+    const females = femaleRes.error ? null : (femaleRes.count ?? 0);
+
+    if (totalEl && total !== null) totalEl.textContent = total.toLocaleString();
+    if (activeEl && active !== null) {
+      activeEl.textContent = active.toLocaleString();
+      const activeSub = document.getElementById("teaKpiActiveSub");
+      if (activeSub && total !== null) {
+        activeSub.textContent = `${Math.max(0, total - active).toLocaleString()} inactive`;
+      }
+    }
+    if (genderEl && males !== null && females !== null) {
+      genderEl.textContent = `${males.toLocaleString()} / ${females.toLocaleString()}`;
+    }
+  } catch (err) {
+    console.warn("Could not load teacher summary KPIs:", err);
+  }
 }
 
 async function loadDepartmentDropdown(
@@ -262,7 +425,9 @@ document.addEventListener("DOMContentLoaded", () => {
   if (addTeacherBtn) {
     addTeacherBtn.addEventListener("click", () => {
       loadDepartmentDropdown();
-      teacherForm.reset();
+      resetTeacherForm();
+      const photoFileNameEl = document.getElementById("teacherPhotoFileName");
+      if (photoFileNameEl) photoFileNameEl.textContent = "No file chosen";
       teacherModal.style.display = "flex";
       lockBodyScroll();
     });
@@ -390,7 +555,7 @@ document.addEventListener("DOMContentLoaded", () => {
         teacherForm.reset();
         hideAddModal();
         await window.invalidateSupabaseReadCache?.();
-        await loadTeachers();
+        await Promise.all([loadTeacherKpis(), loadTeachers()]);
       } catch (err) {
         showTeacherError(err, "create");
       } finally {
@@ -444,9 +609,26 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (teacherModal?.style.display === "flex") hideAddModal();
+    if (editTeacherModal?.style.display === "flex") hideEditModal();
+    if (viewTeacherModal?.style.display === "flex") hideViewModal();
+  });
+
+  bindTeacherToolbarListeners();
+  window.bindPageRefreshButton?.("refreshTeachersBtn", async () => {
+    await Promise.all([
+      loadDepartmentDropdown("teacherDepartment", true),
+      loadTeacherKpis(),
+      loadTeachers(),
+    ]);
+    populateTeacherDepartmentFilter();
+  });
+
+  resolveTeachersSchoolId().then((schoolId) => loadTeacherKpis(schoolId));
+  loadDepartmentDropdown().then(() => populateTeacherDepartmentFilter());
   loadTeachers();
-  loadDepartmentDropdown();
-  setupTeacherToolbarFilters();
 });
 
 function openViewModal(teacher) {
@@ -484,7 +666,7 @@ function openViewModal(teacher) {
   document.getElementById("viewTeacherDob").textContent =
     teacher.date_of_birth || "-";
   document.getElementById("viewTeacherDepartment").textContent =
-    teacher.departments?.name || teacher.department || "-";
+    getTeacherDepartmentInfo(teacher).name || "-";
   document.getElementById("viewTeacherQualification").textContent =
     teacher.qualification || "-";
   document.getElementById("viewTeacherPhone").textContent =
@@ -856,7 +1038,7 @@ if (editTeacherForm) {
       showToast("Teacher updated successfully!", "success");
       hideEditModal();
       await window.invalidateSupabaseReadCache?.();
-      await loadTeachers();
+      await Promise.all([loadTeacherKpis(), loadTeachers()]);
     } catch (err) {
       showTeacherError(err, err.teacherAction || "update");
     } finally {
@@ -875,6 +1057,11 @@ let teachersIsLoading = false;
 function buildTeacherRowHtml(teacher) {
   const profile = teacher.profiles || {};
   const photoUrl = profile.photo_url || DEFAULT_AVATAR;
+  const deptInfo = getTeacherDepartmentInfo(teacher);
+  const rawStatus = String(profile.status || "Active").trim();
+  const isInactive = rawStatus.toLowerCase() === "inactive";
+  const statusLabel = isInactive ? "Inactive" : "Active";
+  const teacherName = profile.full_name || "teacher";
 
   return `
     <tr>
@@ -893,22 +1080,30 @@ function buildTeacherRowHtml(teacher) {
           </span>
         </span>
       </td>
-      <td>${escapeHTML(teacher.gender || "-")}</td>
-      <td>${escapeHTML(profile.email || "-")}</td>
       <td>
-        <span class="teachers-status-${String(profile.status || "active").toLowerCase() === "inactive" ? "inactive" : "active"}">
-          ${escapeHTML(profile.status || "Active")}
+        <div class="tea-dept-cell">
+          <span class="tea-dept-pill${deptInfo.name ? "" : " tea-dept-pill--muted"}">${escapeHTML(deptInfo.name || "Unassigned")}</span>
+          ${teacher.qualification ? `<small class="tea-qual-sub">${escapeHTML(teacher.qualification)}</small>` : ""}
+        </div>
+      </td>
+      <td>${escapeHTML(teacher.gender || "-")}</td>
+      <td><span class="tea-email-cell">${escapeHTML(profile.email || "-")}</span></td>
+      <td>
+        <span class="teachers-status-${isInactive ? "inactive" : "active"}">
+          ${escapeHTML(statusLabel)}
         </span>
       </td>
       <td>
-        <button class="teachers-actions-btn view" data-id="${escapeHTML(teacher.id)}"><i class="fa-solid fa-eye"></i></button>
-        <button class="teachers-actions-btn edit" data-id="${escapeHTML(teacher.id)}"><i class="fa-solid fa-pen"></i></button>
+        <button type="button" class="teachers-actions-btn view" data-id="${escapeHTML(teacher.id)}" aria-label="View ${escapeHTML(teacherName)}" title="View details"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+        <button type="button" class="teachers-actions-btn edit" data-id="${escapeHTML(teacher.id)}" aria-label="Edit ${escapeHTML(teacherName)}" title="Edit teacher"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
       </td>
     </tr>`;
 }
 
 async function loadTeachers(options = {}) {
-  const tbody = document.querySelector(".teachers-table-card tbody");
+  const tbody =
+    document.getElementById("teachersTableBody") ||
+    document.querySelector(".teachers-table-card tbody");
   if (!tbody) return;
   const append = options.append === true;
   const nextButton = document.getElementById("nextTeachersPage");
@@ -923,7 +1118,7 @@ async function loadTeachers(options = {}) {
     if (nextButton) {
       nextButton.hidden = true;
       nextButton.disabled = false;
-      nextButton.textContent = "Next";
+      nextButton.textContent = "Load more teachers";
     }
     renderTeachersTableLoading();
   } else if (nextButton) {
@@ -932,11 +1127,12 @@ async function loadTeachers(options = {}) {
   }
 
   try {
-    const { data: page, error } = await supabaseClient
+    const schoolId = await resolveTeachersSchoolId();
+    let teachersQuery = supabaseClient
       .from("teachers")
       .select(
         `
-    id, staff_id, gender, qualification, address, date_of_birth, created_at, updated_at,
+    id, staff_id, department_id, gender, qualification, address, date_of_birth, created_at, updated_at,
     departments:department_id ( id, name ),
     profiles:id ( full_name, email, phone_number, status, photo_url )
   `,
@@ -944,6 +1140,12 @@ async function loadTeachers(options = {}) {
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(teachersOffset, teachersOffset + TEACHERS_PAGE_SIZE);
+
+    if (schoolId) {
+      teachersQuery = teachersQuery.eq("school_id", schoolId);
+    }
+
+    const { data: page, error } = await teachersQuery;
 
     if (error) throw error;
 
@@ -956,25 +1158,22 @@ async function loadTeachers(options = {}) {
       ? currentTeachersList.concat(visibleTeachers)
       : visibleTeachers;
 
-    setupTeacherToolbarFilters();
+    populateTeacherDepartmentFilter();
 
     if (!append && currentTeachersList.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No teachers found.</td></tr>`;
+      updateTeacherViewStats(0, 0);
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 24px; color: #64748b;">No teachers found.</td></tr>`;
       return;
     }
 
-    const rowsHtml = visibleTeachers.map(buildTeacherRowHtml).join("");
-    if (append) {
-      tbody.insertAdjacentHTML("beforeend", rowsHtml);
-    } else {
-      tbody.innerHTML = rowsHtml;
-    }
+    filterTeachersTable();
   } catch (err) {
     console.error("Failed to fetch teachers:", err);
     if (!append) {
+      updateTeacherViewStats(0, 0);
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 5;
+      cell.colSpan = 6;
       cell.className = "teachers-load-error";
       const message = document.createElement("p");
       message.textContent = teacherErrorMessage(err, "load");
@@ -994,7 +1193,7 @@ async function loadTeachers(options = {}) {
     if (nextButton) {
       nextButton.hidden = !teachersHasMore;
       nextButton.disabled = false;
-      nextButton.textContent = "Next";
+      nextButton.textContent = "Load more teachers";
     }
   }
 }
@@ -1003,30 +1202,33 @@ document
   .getElementById("nextTeachersPage")
   ?.addEventListener("click", () => loadTeachers({ append: true }));
 
-document
-  .querySelector(".teachers-table-card tbody")
-  ?.addEventListener("click", (e) => {
-    const btn = e.target.closest(".teachers-actions-btn");
-    if (!btn) return;
+(
+  document.getElementById("teachersTableBody") ||
+  document.querySelector(".teachers-table-card tbody")
+)?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".teachers-actions-btn");
+  if (!btn) return;
 
-    const teacherId = btn.dataset.id;
-    const teacher = currentTeachersList.find((t) => t.id === teacherId);
-    if (!teacher) return;
+  const teacherId = btn.dataset.id;
+  const teacher = currentTeachersList.find((t) => t.id === teacherId);
+  if (!teacher) return;
 
-    if (btn.classList.contains("view")) {
-      openViewModal(teacher);
-    } else if (btn.classList.contains("edit")) {
-      openEditModal(teacher);
-    }
-  });
+  if (btn.classList.contains("view")) {
+    openViewModal(teacher);
+  } else if (btn.classList.contains("edit")) {
+    openEditModal(teacher);
+  }
+});
 
 function renderTeachersTableLoading() {
-  const tbody = document.querySelector(".teachers-table-card tbody");
+  const tbody =
+    document.getElementById("teachersTableBody") ||
+    document.querySelector(".teachers-table-card tbody");
   if (!tbody) return;
 
   tbody.innerHTML = `
     <tr>
-      <td colspan="5" style="text-align: center; padding: 2rem; color: #64748b;">
+      <td colspan="6" style="text-align: center; padding: 2rem; color: #64748b;">
         <i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>
         Loading teachers...
       </td>

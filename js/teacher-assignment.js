@@ -183,6 +183,112 @@ async function loadAssignmentFilterLookups() {
   );
 }
 
+function summarizeTeacherAssignments(rows = []) {
+  let total = 0;
+  let active = 0;
+  let classTeachers = 0;
+  const subjects = new Set();
+  const classes = new Set();
+
+  for (const row of rows) {
+    total += 1;
+    const status = String(row?.status || "inactive")
+      .trim()
+      .toLowerCase();
+    if (status === "active") active += 1;
+    if (row?.is_class_teacher === true) classTeachers += 1;
+    if (row?.subjects?.id) subjects.add(String(row.subjects.id));
+    else if (row?.subject_id) subjects.add(String(row.subject_id));
+    if (row?.classes?.id) classes.add(String(row.classes.id));
+    else if (row?.class_id) classes.add(String(row.class_id));
+  }
+
+  return {
+    total,
+    active,
+    inactive: Math.max(0, total - active),
+    classTeachers,
+    subjectCount: subjects.size,
+    classCount: classes.size,
+  };
+}
+
+function updateAssignmentScopeChip() {
+  if (typeof document === "undefined") return;
+  const chip = document.getElementById("assignScopeChip");
+  if (!chip) return;
+
+  const yearLabel =
+    document
+      .getElementById("filterAcademicYear")
+      ?.selectedOptions?.[0]?.textContent?.trim() || "";
+  const classLabel =
+    document
+      .getElementById("filterClass")
+      ?.selectedOptions?.[0]?.textContent?.trim() || "";
+
+  const parts = [yearLabel, classLabel].filter(
+    (part) =>
+      part &&
+      !/^(?:all\s|no\s)/i.test(part),
+  );
+  chip.textContent = parts.join(" · ");
+  chip.hidden = parts.length === 0;
+}
+
+function updateAssignmentSummaryKpis(filteredRows = []) {
+  if (typeof document === "undefined") return;
+  const totalLoaded = Array.isArray(globalAssignmentsData)
+    ? globalAssignmentsData.length
+    : 0;
+  const summary = summarizeTeacherAssignments(filteredRows);
+
+  const totalEl = document.getElementById("assignKpiTotal");
+  const totalSubEl = document.getElementById("assignKpiTotalSub");
+  if (totalEl) totalEl.textContent = summary.total.toLocaleString();
+  if (totalSubEl) {
+    totalSubEl.textContent =
+      summary.total === totalLoaded
+        ? `${totalLoaded.toLocaleString()} loaded in view`
+        : `filtered from ${totalLoaded.toLocaleString()} loaded`;
+  }
+
+  const activeEl = document.getElementById("assignKpiActive");
+  const activeSubEl = document.getElementById("assignKpiActiveSub");
+  if (activeEl) activeEl.textContent = summary.active.toLocaleString();
+  if (activeSubEl) {
+    activeSubEl.textContent = `${summary.inactive.toLocaleString()} inactive`;
+  }
+
+  const ctEl = document.getElementById("assignKpiClassTeachers");
+  if (ctEl) ctEl.textContent = summary.classTeachers.toLocaleString();
+
+  const subjectsEl = document.getElementById("assignKpiSubjects");
+  const subjectsSubEl = document.getElementById("assignKpiSubjectsSub");
+  if (subjectsEl) subjectsEl.textContent = summary.subjectCount.toLocaleString();
+  if (subjectsSubEl) {
+    subjectsSubEl.textContent = `across ${summary.classCount.toLocaleString()} ${summary.classCount === 1 ? "class" : "classes"}`;
+  }
+
+  const summaryEl = document.getElementById("assignmentsTableSummary");
+  if (summaryEl) {
+    summaryEl.textContent =
+      summary.total === totalLoaded
+        ? `Showing ${summary.total.toLocaleString()} loaded assignment${summary.total === 1 ? "" : "s"}`
+        : `Showing ${summary.total.toLocaleString()} of ${totalLoaded.toLocaleString()} loaded assignments`;
+  }
+
+  const clearBtn = document.getElementById("clearAssignmentFiltersBtn");
+  if (clearBtn) {
+    const searchVal = document.getElementById("assignSearchInput")?.value.trim() || "";
+    const subjectVal = document.getElementById("filterSubject")?.value || "";
+    const statusVal = document.getElementById("filterStatus")?.value || "";
+    clearBtn.hidden = !searchVal && !subjectVal && !statusVal;
+  }
+
+  updateAssignmentScopeChip();
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   try {
     await loadAssignmentFilterLookups();
@@ -862,6 +968,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (assignModal?.style.display === "flex") closeModal(assignModal);
+    const editModalEl = document.getElementById("editAssignModal");
+    if (editModalEl?.style.display === "flex") closeModal(editModalEl);
+  });
+
   if (form) {
     form.addEventListener("submit", handleCreateAssignment);
   }
@@ -888,7 +1001,7 @@ function addAssignmentToCurrentList(assignment) {
   if (nextButton) {
     nextButton.hidden = !assignmentsHasMore;
     nextButton.disabled = false;
-    nextButton.textContent = "Next";
+    nextButton.textContent = "Load more assignments";
   }
 }
 
@@ -918,7 +1031,7 @@ async function loadAssignmentsTable(options = {}) {
     if (nextButton) {
       nextButton.hidden = true;
       nextButton.disabled = false;
-      nextButton.textContent = "Next";
+      nextButton.textContent = "Load more assignments";
     }
     tableBody.innerHTML = `
       <tr>
@@ -1008,6 +1121,7 @@ async function loadAssignmentsTable(options = {}) {
     const message = teacherAssignmentErrorMessage(err, "load");
     console.error("Error fetching teacher assignments:", err);
     if (!append) {
+      updateAssignmentSummaryKpis([]);
       tableBody.replaceChildren();
       const row = document.createElement("tr");
       const cell = document.createElement("td");
@@ -1032,7 +1146,7 @@ async function loadAssignmentsTable(options = {}) {
     if (nextButton) {
       nextButton.hidden = !assignmentsHasMore;
       nextButton.disabled = false;
-      nextButton.textContent = "Next";
+      nextButton.textContent = "Load more assignments";
     }
   }
 }
@@ -1122,6 +1236,10 @@ function renderAssignmentsTable(assignments) {
       ? assign.status.charAt(0).toUpperCase() + assign.status.slice(1)
       : "Inactive";
 
+    const roleBadgeClass = assign.is_class_teacher
+      ? "assign-role-pill assign-role-pill--yes"
+      : "assign-role-pill assign-role-pill--no";
+
     tr.innerHTML = `
       <td>
         <span class="app-person-cell teacher-assignment-identity">
@@ -1133,21 +1251,21 @@ function renderAssignmentsTable(assignments) {
         </span>
       </td>
       <td>${escapeHTML(subjectName || "-")}</td>
-      <td>${escapeHTML(className || "-")}</td>
+      <td><span class="assign-class-pill">${escapeHTML(className || "-")}</span></td>
       <td>${escapeHTML(academicYear || "-")}</td>
-      <td>${isClassTeacherText}</td>
-      <td>${escapeHTML(assign.description || "-")}</td>
+      <td><span class="${roleBadgeClass}">${isClassTeacherText}</span></td>
+      <td class="assign-desc-cell">${escapeHTML(assign.description || "-")}</td>
       <td>${formatDate(assign.created_at)}</td>
       <td>${formatDate(assign.updated_at)}</td>
       <td>
         <span class="${statusClass}">${escapeHTML(statusText)}</span>
       </td>
       <td>
-        <button class="assigns-actions-btn edit" data-id="${escapeHTML(assign.id)}">
-          <i class="fa-solid fa-pen"></i>
+        <button type="button" class="assigns-actions-btn edit" data-id="${escapeHTML(assign.id)}" aria-label="Edit ${escapeHTML(teacherName)} assignment" title="Edit assignment">
+          <i class="fa-solid fa-pen" aria-hidden="true"></i>
         </button>
-        <button class="assigns-actions-btn copy" data-id="${escapeHTML(assign.id)}" title="Copy to active academic year" aria-label="Copy assignment to active academic year">
-          <i class="fa-solid fa-copy"></i>
+        <button type="button" class="assigns-actions-btn copy" data-id="${escapeHTML(assign.id)}" title="Copy to active academic year" aria-label="Copy assignment to active academic year">
+          <i class="fa-solid fa-copy" aria-hidden="true"></i>
         </button>
       </td>
     `;
@@ -1224,6 +1342,7 @@ function filterAssignments() {
     const matchesSearch =
       !searchTerm ||
       (item.profiles?.full_name || "").toLowerCase().includes(searchTerm) ||
+      (item.profiles?.teachers?.staff_id || "").toLowerCase().includes(searchTerm) ||
       (item.subjects?.name || "").toLowerCase().includes(searchTerm) ||
       (item.classes?.name || "").toLowerCase().includes(searchTerm) ||
       (item.description || "").toLowerCase().includes(searchTerm);
@@ -1243,6 +1362,9 @@ function filterAssignments() {
     );
   });
 
+  if (typeof updateAssignmentSummaryKpis === "function") {
+    updateAssignmentSummaryKpis(filtered);
+  }
   renderAssignmentsTable(filtered);
 }
 
@@ -1252,6 +1374,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const filterClass = document.getElementById("filterClass");
   const filterYear = document.getElementById("filterAcademicYear");
   const filterStatus = document.getElementById("filterStatus");
+  const clearFiltersBtn = document.getElementById("clearAssignmentFiltersBtn");
   const nextButton = document.getElementById("nextAssignmentsPage");
 
   if (searchInput) searchInput.addEventListener("input", filterAssignments);
@@ -1263,9 +1386,22 @@ document.addEventListener("DOMContentLoaded", () => {
     filterYear.addEventListener("change", () => loadAssignmentsTable());
   if (filterStatus)
     filterStatus.addEventListener("change", () => loadAssignmentsTable());
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (filterSubject) filterSubject.value = "";
+      if (filterStatus) filterStatus.value = "";
+      loadAssignmentsTable();
+    });
+  }
   if (nextButton) {
     nextButton.addEventListener("click", () => loadAssignmentsTable({ append: true }));
   }
+
+  window.bindPageRefreshButton?.("refreshAssignmentsBtn", async () => {
+    await loadAssignmentFilterLookups();
+    await loadAssignmentsTable();
+  });
 
   initAssignmentBulkImport();
 });

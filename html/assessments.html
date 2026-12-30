@@ -12,64 +12,171 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-    <title>High School Management System</title>
+    <title>Assessments &amp; Categories — HSMS</title>
     <link rel="stylesheet" href="/css/assessments.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
     />
-      <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="T-HUB" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#2563eb" />
-      <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="assessments-page">
     <div class="assessment-container">
       <main class="assessment-main-content">
-
         <header class="topbar">
           <div class="topbar-info">
-            <h1>Assessments</h1>
-            <p>Manage grading periods and assessment categories.</p>
-
             <button
               type="button"
               data-nav="settings.html"
               class="back-academic-settings-btn"
             >
-              <i class="fa-solid fa-chevron-left"></i>
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
               Back
             </button>
+
+            <div class="topbar-heading">
+              <div class="topbar-title-row">
+                <h1>
+                  <i class="fa-solid fa-list-check" aria-hidden="true"></i>
+                  Assessments
+                </h1>
+                <div class="topbar-chips">
+                  <span id="asmActivePeriodChip" class="asm-chip asm-chip--live">
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                    Active: None
+                  </span>
+                  <span id="asmCategoriesChip" class="asm-chip asm-chip--count">
+                    0 Active Categories
+                  </span>
+                </div>
+              </div>
+              <p>
+                Configure grading periods (1st–6th Period), entry date windows, and assessment category weights.
+              </p>
+            </div>
           </div>
 
-          <button type="button" id="addCategoryBtn" class="add-assessment-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add Category
-          </button>
-          <button type="button" id="addAssessment" class="add-assessment-btn">
-            <i class="fa-solid fa-plus"></i>
-            Add Assessment
-          </button>
+          <div class="topbar-actions">
+            <button
+              type="button"
+              id="refreshAssessmentsBtn"
+              class="asm-refresh-btn"
+              title="Refresh assessments and categories"
+              aria-label="Refresh assessments and categories"
+            >
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+              
+            </button>
+            <button type="button" id="addCategoryBtn" class="add-category-btn">
+              <i class="fa-solid fa-tags" aria-hidden="true"></i>
+              Add Category
+            </button>
+            <button type="button" id="addAssessment" class="add-assessment-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              Add Assessment
+            </button>
+          </div>
         </header>
 
-        <section class="assessment-table-card">
+        <section class="asm-kpis" aria-label="Assessments overview">
+          <article class="asm-kpi-card">
+            <div class="asm-kpi-head">
+              <span>Grading Periods</span>
+              <span class="asm-kpi-icon is-blue" aria-hidden="true">
+                <i class="fa-solid fa-calendar-days"></i>
+              </span>
+            </div>
+            <strong id="asmKpiPeriods" class="asm-kpi-value">0</strong>
+            <p id="asmKpiPeriodsSub" class="asm-kpi-sub">Configured across years</p>
+          </article>
+
+          <article id="asmKpiActiveCard" class="asm-kpi-card">
+            <div class="asm-kpi-head">
+              <span>Active Period</span>
+              <span class="asm-kpi-icon is-green" aria-hidden="true">
+                <i class="fa-solid fa-bolt"></i>
+              </span>
+            </div>
+            <strong id="asmKpiActivePeriod" class="asm-kpi-value">None</strong>
+            <p id="asmKpiActiveWindow" class="asm-kpi-sub">No active entry window</p>
+          </article>
+
+          <article class="asm-kpi-card">
+            <div class="asm-kpi-head">
+              <span>Category Types</span>
+              <span class="asm-kpi-icon is-amber" aria-hidden="true">
+                <i class="fa-solid fa-layer-group"></i>
+              </span>
+            </div>
+            <strong id="asmKpiCategories" class="asm-kpi-value">0</strong>
+            <p id="asmKpiCategoriesSub" class="asm-kpi-sub">0 inactive categories</p>
+          </article>
+
+          <article class="asm-kpi-card">
+            <div class="asm-kpi-head">
+              <span>Active Marks Total</span>
+              <span class="asm-kpi-icon is-teal" aria-hidden="true">
+                <i class="fa-solid fa-percent"></i>
+              </span>
+            </div>
+            <strong id="asmKpiWeight" class="asm-kpi-value">0</strong>
+            <p id="asmKpiWeightSub" class="asm-kpi-sub">Sum of active category marks</p>
+          </article>
+        </section>
+
+        <section class="toolbar" aria-label="Filter assessments and categories">
+          <div class="asm-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="searchAssessmentInput"
+              placeholder="Search periods, academic years, category names, or descriptions..."
+              aria-label="Search assessments and categories"
+            />
+          </div>
+
+          <select id="filterAssessmentYearSelect" aria-label="Filter by academic year">
+            <option value="">All Academic Years</option>
+          </select>
+
+          <select id="filterAssessmentStatusSelect" aria-label="Filter by status">
+            <option value="">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+
+          <button type="button" id="asmResetFiltersBtn" class="asm-reset-btn" hidden>
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            Reset
+          </button>
+
+          <span id="asmShownPill" class="asm-shown-pill" hidden>0 shown</span>
+        </section>
+
+        <section class="assessment-table-card" aria-labelledby="asmPeriodsHeading">
           <div class="assessment-table-header">
             <div>
-              <h2>Assessment Periods</h2>
-              <p>Manage the grading periods used in the academic year.</p>
+              <h2 id="asmPeriodsHeading">
+                <i class="fa-solid fa-calendar-check" aria-hidden="true"></i>
+                Assessment Periods
+              </h2>
+              <p>Only one grading period can be Active per school at a time; dates govern Attendance &amp; Grade entry.</p>
             </div>
+            <span id="asmPeriodsCountBadge" class="asm-card-count">0 periods</span>
           </div>
 
           <div class="assessment-table-wrapper">
@@ -85,24 +192,31 @@
                   <th>Status</th>
                   <th>Created At</th>
                   <th>Updated At</th>
-                  <th>Actions</th>
+                  <th style="text-align: right">Actions</th>
                 </tr>
               </thead>
 
               <tbody id="assessmentsTableBody"></tbody>
             </table>
           </div>
+
+          <div id="asmPeriodsFooter" class="asm-table-footer" hidden>
+            <span id="asmPeriodsFooterText">Showing 0 assessment periods</span>
+          </div>
         </section>
 
-        <section class="assessment-table-card" style="margin-top: 2rem">
+        <section class="assessment-table-card" aria-labelledby="asmCategoriesHeading">
           <div class="assessment-table-header">
             <div>
-              <h2>Assessment Categories</h2>
+              <h2 id="asmCategoriesHeading">
+                <i class="fa-solid fa-tags" aria-hidden="true"></i>
+                Assessment Categories
+              </h2>
               <p>
-                Manage category types (e.g., Homework, Quizzes, Exams) and their
-                max marks.
+                Configure category types (Quiz, Classwork, Homework, Assignment, Test, Exam, Project, Participation) and mark weights.
               </p>
             </div>
+            <span id="asmCategoriesCountBadge" class="asm-card-count">0 categories</span>
           </div>
 
           <div class="assessment-table-wrapper">
@@ -115,25 +229,33 @@
                   <th>Status</th>
                   <th>Created At</th>
                   <th>Updated At</th>
-                  <th>Actions</th>
+                  <th style="text-align: right">Actions</th>
                 </tr>
               </thead>
               <tbody id="categoriesTableBody"></tbody>
             </table>
           </div>
+
+          <div id="asmCategoriesFooter" class="asm-table-footer" hidden>
+            <span id="asmCategoriesFooterText">Showing 0 assessment categories</span>
+          </div>
         </section>
       </main>
     </div>
 
-    <div id="assessmentModal" class="assessment-modal">
+    <div id="assessmentModal" class="assessment-modal" role="dialog" aria-modal="true" aria-labelledby="addAssessmentTitle">
       <div class="assessment-modal-content">
         <div class="assessment-modal-header">
-          <h2>Add Assessment</h2>
+          <h2 id="addAssessmentTitle">
+            <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>
+            Add Assessment
+          </h2>
 
           <button
             type="button"
             id="closeAssessmentModal"
             class="assessment-modal-close"
+            aria-label="Close modal"
           >
             &times;
           </button>
@@ -141,67 +263,64 @@
 
         <div class="assessment-modal-body">
           <form id="assessmentForm">
-            <div class="form-group">
-              <label for="assessmentNameInput">Assessment Name *</label>
-              <select id="assessmentNameInput" required>
-                <option value="" disabled selected>Select Period</option>
-                <option value="1st Period">1st Period</option>
-                <option value="2nd Period">2nd Period</option>
-                <option value="3rd Period">3rd Period</option>
-                <option value="4th Period">4th Period</option>
-                <option value="5th Period">5th Period</option>
-                <option value="6th Period">6th Period</option>
-              </select>
-            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="assessmentNameInput">Assessment Name *</label>
+                <select id="assessmentNameInput" required>
+                  <option value="" disabled selected>Select Period</option>
+                  <option value="1st Period">1st Period</option>
+                  <option value="2nd Period">2nd Period</option>
+                  <option value="3rd Period">3rd Period</option>
+                  <option value="4th Period">4th Period</option>
+                  <option value="5th Period">5th Period</option>
+                  <option value="6th Period">6th Period</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label for="assessmentAcademicYearInput">Academic Year *</label>
-              <select id="assessmentAcademicYearInput" required>
-                <option value="" disabled selected>Loading academic years...</option>
-              </select>
-            </div>
+              <div class="form-group">
+                <label for="assessmentAcademicYearInput">Academic Year *</label>
+                <select id="assessmentAcademicYearInput" required>
+                  <option value="" disabled selected>Loading academic years...</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label for="assessmentStartDateInput">Start Date *</label>
-              <input type="date" id="assessmentStartDateInput" required />
-            </div>
+              <div class="form-group">
+                <label for="assessmentStartDateInput">Start Date *</label>
+                <input type="date" id="assessmentStartDateInput" required />
+              </div>
 
-            <div class="form-group">
-              <label for="assessmentEndDateInput">End Date *</label>
-              <input type="date" id="assessmentEndDateInput" required />
-            </div>
+              <div class="form-group">
+                <label for="assessmentEndDateInput">End Date *</label>
+                <input type="date" id="assessmentEndDateInput" required />
+              </div>
 
-            <div class="form-group">
-              <label for="assessmentDescriptionInput">
-                Description (Optional)
-              </label>
+              <div class="form-group">
+                <label for="assessmentMarksInput">Maximum Marks *</label>
+                <input
+                  type="number"
+                  id="assessmentMarksInput"
+                  min="1"
+                  max="100"
+                  placeholder="100"
+                  required
+                />
+              </div>
 
-              <textarea
-                id="assessmentDescriptionInput"
-                placeholder="Write description"
-              ></textarea>
-            </div>
+              <div class="form-group">
+                <label for="assessmentStatusInput">Status *</label>
+                <select id="assessmentStatusInput" required>
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label for="assessmentMarksInput"> Maximum Marks * </label>
-
-              <input
-                type="number"
-                id="assessmentMarksInput"
-                min="1"
-                max="100"
-                placeholder="100"
-                required
-              />
-            </div>
-
-            <div class="form-group">
-              <label for="assessmentStatusInput"> Status * </label>
-
-              <select id="assessmentStatusInput" required>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
+              <div class="form-group full-width">
+                <label for="assessmentDescriptionInput">Description (Optional)</label>
+                <textarea
+                  id="assessmentDescriptionInput"
+                  placeholder="Optional notes for teachers (e.g., grading window rules)"
+                ></textarea>
+              </div>
             </div>
           </form>
         </div>
@@ -218,75 +337,81 @@
       </div>
     </div>
 
-    <div id="editAssessmentModal" class="assessment-modal">
+    <div id="editAssessmentModal" class="assessment-modal" role="dialog" aria-modal="true" aria-labelledby="editAssessmentTitle">
       <div class="assessment-modal-content">
         <div class="assessment-modal-header">
-          <h2>Edit Assessment</h2>
+          <h2 id="editAssessmentTitle">
+            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+            Edit Assessment
+          </h2>
 
           <button
             type="button"
             id="closeEditAssessmentModal"
             class="assessment-modal-close"
+            aria-label="Close modal"
           >
             &times;
           </button>
         </div>
 
         <div class="assessment-modal-body">
+          <p class="asm-modal-note">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            Period name is locked. If this period already has recorded attendance or grades, only Start Date, End Date, and Status can be modified.
+          </p>
           <form id="editAssessmentForm">
             <input type="hidden" id="editAssessmentId" />
 
-            <div class="form-group">
-              <label for="editAssessmentNameInput"> Assessment Name * </label>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="editAssessmentNameInput">Assessment Name *</label>
+                <input
+                  type="text"
+                  id="editAssessmentNameInput"
+                  readonly
+                  required
+                />
+              </div>
 
-              <input
-                type="text"
-                id="editAssessmentNameInput"
-                readonly
-                required
-              />
-            </div>
+              <div class="form-group">
+                <label for="editAssessmentAcademicYearInput">Academic Year *</label>
+                <select id="editAssessmentAcademicYearInput" required></select>
+              </div>
 
-            <div class="form-group">
-              <label for="editAssessmentAcademicYearInput">Academic Year *</label>
-              <select id="editAssessmentAcademicYearInput" required></select>
-            </div>
+              <div class="form-group">
+                <label for="editAssessmentStartDateInput">Start Date *</label>
+                <input type="date" id="editAssessmentStartDateInput" required />
+              </div>
 
-            <div class="form-group">
-              <label for="editAssessmentStartDateInput">Start Date *</label>
-              <input type="date" id="editAssessmentStartDateInput" required />
-            </div>
+              <div class="form-group">
+                <label for="editAssessmentEndDateInput">End Date *</label>
+                <input type="date" id="editAssessmentEndDateInput" required />
+              </div>
 
-            <div class="form-group">
-              <label for="editAssessmentEndDateInput">End Date *</label>
-              <input type="date" id="editAssessmentEndDateInput" required />
-            </div>
+              <div class="form-group">
+                <label for="editAssessmentMarksInput">Maximum Marks *</label>
+                <input
+                  type="number"
+                  id="editAssessmentMarksInput"
+                  min="1"
+                  max="100"
+                  required
+                />
+              </div>
 
-            <div class="form-group">
-              <label for="editAssessmentDescriptionInput"> Description </label>
+              <div class="form-group">
+                <label for="editAssessmentStatusInput">Status *</label>
+                <select id="editAssessmentStatusInput" required>
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
 
-              <textarea id="editAssessmentDescriptionInput"></textarea>
-            </div>
-
-            <div class="form-group">
-              <label for="editAssessmentMarksInput"> Maximum Marks * </label>
-
-              <input
-                type="number"
-                id="editAssessmentMarksInput"
-                min="1"
-                max="100"
-                required
-              />
-            </div>
-
-            <div class="form-group">
-              <label for="editAssessmentStatusInput"> Status * </label>
-
-              <select id="editAssessmentStatusInput" required>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
+              <div class="form-group full-width">
+                <label for="editAssessmentDescriptionInput">Description</label>
+                <textarea id="editAssessmentDescriptionInput"></textarea>
+              </div>
             </div>
           </form>
         </div>
@@ -307,14 +432,18 @@
       </div>
     </div>
 
-    <div id="categoryModal" class="assessment-modal">
-      <div class="assessment-modal-content">
+    <div id="categoryModal" class="assessment-modal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+      <div class="assessment-modal-content asm-modal-narrow">
         <div class="assessment-modal-header">
-          <h2 id="categoryModalTitle">Add Category</h2>
+          <h2 id="categoryModalTitle">
+            <i class="fa-solid fa-tag" aria-hidden="true"></i>
+            Add Category
+          </h2>
           <button
             type="button"
             id="closeCategoryModal"
             class="assessment-modal-close"
+            aria-label="Close modal"
           >
             &times;
           </button>
@@ -324,50 +453,50 @@
           <form id="categoryForm">
             <input type="hidden" id="categoryId" />
 
-            <div class="form-group">
-              <label for="categoryNameInput"> Category Name * </label>
-              <select id="categoryNameInput" required>
-                <option value="">Select a Category</option>
-                <option value="Quiz">Quiz</option>
-                <option value="Classwork">Classwork</option>
-                <option value="Homework">Homework</option>
-                <option value="Assignment">Assignment</option>
-                <option value="Test">Test</option>
-                <option value="Exam">Exam</option>
-                <option value="Project">Project</option>
-                <option value="Participation">Participation</option>
-              </select>
-            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="categoryNameInput">Category Name *</label>
+                <select id="categoryNameInput" required>
+                  <option value="">Select a Category</option>
+                  <option value="Quiz">Quiz</option>
+                  <option value="Classwork">Classwork</option>
+                  <option value="Homework">Homework</option>
+                  <option value="Assignment">Assignment</option>
+                  <option value="Test">Test</option>
+                  <option value="Exam">Exam</option>
+                  <option value="Project">Project</option>
+                  <option value="Participation">Participation</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label for="categoryMarksInput"> Marks * </label>
-              <input
-                type="number"
-                id="categoryMarksInput"
-                min="1"
-                max="100"
-                placeholder="10"
-                required
-              />
-            </div>
+              <div class="form-group">
+                <label for="categoryMarksInput">Marks *</label>
+                <input
+                  type="number"
+                  id="categoryMarksInput"
+                  min="1"
+                  max="100"
+                  placeholder="10"
+                  required
+                />
+              </div>
 
-            <div class="form-group">
-              <label for="categoryStatusSelect"> Status * </label>
-              <select id="categoryStatusSelect" required>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </div>
+              <div class="form-group full-width">
+                <label for="categoryStatusSelect">Status *</label>
+                <select id="categoryStatusSelect" required>
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label for="categoryDescriptionsInput"
-                >Description (Optional)</label
-              >
-              <input
-                type="text"
-                id="categoryDescriptionsInput"
-                placeholder="Write description"
-              />
+              <div class="form-group full-width">
+                <label for="categoryDescriptionsInput">Description (Optional)</label>
+                <input
+                  type="text"
+                  id="categoryDescriptionsInput"
+                  placeholder="Write description"
+                />
+              </div>
             </div>
           </form>
         </div>
@@ -388,67 +517,75 @@
       </div>
     </div>
 
-    <div id="editCategoryModal" class="assessment-modal">
-      <div class="assessment-modal-content">
+    <div id="editCategoryModal" class="assessment-modal" role="dialog" aria-modal="true" aria-labelledby="editCategoryTitle">
+      <div class="assessment-modal-content asm-modal-narrow">
         <div class="assessment-modal-header">
-          <h2>Edit Category</h2>
+          <h2 id="editCategoryTitle">
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+            Edit Category
+          </h2>
           <button
             type="button"
             id="closeEditCategoryModal"
             class="assessment-modal-close"
+            aria-label="Close modal"
           >
             &times;
           </button>
         </div>
 
         <div class="assessment-modal-body">
+          <p class="asm-modal-note">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            Category name is locked once created. Categories already linked to submitted grades cannot change marks or description.
+          </p>
           <form id="editCategoryForm">
             <input type="hidden" id="editCategoryId" />
 
-            <div class="form-group">
-              <label for="editCategoryNameInput"> Category Name * </label>
-              <select id="editCategoryNameInput" required>
-                <option value="" disabled selected>Select a Category</option>
-                <option value="Quiz">Quiz</option>
-                <option value="Classwork">Classwork</option>
-                <option value="Homework">Homework</option>
-                <option value="Assignment">Assignment</option>
-                <option value="Test">Test</option>
-                <option value="Exam">Exam</option>
-                <option value="Project">Project</option>
-                <option value="Participation">Participation</option>
-              </select>
-            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="editCategoryNameInput">Category Name *</label>
+                <select id="editCategoryNameInput" required>
+                  <option value="" disabled selected>Select a Category</option>
+                  <option value="Quiz">Quiz</option>
+                  <option value="Classwork">Classwork</option>
+                  <option value="Homework">Homework</option>
+                  <option value="Assignment">Assignment</option>
+                  <option value="Test">Test</option>
+                  <option value="Exam">Exam</option>
+                  <option value="Project">Project</option>
+                  <option value="Participation">Participation</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label for="editCategoryMarksInput"> Marks * </label>
-              <input
-                type="number"
-                id="editCategoryMarksInput"
-                min="1"
-                max="100"
-                placeholder="10"
-                required
-              />
-            </div>
+              <div class="form-group">
+                <label for="editCategoryMarksInput">Marks *</label>
+                <input
+                  type="number"
+                  id="editCategoryMarksInput"
+                  min="1"
+                  max="100"
+                  placeholder="10"
+                  required
+                />
+              </div>
 
-            <div class="form-group">
-              <label for="editCategoryStatusSelect"> Status * </label>
-              <select id="editCategoryStatusSelect" required>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </div>
+              <div class="form-group full-width">
+                <label for="editCategoryStatusSelect">Status *</label>
+                <select id="editCategoryStatusSelect" required>
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label for="editCategoryDescriptionInput"
-                >Description (Optional)</label
-              >
-              <input
-                type="text"
-                id="editCategoryDescriptionInput"
-                placeholder="Write description"
-              />
+              <div class="form-group full-width">
+                <label for="editCategoryDescriptionInput">Description (Optional)</label>
+                <input
+                  type="text"
+                  id="editCategoryDescriptionInput"
+                  placeholder="Write description"
+                />
+              </div>
             </div>
           </form>
         </div>
@@ -475,6 +612,6 @@
     <script src="/js/supabase.js"></script>
     <script src="/js/utils.js"></script>
     <script src="/js/assessments.js"></script>
-      <script src="/js/app-icons.js"></script>
+    <script src="/js/app-icons.js"></script>
   </body>
 </html>

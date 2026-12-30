@@ -38,14 +38,36 @@
     <div class="sub-shell">
       <header class="sub-topbar">
         <div class="sub-title-block">
-          <h1>Subscription &amp; Plan</h1>
+          <div class="sub-title-row">
+            <h1>
+              <i class="fa-solid fa-crown" aria-hidden="true"></i>
+              Subscription &amp; Plan
+            </h1>
+            <div class="sub-topbar-chips">
+              <span id="subAdminOnlyChip" class="sub-chip sub-chip--admin">
+                <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+                Admin Only
+              </span>
+              <span id="subHistoryCountChip" class="sub-chip sub-chip--count">
+                0 Records
+              </span>
+            </div>
+          </div>
           <p>
             Administrator-only overview of your school's active tier, 30-day
-            trial window, unlocked portals, and subscription history.
+            trial window, unlocked portals, and subscription billing history.
           </p>
         </div>
 
         <div class="sub-topbar-actions">
+          <button
+            type="button"
+            class="sub-btn sub-btn--dark"
+            data-nav="settings.html"
+          >
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            Back
+          </button>
           <button
             id="refreshSubscriptionBtn"
             type="button"
@@ -54,7 +76,7 @@
             title="Refresh subscription details"
           >
             <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-            Refresh
+         
           </button>
           <button
             type="button"
@@ -63,14 +85,6 @@
           >
             <i class="fa-solid fa-print" aria-hidden="true"></i>
             Print / Save PDF
-          </button>
-          <button
-            type="button"
-            class="sub-btn sub-btn--dark"
-            data-nav="settings.html"
-          >
-            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-            Back to Settings
           </button>
         </div>
       </header>
@@ -89,6 +103,52 @@
       </div>
 
       <main id="subscriptionContent" hidden>
+        <section class="sub-kpis" aria-label="Subscription health metrics">
+          <article class="sub-kpi-card">
+            <div class="sub-kpi-head">
+              <span>Unlocked Tiers</span>
+              <span class="sub-kpi-icon is-blue" aria-hidden="true">
+                <i class="fa-solid fa-layer-group"></i>
+              </span>
+            </div>
+            <strong id="subKpiUnlocked" class="sub-kpi-value">0 of 3</strong>
+            <p id="subKpiUnlockedSub" class="sub-kpi-sub">Checking portal access</p>
+          </article>
+
+          <article id="subKpiTrialCard" class="sub-kpi-card">
+            <div class="sub-kpi-head">
+              <span>30-Day Trial Window</span>
+              <span class="sub-kpi-icon is-teal" aria-hidden="true">
+                <i class="fa-solid fa-hourglass-half"></i>
+              </span>
+            </div>
+            <strong id="subKpiTrial" class="sub-kpi-value">—</strong>
+            <p id="subKpiTrialSub" class="sub-kpi-sub">Evaluating creation date</p>
+          </article>
+
+          <article class="sub-kpi-card">
+            <div class="sub-kpi-head">
+              <span>Billing Records</span>
+              <span class="sub-kpi-icon is-amber" aria-hidden="true">
+                <i class="fa-solid fa-receipt"></i>
+              </span>
+            </div>
+            <strong id="subKpiRecords" class="sub-kpi-value">0</strong>
+            <p id="subKpiRecordsSub" class="sub-kpi-sub">0 active · 0 past</p>
+          </article>
+
+          <article id="subKpiComplianceCard" class="sub-kpi-card">
+            <div class="sub-kpi-head">
+              <span>School Compliance</span>
+              <span class="sub-kpi-icon is-green" aria-hidden="true">
+                <i class="fa-solid fa-circle-check"></i>
+              </span>
+            </div>
+            <strong id="subKpiCompliance" class="sub-kpi-value">—</strong>
+            <p id="subKpiComplianceSub" class="sub-kpi-sub">Database tenant guard status</p>
+          </article>
+        </section>
+
         <section class="sub-overview-grid" aria-label="Current subscription summary">
           <article class="sub-hero-card">
             <div class="sub-hero-top">
@@ -100,6 +160,16 @@
                 </p>
               </div>
               <span id="subStatusBadge" class="sub-status-pill">—</span>
+            </div>
+
+            <div class="sub-progress-block">
+              <div class="sub-progress-head">
+                <span id="subWindowProgressLabel">Plan Window Progress</span>
+                <span id="subWindowProgressPct">0%</span>
+              </div>
+              <div class="sub-progress-track" aria-hidden="true">
+                <div id="subWindowProgressFill" class="sub-progress-fill"></div>
+              </div>
             </div>
 
             <div class="sub-hero-metrics">
@@ -131,7 +201,19 @@
                 </div>
                 <div class="sub-detail-row">
                   <span class="sub-detail-label">School Code</span>
-                  <span id="subSchoolCode" class="sub-detail-value">—</span>
+                  <div class="sub-detail-code-wrap">
+                    <span id="subSchoolCode" class="sub-detail-value">—</span>
+                    <button
+                      type="button"
+                      id="subCopyCodeBtn"
+                      class="sub-copy-chip"
+                      title="Copy school code"
+                      aria-label="Copy school code"
+                      hidden
+                    >
+                      <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                    </button>
+                  </div>
                 </div>
                 <div class="sub-detail-row">
                   <span class="sub-detail-label">School Status</span>
@@ -163,6 +245,7 @@
                 across every tier.
               </p>
             </div>
+            <div id="subPortalAccessPills" class="sub-portal-pills" aria-label="Portal access status"></div>
           </div>
 
           <div id="subTiersGrid" class="sub-tiers-grid"></div>
@@ -179,6 +262,17 @@
                 All subscription and trial records recorded for your school. Plan
                 changes and renewals are managed by the T-HUB Control Panel team.
               </p>
+            </div>
+            <div class="sub-history-controls">
+              <select
+                id="subHistoryStatusFilter"
+                class="sub-history-select"
+                aria-label="Filter subscription history by status"
+              >
+                <option value="">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Expired / Inactive</option>
+              </select>
             </div>
           </div>
 
@@ -202,6 +296,10 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <div id="subHistoryFooter" class="sub-table-footer" hidden>
+            <span id="subHistoryFooterText">Showing 0 records</span>
           </div>
         </section>
 

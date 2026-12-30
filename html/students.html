@@ -14,7 +14,7 @@
     />
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/students.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="/css/utils.css" />
     <link
@@ -35,7 +35,7 @@
     <meta name="theme-color" content="#2563eb" />
       <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="students-page">
     <div class="students-container">
       <button
         class="menu-toggle"
@@ -62,6 +62,13 @@
             <a href="dashboard.html">
               <i class="fa-solid fa-house"></i>
               <span>Dashboard</span>
+            </a>
+          </li>
+
+          <li class="admin-receptionist-only">
+            <a href="front-desk.html">
+              <i class="fa-solid fa-bell-concierge"></i>
+              <span>Front Desk</span>
             </a>
           </li>
 
@@ -127,7 +134,7 @@
         <header class="topbar">
           <div>
             <h1>Students</h1>
-            <p>Manage all registered students.</p>
+            <p>Manage registered students, classes, portal accounts, and parent invitations.</p>
           </div>
 
           <div class="topbar-actions">
@@ -135,59 +142,105 @@
               <i class="fa-solid fa-rotate" aria-hidden="true"></i>
             </button>
             <button id="addStudent" class="add-students-btn" type="button">
-              <i class="fa-solid fa-plus"></i>
-              Add Student
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add Student</span>
             </button>
-            <button id="batchImportStudentsBtn" class="add-students-btn batch-import-btn" type="button">
-              <i class="fa-solid fa-file-import"></i>
-              Batch Import
+            <button id="batchImportStudentsBtn" class="add-students-btn batch-import-btn stu-btn--secondary" type="button">
+              <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+              <span>Batch Import</span>
             </button>
-            <a class="add-students-btn invite-parent-btn" href="parent-invitations.html">
+            <a class="add-students-btn invite-parent-btn stu-btn--secondary" href="parent-invitations.html">
               <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
-              Invite Parent
+              <span>Invite Parent</span>
             </a>
-            <a class="add-students-btn student-reports-btn" href="student-reports.html">
+            <a class="add-students-btn student-reports-btn stu-btn--secondary" href="student-reports.html">
               <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
-              Student Reports
+              <span>Student Reports</span>
             </a>
           </div>
         </header>
 
-        <section class="toolbar">
-          <input
-            type="search"
-            id="studentSearchInput"
-            placeholder="Search students..."
-          />
+        <section class="students-kpis" aria-label="Student overview">
+          <article class="stu-kpi-card">
+            <span class="stu-kpi-label">Total Students</span>
+            <strong id="stuKpiTotal">--</strong>
+            <small id="stuKpiTotalSub">Registered in school</small>
+          </article>
+          <article class="stu-kpi-card stu-kpi-card--active">
+            <span class="stu-kpi-label">Active Accounts</span>
+            <strong id="stuKpiActive">--</strong>
+            <small id="stuKpiActiveSub">Active student status</small>
+          </article>
+          <article class="stu-kpi-card">
+            <span class="stu-kpi-label">Boys / Girls</span>
+            <strong id="stuKpiGender">-- / --</strong>
+            <small id="stuKpiGenderSub">Gender breakdown</small>
+          </article>
+          <article class="stu-kpi-card">
+            <span class="stu-kpi-label">Matching View</span>
+            <strong id="stuKpiShowing">0</strong>
+            <small id="stuKpiShowingSub">Shown in current table</small>
+          </article>
+        </section>
 
-          <select id="studentClassFilter">
+        <section class="toolbar" aria-label="Filter students">
+          <div class="stu-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="studentSearchInput"
+              placeholder="Search by student name or Student ID..."
+              aria-label="Search students"
+            />
+          </div>
+
+          <select id="studentClassFilter" aria-label="Filter by class">
             <option value="">All Classes</option>
           </select>
 
-          <select id="studentStatusFilter">
+          <select id="studentStatusFilter" aria-label="Filter by status">
             <option value="">All Status</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
+
+          <select id="studentGenderFilter" aria-label="Filter by gender">
+            <option value="">All Genders</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+
+          <button
+            type="button"
+            id="clearStudentFiltersBtn"
+            class="stu-clear-btn"
+            data-no-auto-icon="true"
+            hidden
+          >
+            Reset
+          </button>
         </section>
 
         <section class="students-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Student</th>
-                <th>Gender</th>
-                <th>Class</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="studentsTableBody"></tbody>
-          </table>
+          <div class="stu-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Gender</th>
+                  <th>Class</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="students-pagination">
+            <span id="studentsTableSummary" class="stu-page-summary" aria-live="polite">Showing 0 students</span>
+            <button id="nextStudentsPage" type="button" hidden>Load more students</button>
+          </div>
         </section>
-        <div class="students-pagination">
-          <button id="nextStudentsPage" type="button" hidden>Next</button>
-        </div>
       </main>
     </div>
 
@@ -195,7 +248,7 @@
       <div class="student-modal-content">
         <div class="student-modal-header">
           <h2>Add Student</h2>
-          <button id="closeStudentModal">&times;</button>
+          <button type="button" id="closeStudentModal" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
 
         <div class="student-modal-body">
@@ -473,7 +526,7 @@
       <div class="edit-student-modal-content">
         <div class="edit-student-modal-header">
           <h2>Edit Student</h2>
-          <button id="closeEditStudentModal">&times;</button>
+          <button type="button" id="closeEditStudentModal" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
 
         <div class="edit-student-modal-body">
@@ -601,7 +654,7 @@
       <div class="view-student-modal-content modern-view-modal__content">
         <div class="view-student-modal-header modern-view-modal__header">
           <h2>Student Details</h2>
-          <button id="closeViewStudentModal">&times;</button>
+          <button type="button" id="closeViewStudentModal" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
 
         <div class="view-student-body modern-view-modal__body">
@@ -694,7 +747,7 @@
       <section class="student-login-modal-content" role="dialog" aria-modal="true" aria-labelledby="studentLoginTitle">
         <div class="edit-student-modal-header">
           <h2 id="studentLoginTitle">Create Student Login</h2>
-          <button id="closeStudentLoginModal" type="button" aria-label="Close">&times;</button>
+          <button id="closeStudentLoginModal" type="button" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
         <div class="student-login-modal-body">
           <p class="student-login-hint">This creates an email and password login for the existing student. Their student ID and records stay the same.</p>

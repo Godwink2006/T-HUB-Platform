@@ -22,50 +22,119 @@
     />
     <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="student-report-cards-body">
     <main class="report-cards-page">
       <header class="page-header">
-        <div>
-          <h1>Student Report Cards</h1>
+        <div class="rc-topbar-left">
+          <div class="rc-topbar-title-row">
+            <h1>Student Report Cards</h1>
+            <span class="rc-scope-chip" id="reportCardsScopeChip">Academic Year · Report Card</span>
+          </div>
           <p>
-            Print each student’s submitted grades and attendance for an academic
-            year or term.
+            Print, preview, and publish each student’s submitted grades and attendance for an academic
+            year, semester, or assessment period.
           </p>
+        </div>
 
-          <a class="back-link" href="reports.html"
-            ><i class="fa-solid fa-arrow-left"></i> Back</a
+        <div class="rc-topbar-actions">
+          <button
+            id="refreshReportCardsBtn"
+            class="page-refresh-button"
+            type="button"
+            aria-label="Refresh student report cards"
+            title="Refresh student report cards"
           >
+            <i class="fa-solid fa-arrows-rotate"></i>
+          </button>
+
+          <a class="back-link" href="reports.html">
+            <i class="fa-solid fa-chevron-left"></i>
+            <span>Back</span>
+          </a>
         </div>
       </header>
 
+      <!-- Executive KPI Strip -->
+      <section class="rc-kpis" aria-label="Student report cards key metrics">
+        <article class="rc-kpi-card">
+          <span class="rc-kpi-label">Roster in Scope</span>
+          <strong id="rcKpiTotal">0</strong>
+          <small id="rcKpiSelectedSub">0 selected for bulk send</small>
+        </article>
+
+        <article class="rc-kpi-card rc-kpi-card--mode">
+          <span class="rc-kpi-label">Active Format</span>
+          <strong id="rcKpiMode">Report Card</strong>
+          <small id="rcKpiModeSub">Full scope summary &amp; attendance</small>
+        </article>
+
+        <article class="rc-kpi-card rc-kpi-card--sent">
+          <span class="rc-kpi-label">Sent in Scope</span>
+          <strong id="rcKpiSent">0</strong>
+          <small id="rcKpiSentSub">0% published for active filter</small>
+        </article>
+
+        <article class="rc-kpi-card rc-kpi-card--pending">
+          <span class="rc-kpi-label">Not Sent Yet</span>
+          <strong id="rcKpiUnsent">0</strong>
+          <small id="rcKpiPendingSub">0 awaiting publication</small>
+        </article>
+      </section>
+
       <section class="filters" aria-label="Report filters">
-        <label
-          >Academic year<select id="reportYear">
+        <label class="search-label report-search-field">
+          Find a student
+          <div class="rc-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              id="studentSearch"
+              type="search"
+              placeholder="Name or student ID"
+              autocomplete="off"
+            />
+          </div>
+        </label>
+        <label>
+          Academic year
+          <select id="reportYear">
             <option value="">Choose academic year</option>
-          </select></label
-        >
-        <label
-          >Semester<select id="reportTerm">
+          </select>
+        </label>
+        <label>
+          Semester
+          <select id="reportTerm">
             <option value="">All semesters</option>
-          </select></label
-        >
-        <label
-          >Grade assessments<select id="reportAssessment">
+          </select>
+        </label>
+        <label>
+          Grade assessments
+          <select id="reportAssessment">
             <option value="">All assessments</option>
-          </select></label
-        >
-        <label
-          >Class<select id="reportClass">
+          </select>
+        </label>
+        <label>
+          Class
+          <select id="reportClass">
             <option value="">All classes</option>
-          </select></label
+          </select>
+        </label>
+        <label>
+          Sent status
+          <select id="reportSentFilter">
+            <option value="">All statuses</option>
+            <option value="sent">Sent only</option>
+            <option value="unsent">Not sent</option>
+          </select>
+        </label>
+        <button
+          id="clearReportCardFiltersBtn"
+          class="rc-clear-btn"
+          type="button"
+          hidden
         >
-        <label class="search-label"
-          >Find a student<input
-            id="studentSearch"
-            type="search"
-            placeholder="Name or student ID"
-            autocomplete="off"
-        /></label>
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>Reset</span>
+        </button>
       </section>
 
       <section class="roster-card">
@@ -134,10 +203,15 @@
             </tbody>
           </table>
         </div>
-        <div class="pagination">
-          <button id="previousPage" type="button" disabled>Previous</button
-          ><span id="pageLabel">Page 1</span
-          ><button id="nextPage" type="button" disabled>Next</button>
+        <div class="rc-roster-footer">
+          <span class="rc-roster-footer-meta" id="rcRosterFooterSummary">
+            Choose an academic year to view student report status.
+          </span>
+          <div class="pagination">
+            <button id="previousPage" type="button" disabled>Previous</button
+            ><span id="pageLabel">Page 1</span
+            ><button id="nextPage" type="button" disabled>Next</button>
+          </div>
         </div>
       </section>
     </main>

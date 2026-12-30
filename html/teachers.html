@@ -15,12 +15,11 @@
     <title>High School Management System</title>
     <link rel="stylesheet" href="/css/teachers.css" />
     <link rel="stylesheet" href="/css/utils.css" />
-    <link rel="preconnect" href="https://fontsgoogleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
     />
     <link
       rel="stylesheet"
@@ -35,7 +34,7 @@
     <meta name="theme-color" content="#2563eb" />
       <link rel="stylesheet" href="/css/app-visuals.css" />
   </head>
-  <body>
+  <body class="teachers-page">
     <div class="teachers-container">
       <button
         class="menu-toggle"
@@ -62,6 +61,13 @@
             <a href="dashboard.html">
               <i class="fa-solid fa-house"></i>
               <span>Dashboard</span>
+            </a>
+          </li>
+
+          <li class="admin-receptionist-only">
+            <a href="front-desk.html">
+              <i class="fa-solid fa-bell-concierge"></i>
+              <span>Front Desk</span>
             </a>
           </li>
 
@@ -127,65 +133,123 @@
         <header class="topbar">
           <div>
             <h1>Teachers</h1>
-            <p>Manage all teachers.</p>
+            <p>Manage faculty profiles, departments, qualifications, and performance reports.</p>
           </div>
 
           <div class="topbar-actions">
-            <button id="addTeacher" class="add-teachers-btn" type="button">
-              <i class="fa-solid fa-plus"></i>
-              Add Teacher
+            <button
+              id="refreshTeachersBtn"
+              class="page-refresh-button"
+              type="button"
+              aria-label="Refresh teachers"
+              title="Refresh teachers"
+            >
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
             </button>
-            <a class="add-teachers-btn teacher-reports-btn" href="teacher-reports.html">
+            <button id="addTeacher" class="add-teachers-btn" type="button">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Add Teacher</span>
+            </button>
+            <a class="add-teachers-btn teacher-reports-btn tea-btn--secondary" href="teacher-reports.html">
               <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
-              Teacher Reports
+              <span>Teacher Reports</span>
             </a>
           </div>
         </header>
 
-        <section class="toolbar">
-          <input
-            type="search"
-            id="teacherSearchInput"
-            placeholder="Search Teachers..."
-          />
+        <section class="teachers-kpis" aria-label="Teacher overview">
+          <article class="tea-kpi-card">
+            <span class="tea-kpi-label">Total Teachers</span>
+            <strong id="teaKpiTotal">--</strong>
+            <small id="teaKpiTotalSub">Registered in school</small>
+          </article>
+          <article class="tea-kpi-card tea-kpi-card--active">
+            <span class="tea-kpi-label">Active Accounts</span>
+            <strong id="teaKpiActive">--</strong>
+            <small id="teaKpiActiveSub">Active teacher status</small>
+          </article>
+          <article class="tea-kpi-card">
+            <span class="tea-kpi-label">Male / Female</span>
+            <strong id="teaKpiGender">-- / --</strong>
+            <small id="teaKpiGenderSub">Gender breakdown</small>
+          </article>
+          <article class="tea-kpi-card">
+            <span class="tea-kpi-label">Matching View</span>
+            <strong id="teaKpiShowing">0</strong>
+            <small id="teaKpiShowingSub">Shown in current table</small>
+          </article>
+        </section>
 
-          <select id="teacherDepartmentFilter">
-            <option value="">All Department</option>
+        <section class="toolbar" aria-label="Filter teachers">
+          <div class="tea-search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              id="teacherSearchInput"
+              placeholder="Search by name, Staff ID, email, or department..."
+              aria-label="Search teachers"
+            />
+          </div>
+
+          <select id="teacherDepartmentFilter" aria-label="Filter by department">
+            <option value="">All Departments</option>
           </select>
 
-          <select id="teacherStatusFilter">
+          <select id="teacherGenderFilter" aria-label="Filter by gender">
+            <option value="">All Genders</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+
+          <select id="teacherStatusFilter" aria-label="Filter by status">
             <option value="">All Status</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
+
+          <button
+            type="button"
+            id="clearTeacherFiltersBtn"
+            class="tea-clear-btn"
+            data-no-auto-icon="true"
+            hidden
+          >
+            Reset
+          </button>
         </section>
 
         <section class="teachers-table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Teacher</th>
-                <th>Gender</th>
-                <th>Email</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
+          <div class="tea-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Teacher</th>
+                  <th scope="col">Department</th>
+                  <th scope="col">Gender</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
 
-            <tbody></tbody>
-          </table>
+              <tbody id="teachersTableBody"></tbody>
+            </table>
+          </div>
           <div class="teachers-pagination">
-            <button id="nextTeachersPage" type="button" hidden>Next</button>
+            <span id="teachersTableSummary" class="tea-page-summary" aria-live="polite">Showing 0 teachers</span>
+            <button id="nextTeachersPage" type="button" hidden>Load more teachers</button>
           </div>
         </section>
       </main>
     </div>
 
-    <div id="teacherModal" class="modal-teacher">
+    <div id="teacherModal" class="modal-teacher" role="dialog" aria-modal="true" aria-labelledby="addTeacherModalTitle">
       <div class="teacher-modal-content">
         <div class="teacher-modal-header">
-          <h2>Add Teacher</h2>
-          <button id="closeTeacherModal">&times;</button>
+          <h2 id="addTeacherModalTitle">Add Teacher</h2>
+          <button type="button" id="closeTeacherModal" aria-label="Close Add Teacher modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="teacher-modal-body">
@@ -306,7 +370,7 @@
 
                   <div class="avatar-upload-actions">
                     <label for="teacherPhoto" class="btn-secondary upload-btn">
-                      <i class="bx bx-upload"></i> Add Photo
+                      <i class="fa-solid fa-upload" aria-hidden="true"></i> Add Photo
                     </label>
                     <input
                       type="file"
@@ -326,7 +390,6 @@
                 <select
                   id="teacherRole"
                   disabled
-                  style="background-color: #e9ecef"
                 >
                   <option selected value="Teacher">Teacher</option>
                 </select>
@@ -409,11 +472,13 @@
       </div>
     </div>
 
-    <div id="editTeacherModal" class="edit-modal-teacher">
+    <div id="editTeacherModal" class="edit-modal-teacher" role="dialog" aria-modal="true" aria-labelledby="editTeacherModalTitle">
       <div class="edit-teacher-modal-content">
         <div class="edit-teacher-modal-header">
-          <h2>Edit Teacher</h2>
-          <button id="closeEditTeacherModal">&times;</button>
+          <h2 id="editTeacherModalTitle">Edit Teacher</h2>
+          <button type="button" id="closeEditTeacherModal" aria-label="Close Edit Teacher modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="edit-teacher-modal-body">
@@ -523,7 +588,7 @@
                       for="editTeacherPhoto"
                       class="btn-secondary upload-btn"
                     >
-                      <i class="bx bx-upload"></i> Change Photo
+                      <i class="fa-solid fa-upload" aria-hidden="true"></i> Change Photo
                     </label>
                     <input
                       type="file"
@@ -553,11 +618,13 @@
         </div>
       </div>
     </div>
-    <div id="viewTeacherModal" class="view-teacher-modal modern-view-modal">
+    <div id="viewTeacherModal" class="view-teacher-modal modern-view-modal" role="dialog" aria-modal="true" aria-labelledby="viewTeacherModalTitle">
       <div class="view-teacher-modal-content modern-view-modal__content">
         <div class="view-teacher-modal-header modern-view-modal__header">
-          <h2>Teacher Details</h2>
-          <button id="closeViewTeacherModal">&times;</button>
+          <h2 id="viewTeacherModalTitle">Teacher Details</h2>
+          <button type="button" id="closeViewTeacherModal" aria-label="Close Teacher Details modal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="view-teacher-body modern-view-modal__body">
@@ -624,7 +691,7 @@
           </div>
 
           <div class="view-modal-footer">
-            <button id="closeViewBtn" class="cancel-btn">Close</button>
+            <button type="button" id="closeViewBtn" class="cancel-btn">Close</button>
           </div>
         </div>
       </div>
