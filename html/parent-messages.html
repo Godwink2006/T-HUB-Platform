@@ -1,62 +1,290 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Parent Messages | T-HUB</title>
-  <link rel="stylesheet" href="/css/settings.css" />
-  <link rel="stylesheet" href="/css/parent-messages.css" />
-  <link rel="stylesheet" href="/css/utils.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
+  <head>
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parent Messages — T-HUB HSMS</title>
+    <link rel="stylesheet" href="/css/utils.css" />
+    <link rel="stylesheet" href="/css/app-visuals.css" />
+    <link rel="stylesheet" href="/css/parent-messages.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/apple-touch-icon.png"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="T-HUB" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#2563eb" />
+  </head>
+  <body class="parent-messages-page pm-access-checking">
+    <div class="pm-shell">
+      <header class="pm-topbar">
+        <div class="pm-topbar-left">
+          <div class="pm-title-row">
+            <span class="pm-title-icon" aria-hidden="true">
+              <i class="fa-solid fa-comments"></i>
+            </span>
+            <div class="pm-title-copy">
+              <div class="pm-title-chips">
+                <h1>Parent Messages</h1>
+                <span id="pmRoleChip" class="pm-chip pm-chip--role" hidden>Staff</span>
+                <span id="pmOpenChip" class="pm-chip pm-chip--open" hidden>0 open</span>
+              </div>
+              <p>
+                Review guardian inquiries assigned to your role, inspect attachments, and send timely replies.
+              </p>
+            </div>
+          </div>
+        </div>
 
-</head>
-<body>
-  <div class="academics-container">
-    <button class="menu-toggle" id="menuToggle" aria-label="Toggle Navigation" type="button"><i class="fa-solid fa-bars"></i></button>
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
-    <aside class="sidebar">
-      <div class="logo"><img id="appHeaderLogo" src="https://api.dicebear.com/7.x/initials/svg?seed=Library" alt="T-HUB" /><h2>T-HUB</h2></div>
-      <ul class="menu">
-        <li><a href="/html/dashboard.html" data-spa="false"><i class="fa-solid fa-house"></i><span>Dashboard</span></a></li>
-        <li><a href="/html/notifications.html" data-spa="false"><i class="fa-solid fa-bell"></i><span>Notifications</span></a></li>
-      </ul>
-    </aside>
-    <main class="settings-main-content main-content parent-messages-page">
-      <header class="pm-header">
-        <div><h1>Parent Messages</h1><p>Messages assigned to your school role appear here.</p></div>
-        <div class="pm-filters">
-          <label class="pm-filter" for="messageCategoryFilter"><span>Type</span>
-            <select id="messageCategoryFilter" aria-label="Filter by message type">
-              <option value="all">All types</option>
-              <option value="attendance">Attendance</option>
-              <option value="grades">Grades and assessments</option>
-              <option value="fees">Fees</option>
-              <option value="library">Library</option>
-              <option value="other">Other</option>
-            </select>
-          </label>
-          <label class="pm-filter" for="messageStatusFilter"><span>Status</span>
-            <select id="messageStatusFilter" aria-label="Filter by message status">
-              <option value="open">Open messages</option><option value="resolved">Resolved</option><option value="all">All messages</option>
-            </select>
-          </label>
+        <div class="page-header-actions pm-topbar-actions">
+          <button
+            id="refreshParentMessagesBtn"
+            class="page-refresh-button"
+            type="button"
+            aria-label="Refresh parent messages"
+            title="Refresh parent messages"
+            data-no-auto-icon="true"
+          >
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+
+          <a
+            id="pmNotificationsLink"
+            href="notifications.html"
+            class="pm-link-btn"
+            data-spa="false"
+            data-no-auto-icon="true"
+          >
+            <i class="fa-solid fa-bell" aria-hidden="true"></i>
+            <span>Notifications</span>
+          </a>
+
+          <button
+            id="pmBackBtn"
+            type="button"
+            class="pm-back-btn"
+            aria-label="Go back"
+            data-no-auto-icon="true"
+          >
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            <span>Back</span>
+          </button>
         </div>
       </header>
-      <p id="parentMessagesNotice" class="pm-notice" role="status" aria-live="polite"></p>
-      <section id="parentMessagesList" class="pm-list" aria-live="polite" aria-busy="true">
-        <p class="pm-empty">Loading assigned messages…</p>
-      </section>
-    </main>
-  </div>
-  <dialog id="pmAttachmentPreview" class="pm-preview-dialog" aria-label="Attachment preview">
-    <button id="pmAttachmentPreviewClose" class="pm-preview-close" type="button" aria-label="Close preview"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-    <img id="pmAttachmentPreviewImage" alt="Parent message attachment preview" />
-    <p id="pmAttachmentPreviewCaption"></p>
-  </dialog>  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
 
-  <script src="/js/supabase.js"></script>
-  <script src="/js/utils.js"></script>
-  <script src="/js/parent-messages.js"></script>
-</body>
+      <main class="pm-main">
+        <section class="pm-kpis" aria-label="Parent inbox summary">
+          <article class="pm-kpi-card pm-kpi-card--blue">
+            <div class="pm-kpi-head">
+              <span>Assigned Inbox</span>
+              <span class="pm-kpi-icon is-blue" aria-hidden="true">
+                <i class="fa-solid fa-inbox"></i>
+              </span>
+            </div>
+            <strong id="pmKpiTotal">--</strong>
+            <small id="pmKpiTotalSub">Messages routed to your role</small>
+          </article>
+
+          <article class="pm-kpi-card pm-kpi-card--amber">
+            <div class="pm-kpi-head">
+              <span>Open Threads</span>
+              <span class="pm-kpi-icon is-amber" aria-hidden="true">
+                <i class="fa-solid fa-envelope-open-text"></i>
+              </span>
+            </div>
+            <strong id="pmKpiOpen">--</strong>
+            <small id="pmKpiOpenSub">Awaiting staff resolution</small>
+          </article>
+
+          <article class="pm-kpi-card pm-kpi-card--emerald">
+            <div class="pm-kpi-head">
+              <span>Resolved</span>
+              <span class="pm-kpi-icon is-emerald" aria-hidden="true">
+                <i class="fa-solid fa-circle-check"></i>
+              </span>
+            </div>
+            <strong id="pmKpiResolved">--</strong>
+            <small id="pmKpiResolvedSub">Completed parent threads</small>
+          </article>
+
+          <article class="pm-kpi-card pm-kpi-card--violet">
+            <div class="pm-kpi-head">
+              <span>Conversation Replies</span>
+              <span class="pm-kpi-icon is-violet" aria-hidden="true">
+                <i class="fa-solid fa-reply-all"></i>
+              </span>
+            </div>
+            <strong id="pmKpiReplies">--</strong>
+            <small id="pmKpiRepliesSub">Messages exchanged across inbox</small>
+          </article>
+        </section>
+
+        <section class="pm-toolbar" aria-label="Filter parent messages">
+          <div class="pm-tabs-group">
+            <div id="pmStatusTabs" class="pm-status-tabs" role="tablist" aria-label="Message status filter">
+              <button
+                type="button"
+                class="pm-tab is-active"
+                role="tab"
+                aria-selected="true"
+                data-status="open"
+                data-no-auto-icon="true"
+              >
+                <span>Open</span>
+                <span id="pmCountOpen" class="pm-tab-badge">0</span>
+              </button>
+              <button
+                type="button"
+                class="pm-tab"
+                role="tab"
+                aria-selected="false"
+                data-status="resolved"
+                data-no-auto-icon="true"
+              >
+                <span>Resolved</span>
+                <span id="pmCountResolved" class="pm-tab-badge">0</span>
+              </button>
+              <button
+                type="button"
+                class="pm-tab"
+                role="tab"
+                aria-selected="false"
+                data-status="all"
+                data-no-auto-icon="true"
+              >
+                <span>All</span>
+                <span id="pmCountAll" class="pm-tab-badge">0</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="pmNeedsReplyToggle"
+              class="pm-needs-reply-btn"
+              aria-pressed="false"
+              data-no-auto-icon="true"
+            >
+              <i class="fa-solid fa-clock" aria-hidden="true"></i>
+              <span>Needs reply</span>
+              <span id="pmCountNeedsReply" class="pm-tab-badge">0</span>
+            </button>
+          </div>
+
+          <div class="pm-search-controls">
+            <div class="pm-search-wrap">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input
+                type="search"
+                id="pmSearchInput"
+                placeholder="Search subject, student, ID, message, or reply..."
+                aria-label="Search parent messages"
+              />
+            </div>
+
+            <label class="pm-filter pm-sr-only" for="messageStatusFilter">
+              <span>Status</span>
+              <select id="messageStatusFilter" aria-label="Filter by message status">
+                <option value="open">Open messages</option>
+                <option value="resolved">Resolved</option>
+                <option value="all">All messages</option>
+              </select>
+            </label>
+
+            <label class="pm-filter" for="messageCategoryFilter">
+              <select id="messageCategoryFilter" aria-label="Filter by message type">
+                <option value="all">All Categories</option>
+                <option value="attendance">Attendance</option>
+                <option value="grades">Grades &amp; Assessments</option>
+                <option value="fees">Fees &amp; Finance</option>
+                <option value="library">Library</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              id="clearPmFilters"
+              class="pm-reset-btn"
+              data-no-auto-icon="true"
+              hidden
+            >
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+          </div>
+        </section>
+
+        <div class="pm-status-strip">
+          <p id="pmResultsSummary" class="pm-results-summary">Loading assigned messages…</p>
+          <span id="pmLastUpdated" class="pm-last-updated" hidden></span>
+        </div>
+
+        <p id="parentMessagesNotice" class="pm-notice" role="status" aria-live="polite" hidden></p>
+
+        <div id="pmWorkspace" class="pm-workspace">
+          <section
+            id="parentMessagesList"
+            class="pm-list"
+            aria-label="Assigned parent messages list"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <div class="pm-loading-state">
+              <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+              <span>Loading assigned messages…</span>
+            </div>
+          </section>
+
+          <section
+            id="pmDetailPane"
+            class="pm-detail-pane"
+            aria-label="Selected message conversation"
+            hidden
+          ></section>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="pmAttachmentPreview" class="pm-preview-dialog" aria-label="Attachment preview">
+      <button
+        id="pmAttachmentPreviewClose"
+        class="pm-preview-close"
+        type="button"
+        aria-label="Close preview"
+        data-no-auto-icon="true"
+      >
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+      <img id="pmAttachmentPreviewImage" alt="Parent message attachment preview" />
+      <p id="pmAttachmentPreviewCaption"></p>
+    </dialog>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
+    <script src="/js/supabase.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/parent-messages.js"></script>
+    <script src="/js/app-icons.js"></script>
+  </body>
 </html>
