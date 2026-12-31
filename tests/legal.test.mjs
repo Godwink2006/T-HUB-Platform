@@ -36,9 +36,15 @@ test("legal page exposes modern layout, KPIs, clause search, printable sign-off,
     "legalSigPrincipal",
     "legalSigDate",
     "legalBackToTopBtn",
+    "legal-sec-5",
   ]) {
     assert.ok(html.includes(`id="${id}"`), `Missing #${id} in html/legal.html`);
   }
+
+  assert.match(html, /6 Frontend \+ 7 Backend Safeguards/);
+  assert.match(html, /Layer 13 · Integrity &amp; Logs/);
+  assert.match(html, /Technical Configuration Note/);
+  assert.match(html, /5 of 5 sections/);
 
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i, "No inline event handlers in html/legal.html");
   assert.doesNotMatch(html, /<script(?![^>]*src=)[^>]*>/i, "No inline scripts in html/legal.html");
@@ -47,6 +53,9 @@ test("legal page exposes modern layout, KPIs, clause search, printable sign-off,
   assert.match(css, /\.lg-kpis/);
   assert.match(css, /\.lg-layout/);
   assert.match(css, /\.lg-matrix-box/);
+  assert.match(css, /\.lg-layers-grid/);
+  assert.match(css, /\.lg-layer-card/);
+  assert.match(css, /\.lg-tech-note/);
   assert.match(css, /\.lg-back-top-btn/);
   assert.match(css, /@media print[\s\S]*\.lg-section[\s\S]*display:\s*block\s*!important/);
 

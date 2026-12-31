@@ -112,7 +112,7 @@
             type="search"
             id="legalSearchInput"
             class="lg-search-input"
-            placeholder="Filter clauses by keyword (e.g., RLS, audit logs, 10 MB, transfer code, export)..."
+            placeholder="Filter clauses by keyword (e.g., RLS, CSP, audit logs, webhooks, 10 MB, export)..."
             aria-label="Search pilot terms and privacy clauses"
           />
           <button
@@ -125,7 +125,7 @@
             <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
-        <span id="legalMatchCount" class="lg-match-pill">4 of 4 sections</span>
+        <span id="legalMatchCount" class="lg-match-pill">5 of 5 sections</span>
       </section>
 
       <div class="lg-layout">
@@ -136,6 +136,7 @@
             <a class="lg-toc-link" href="#legal-sec-2">2. Data Ownership &amp; Entry</a>
             <a class="lg-toc-link" href="#legal-sec-3">3. Privacy &amp; Protection</a>
             <a class="lg-toc-link" href="#legal-sec-4">4. Acceptable Use &amp; Exit</a>
+            <a class="lg-toc-link" href="#legal-sec-5">5. Security Layers Guide</a>
             <a class="lg-toc-link" href="#legal-sec-summary">Privacy Matrix</a>
             <a class="lg-toc-link" href="#legal-sec-signoff">Optional Acknowledgment</a>
           </nav>
@@ -364,6 +365,185 @@
                 request full removal of test/pilot records.
               </li>
             </ul>
+          </section>
+
+          <section id="legal-sec-5" class="lg-section lg-section--security">
+            <div class="lg-section-head">
+              <h2>
+                <span class="lg-sec-num">5</span>
+                <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                Platform Security Layers (6 Frontend + 7 Backend Safeguards)
+              </h2>
+              <button
+                type="button"
+                class="lg-sec-copy"
+                data-copy-legal="legal-sec-5"
+                title="Copy link to Section 5"
+                aria-label="Copy link to Section 5"
+              >
+                <i class="fa-solid fa-link" aria-hidden="true"></i>
+              </button>
+            </div>
+            <p>
+              T-HUB uses <strong>13 defense-in-depth security layers</strong> split across
+              your browser/app (<strong>6 Frontend Layers</strong>) and the cloud server
+              and database (<strong>7 Backend Layers</strong>). Think of each layer as an
+              independent locked gate: even if someone tampers with a screen in the browser,
+              every request must still pass multiple server and database checks before any
+              record can be viewed or changed.
+            </p>
+
+            <div class="lg-layers-group">
+              <h3 class="lg-layers-heading">
+                <i class="fa-solid fa-laptop-code" aria-hidden="true"></i>
+                Frontend Security Layers (In Your Browser &amp; App — 6 Layers)
+              </h3>
+              <div class="lg-layers-grid">
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 1 · Headers &amp; CSP</span>
+                  <strong>Strict Browser Headers &amp; Content Security Policy</strong>
+                  <p>
+                    Tells your browser to force encrypted HTTPS connections (<code>HSTS</code>),
+                    block embedding T-HUB inside hidden third-party frames (<code>X-Frame-Options: DENY</code>),
+                    disable unused hardware sensors, and refuse unapproved inline scripts.
+                  </p>
+                  <small><em>What it's for:</em> Prevents fake lookalike framing attacks (clickjacking) and unauthorized script injection.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 2 · XSS &amp; URL Safety</span>
+                  <strong>HTML Escaping &amp; Safe Link Filtering</strong>
+                  <p>
+                    Escapes user-entered text (<code>escapeHTML</code>), avoids inline click handlers, pins verified library versions, and rejects unsafe link schemes (like <code>javascript:</code> URLs or external notification redirects).
+                  </p>
+                  <small><em>What it's for:</em> Stops harmful code hidden inside typed names, notes, or attachments from running in anyone's browser.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 3 · Fail-Closed Login</span>
+                  <strong>Session Guard &amp; Dedicated-App Isolation</strong>
+                  <p>
+                    Blocks screen access if authentication cannot initialize, signs out expired sessions, and keeps Student, Parent, and Librarian logins inside their separate dedicated apps.
+                  </p>
+                  <small><em>What it's for:</em> Guarantees an unverified browser or non-staff portal role cannot open the staff administration console.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 4 · Role &amp; Status Guards</span>
+                  <strong>Screen Locking &amp; Role Navigation Filtering</strong>
+                  <p>
+                    Hides protected screens until your account status is verified as <code>active</code>, checks allowed page lists for Admin, Accountant, Teacher, and Receptionist roles, and hides unauthorized sidebar links.
+                  </p>
+                  <small><em>What it's for:</em> Prevents staff from opening screens outside their duties and immediately locks out deactivated accounts.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 5 · Clean Log Out</span>
+                  <strong>Push Turn-Off &amp; Local Device Wipe on Sign-Out</strong>
+                  <p>
+                    When you log out, T-HUB first removes this browser's Web Push subscription and turns off push alerts for your account while your login key is still valid, then wipes saved cache, cookies, and storage.
+                  </p>
+                  <small><em>What it's for:</em> Protects shared school computers so logged-out staff never continue receiving private device alerts.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 6 · Automated CI Audits</span>
+                  <strong>Continuous Security Header &amp; Code Checks</strong>
+                  <p>
+                    Automated tests verify every update for matching server headers, safe coding rules, pinned software versions, and excluded repository metadata before deployment.
+                  </p>
+                  <small><em>What it's for:</em> Catches accidental security gaps early before changes reach partner schools.</small>
+                </article>
+              </div>
+            </div>
+
+            <div class="lg-layers-group">
+              <h3 class="lg-layers-heading">
+                <i class="fa-solid fa-server" aria-hidden="true"></i>
+                Backend Security Layers (On Server &amp; Database — 7 Layers)
+              </h3>
+              <div class="lg-layers-grid">
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 7 · API Limits</span>
+                  <strong>Row Query Caps &amp; Default-Deny Permissions</strong>
+                  <p>
+                    Caps API reads at <code>1,000</code> rows per request (<code>max_rows</code>) and revokes open table/function access (<code>REVOKE ALL</code>) so only explicitly approved operations exist.
+                  </p>
+                  <small><em>What it's for:</em> Stops bulk data scraping and keeps internal database functions unreachable by default.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 8 · Edge Gateways</span>
+                  <strong>Origin Allowlists, JWT Checks &amp; Webhook Secrets</strong>
+                  <p>
+                    Privileged server functions enforce allowed website origins (<code>ALLOWED_ORIGINS</code>), re-verify the caller's session token, role, and active status on the server, and protect automated push triggers with a private webhook key (<code>PUSH_WEBHOOK_SECRET</code>).
+                  </p>
+                  <small><em>What it's for:</em> Ensures sensitive operations like creating accounts or sending push notifications cannot be triggered by outsiders.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 9 · Tenant RLS</span>
+                  <strong>PostgreSQL Row-Level Isolation</strong>
+                  <p>
+                    Database policies automatically tag and filter every query by the user's <code>school_id</code>, role helper, teacher class assignment, or active parent-student link.
+                  </p>
+                  <small><em>What it's for:</em> Guarantees one school can never view or edit another school's students, attendance, grades, or finances.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 10 · Restrictive Locks</span>
+                  <strong>Mandatory <code>RESTRICTIVE</code> Guard Policies</strong>
+                  <p>
+                    Strict database locks apply across tables (<code>active_user_guard</code>, <code>tenant_active_guard</code>, <code>check_school_access</code>, submitted-only visibility, graduated locks, and <code>pg_trigger_depth() &gt; 0</code>) that must pass alongside regular permissions.
+                  </p>
+                  <small><em>What it's for:</em> Automatically freezes inactive schools, hides unsubmitted drafts, prevents fake alert inserts, and blocks deactivated users at the database core.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 11 · Private Logic</span>
+                  <strong>Hidden <code>private</code> Schema &amp; Locked RPCs</strong>
+                  <p>
+                    Sensitive security checks live inside an internal <code>private</code> database schema, and privileged stored procedures run with locked search paths (<code>SET search_path = ''</code>) while re-checking identity and ownership inside Postgres.
+                  </p>
+                  <small><em>What it's for:</em> Prevents attackers from exploiting schema path tricks or bypassing school business rules.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 12 · Private Files</span>
+                  <strong>Private Buckets, File Caps &amp; Short-Lived URLs</strong>
+                  <p>
+                    Files (such as Parent Message attachments) live in non-public buckets with 10 MB size caps, strict file-type rules, uploader path policies, and temporary 5-minute (<code>300s</code>) signed links.
+                  </p>
+                  <small><em>What it's for:</em> Keeps excuse notes, IDs, and payment receipts unreachable by guessing public web links.</small>
+                </article>
+
+                <article class="lg-layer-card">
+                  <span class="lg-layer-tag">Layer 13 · Integrity &amp; Logs</span>
+                  <strong>Validation Constraints &amp; Redacted Audit Trails</strong>
+                  <p>
+                    Column rules, cross-school integrity triggers, and database audit triggers automatically record important writes while stripping out passwords, phone numbers, DOBs, and medical notes.
+                  </p>
+                  <small><em>What it's for:</em> Preserves a reliable accountability trail without leaking personal information into activity logs.</small>
+                </article>
+              </div>
+            </div>
+
+            <div class="lg-tech-note" role="note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <div>
+                <strong>Technical Configuration Note (Why Certain Rules Are Written That Way):</strong>
+                <ul class="lg-list lg-note-list">
+                  <li>
+                    <strong>CSP Compatibility Flags (<code>'unsafe-inline'</code> on Styles / <code>'unsafe-eval'</code> on Scripts):</strong>
+                    Inline HTML <code>&lt;script&gt;</code> blocks and <code>onclick=</code> attributes stay strictly banned. The <code>'unsafe-inline'</code> setting only covers visual <code>style-src</code> CSS rules so dynamic page layouts display properly, while <code>'unsafe-eval'</code> stays limited to approved same-origin/CDN library code for browser compatibility.
+                  </li>
+                  <li>
+                    <strong><code>ALLOWED_ORIGINS</code> Secret Fallback:</strong>
+                    When the production domain list is set in Supabase Secrets (<code>ALLOWED_ORIGINS</code>), Edge Functions reject requests from unknown websites (HTTP <code>403</code>). If left blank during local development, requests fall back to open testing mode so developers can run local checks before configuring production origins.
+                  </li>
+                </ul>
+              </div>
+            </div>
           </section>
 
           <section id="legal-sec-summary" class="lg-matrix-box">

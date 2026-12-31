@@ -560,13 +560,114 @@ body.legal-page {
 }
 
 .lg-list code,
-.lg-matrix-item code {
+.lg-matrix-item code,
+.lg-layer-card code,
+.lg-tech-note code {
   padding: 1px 6px;
   border-radius: 6px;
   background: #f1f5f9;
   color: #1e3a8a;
   font-size: 12px;
   font-weight: 600;
+}
+
+.lg-section--security {
+  break-inside: auto;
+}
+
+.lg-layers-group {
+  margin-top: 16px;
+}
+
+.lg-layers-heading {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--lg-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lg-layers-heading i {
+  color: var(--lg-primary);
+}
+
+.lg-layers-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lg-layer-card {
+  background: #f8fafc;
+  border: 1px solid var(--lg-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  break-inside: avoid;
+}
+
+.lg-layer-tag {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--lg-primary-soft);
+  color: var(--lg-primary-dark);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.lg-layer-card strong {
+  font-size: 13px;
+  color: var(--lg-text);
+  line-height: 1.35;
+}
+
+.lg-layer-card p {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.lg-layer-card small {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 11.8px;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.lg-tech-note {
+  margin-top: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 12.8px;
+  break-inside: avoid;
+}
+
+.lg-tech-note i {
+  margin-top: 3px;
+  color: var(--lg-primary);
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.lg-note-list {
+  margin-top: 6px;
+  font-size: 12.5px;
 }
 
 .lg-matrix-box {
@@ -760,6 +861,7 @@ body.legal-page {
 @media (max-width: 680px) {
   .lg-kpis,
   .lg-matrix-grid,
+  .lg-layers-grid,
   .lg-signoff-grid {
     grid-template-columns: 1fr;
   }
