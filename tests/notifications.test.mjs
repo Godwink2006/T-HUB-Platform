@@ -465,3 +465,125 @@ test("notifications center helpers categorize, group, format, and filter alerts 
     "2",
   );
 });
+
+test("teacher workflow notifications map metadata, deep links, push routing, and hardened SQL triggers/cron", async () => {
+  const [migrationSql, pushFn, notifJs, notifHtml] = await Promise.all([
+    readFile(
+      path.join(
+        projectRoot,
+        "supabase",
+        "migrations",
+        "20261231000400_teacher_workflow_notifications.sql",
+      ),
+      "utf8",
+    ),
+    readFile(
+      path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+      "utf8",
+    ),
+    readFile(path.join(projectRoot, "js", "notifications.js"), "utf8"),
+    readFile(path.join(projectRoot, "html", "notifications.html"), "utf8"),
+  ]);
+
+  // 1. UI helper coverage for all 5 teacher types
+  const helperCode = notifJs.slice(0, notifJs.indexOf('document.addEventListener("DOMContentLoaded"'));
+  const uiCtx = vm.createContext({ globalThis: {}, Date, Intl });
+  vm.runInContext(
+    `${helperCode}
+    globalThis.__teacherNotifHelpers = { getNotificationMeta, getNotificationAction };`,
+    uiCtx,
+  );
+  const { getNotificationMeta, getNotificationAction } = uiCtx.globalThis.__teacherNotifHelpers;
+
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("teacher_assignment"))), {
+    category: "academics",
+    label: "Teaching Load",
+    icon: "fa-chalkboard-user",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("timetable_update"))), {
+    category: "academics",
+    label: "Timetable",
+    icon: "fa-table-cells",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("deadline_reminder"))), {
+    category: "academics",
+    label: "Deadline Alert",
+    icon: "fa-hourglass-half",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("class_roster"))), {
+    category: "academics",
+    label: "Class Roster",
+    icon: "fa-user-plus",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("parent_message_sla"))), {
+    category: "messages",
+    label: "Message SLA",
+    icon: "fa-clock-rotate-left",
+  });
+
+  assert.equal(getNotificationAction({ type: "teacher_assignment" }, "teacher")?.href, "my-assignments.html");
+  assert.equal(getNotificationAction({ type: "teacher_assignment" }, "admin"), null);
+  assert.equal(getNotificationAction({ type: "timetable_update" }, "teacher")?.href, "my-timetable.html");
+  assert.equal(getNotificationAction({ type: "class_roster" }, "teacher")?.href, "attendance.html");
+  assert.equal(
+    getNotificationAction({ type: "deadline_reminder", message: "2 drafted grade sheet(s)" }, "teacher")?.href,
+    "grades.html",
+  );
+  assert.equal(
+    getNotificationAction({ type: "deadline_reminder", message: "1 drafted attendance session(s)" }, "teacher")?.href,
+    "attendance.html",
+  );
+  assert.equal(getNotificationAction({ type: "parent_message_sla" }, "teacher")?.href, "parent-messages.html");
+  assert.match(notifHtml, /<option value="academics">/);
+
+  // 2. Push notification deep linking & parent fan-out bypass
+  assert.match(pushFn, /STAFF_ONLY_NOTIFICATION_TYPES/);
+  assert.match(pushFn, /!STAFF_ONLY_NOTIFICATION_TYPES\.has\(normalizedType\)/);
+
+  const pushHelperTs = pushFn.match(/function resolveStaffNotificationUrl\([\s\S]*?\r?\n\}/)?.[0];
+  assert.ok(pushHelperTs, "resolveStaffNotificationUrl exists in send-push-notification/index.ts");
+  const pushHelperJs = pushHelperTs.replace(
+    /function resolveStaffNotificationUrl\([\s\S]*?\)\s*:\s*string\s*\{/,
+    "function resolveStaffNotificationUrl(normalizedType, message, title) {",
+  );
+  const pushCtx = vm.createContext({});
+  vm.runInContext(
+    `${pushHelperJs}\nglobalThis.resolveStaffNotificationUrl = resolveStaffNotificationUrl;`,
+    pushCtx,
+  );
+  assert.equal(pushCtx.resolveStaffNotificationUrl("teacher_assignment"), "/html/my-assignments.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("timetable_update"), "/html/my-timetable.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("class_roster"), "/html/my-assignments.html");
+  assert.equal(
+    pushCtx.resolveStaffNotificationUrl("deadline_reminder", "You have 1 drafted grade sheet(s)."),
+    "/html/grades.html",
+  );
+  assert.equal(
+    pushCtx.resolveStaffNotificationUrl("deadline_reminder", "You have 1 drafted attendance session(s)."),
+    "/html/attendance.html",
+  );
+  assert.equal(pushCtx.resolveStaffNotificationUrl("parent_message_sla"), "/html/parent-messages.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("front_desk_visitor"), "/html/front-desk.html");
+
+  // 3. SQL migration security & completeness checks
+  assert.doesNotMatch(migrationSql, /CREATE(?:\s+OR\s+REPLACE)?\s+FUNCTION\s+public\.[\s\S]*?SECURITY\s+DEFINER/i);
+  assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS private\.notification_dispatch_log/);
+  assert.match(migrationSql, /REVOKE ALL ON TABLE private\.notification_dispatch_log FROM PUBLIC, anon, authenticated;/);
+  assert.match(migrationSql, /CREATE TRIGGER teacher_assignments_notify_insert_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER teacher_assignments_notify_row_change/);
+  assert.match(migrationSql, /CREATE TRIGGER timetable_lessons_notify_insert_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER timetable_lessons_notify_update_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER timetable_lessons_notify_delete_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER timetables_notify_status_change/);
+  assert.match(migrationSql, /CREATE TRIGGER timetables_notify_before_delete/);
+  assert.match(migrationSql, /CREATE TRIGGER periods_notify_teachers_on_update/);
+  assert.match(migrationSql, /CREATE TRIGGER student_enrollments_notify_teachers_insert/);
+  assert.match(migrationSql, /CREATE TRIGGER student_enrollments_notify_teachers_update/);
+  assert.match(migrationSql, /private\.process_teacher_deadline_and_sla_notifications\(\)/);
+  assert.doesNotMatch(migrationSql, /CREATE\s+EXTENSION[\s\S]*?pg_cron/i);
+  assert.match(migrationSql, /cron\.schedule\(\s*'notify-teacher-deadlines-and-sla'/);
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Only database events create teacher workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'teacher_assignment'[\s\S]*?'timetable_update'[\s\S]*?'deadline_reminder'[\s\S]*?'class_roster'[\s\S]*?'parent_message_sla'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
+  );
+});

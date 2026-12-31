@@ -13,8 +13,36 @@ function getNotificationMeta(type) {
   if (normalized.startsWith("parent_message")) {
     return {
       category: "messages",
-      label: "Parent Message",
-      icon: "fa-envelope-open-text",
+      label: normalized === "parent_message_sla" ? "Message SLA" : "Parent Message",
+      icon: normalized === "parent_message_sla" ? "fa-clock-rotate-left" : "fa-envelope-open-text",
+    };
+  }
+  if (normalized === "teacher_assignment") {
+    return {
+      category: "academics",
+      label: "Teaching Load",
+      icon: "fa-chalkboard-user",
+    };
+  }
+  if (normalized === "timetable_update") {
+    return {
+      category: "academics",
+      label: "Timetable",
+      icon: "fa-table-cells",
+    };
+  }
+  if (normalized === "deadline_reminder") {
+    return {
+      category: "academics",
+      label: "Deadline Alert",
+      icon: "fa-hourglass-half",
+    };
+  }
+  if (normalized === "class_roster") {
+    return {
+      category: "academics",
+      label: "Class Roster",
+      icon: "fa-user-plus",
     };
   }
   if (
@@ -124,6 +152,72 @@ function filterNotificationItems(items, filters = {}) {
       .toLowerCase();
     return haystack.includes(search);
   });
+}
+
+function getNotificationAction(item, userRole = "") {
+  const normalized = String(item?.type || "")
+    .trim()
+    .toLowerCase();
+  const role = String(userRole || "").trim().toLowerCase();
+
+  if (normalized.startsWith("parent_message")) {
+    return {
+      href: "parent-messages.html",
+      label: "Open inbox",
+      icon: "fa-envelope-open-text",
+      className: "open-parent-message-inbox",
+    };
+  }
+  if (normalized === "front_desk_visitor" && ["admin", "receptionist"].includes(role)) {
+    return {
+      href: "front-desk.html",
+      label: "Front Desk",
+      icon: "fa-bell-concierge",
+      className: "open-front-desk-link",
+    };
+  }
+  if (normalized === "teacher_assignment" && role === "teacher") {
+    return {
+      href: "my-assignments.html",
+      label: "My Assignments",
+      icon: "fa-chalkboard-user",
+      className: "open-teacher-assignment-link",
+    };
+  }
+  if (normalized === "timetable_update" && role === "teacher") {
+    return {
+      href: "my-timetable.html",
+      label: "My Timetable",
+      icon: "fa-table-cells",
+      className: "open-teacher-timetable-link",
+    };
+  }
+  if (normalized === "deadline_reminder") {
+    const context = `${item?.title || ""} ${item?.message || ""}`.toLowerCase();
+    if (context.includes("grade")) {
+      return {
+        href: "grades.html",
+        label: "Open Grades",
+        icon: "fa-pen-to-square",
+        className: "open-deadline-target-link",
+      };
+    }
+    return {
+      href: "attendance.html",
+      label: "Open Attendance",
+      icon: "fa-calendar-check",
+      className: "open-deadline-target-link",
+    };
+  }
+  if (normalized === "class_roster" && role === "teacher") {
+    return {
+      href: "attendance.html",
+      label: "Take Attendance",
+      icon: "fa-user-check",
+      className: "open-roster-target-link",
+    };
+  }
+  return null;
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -375,10 +469,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const itemId = escapeText(item.id);
       const relativeTime = formatNotificationRelativeTime(item.created_at, now);
       const exactTime = item.created_at ? new Date(item.created_at).toLocaleString() : "";
-      const isParentMessage = String(item.type || "").toLowerCase().startsWith("parent_message");
-      const isFrontDesk =
-        String(item.type || "").toLowerCase() === "front_desk_visitor" &&
-        ["admin", "receptionist"].includes(userRole);
+      const action = getNotificationAction(item, userRole);
 
       parts.push(`
         <div data-id="${itemId}" class="notif-item ${item.is_read ? "is-read" : "is-unread"}">
@@ -401,13 +492,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
           <div class="notification-item-actions">
             ${
-              isParentMessage
-                ? `<button type="button" class="open-parent-message-inbox notification-action-btn" data-id="${itemId}"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Open inbox</button>`
-                : ""
-            }
-            ${
-              isFrontDesk
-                ? `<button type="button" class="open-front-desk-link notification-action-btn" data-id="${itemId}"><i class="fa-solid fa-bell-concierge" aria-hidden="true"></i> Front Desk</button>`
+              action
+                ? `<button type="button" class="${escapeText(action.className)} open-notification-target notification-action-btn" data-id="${itemId}" data-href="${escapeText(action.href)}"><i class="fa-solid ${escapeText(action.icon)}" aria-hidden="true"></i> ${escapeText(action.label)}</button>`
                 : ""
             }
             ${
@@ -432,23 +518,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
     });
 
-    document.querySelectorAll(".open-parent-message-inbox").forEach((btn) => {
+    document.querySelectorAll(".open-notification-target").forEach((btn) => {
       btn.addEventListener?.("click", async (e) => {
         e.stopPropagation();
         const id = btn.getAttribute?.("data-id");
+        const href = btn.getAttribute?.("data-href");
         const target = notificationsData.find((n) => n.id === id);
         if (target && !target.is_read) await markAsRead(target.id);
-        window.location.href = "parent-messages.html";
-      });
-    });
-
-    document.querySelectorAll(".open-front-desk-link").forEach((btn) => {
-      btn.addEventListener?.("click", async (e) => {
-        e.stopPropagation();
-        const id = btn.getAttribute?.("data-id");
-        const target = notificationsData.find((n) => n.id === id);
-        if (target && !target.is_read) await markAsRead(target.id);
-        window.location.href = "front-desk.html";
+        if (href) window.location.href = href;
       });
     });
 

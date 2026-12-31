@@ -84,11 +84,20 @@ Deno.serve(async (request) => {
     "attendance_bulk_student_summary",
     "academic_bulk_student_summary",
   ].includes(normalizedType);
+  const STAFF_ONLY_NOTIFICATION_TYPES = new Set([
+    "teacher_assignment",
+    "timetable_update",
+    "deadline_reminder",
+    "class_roster",
+    "parent_message",
+    "parent_message_sla",
+    "front_desk_visitor",
+  ]);
 
   // Bulk submissions create their own one-per-parent summary notification.
-  // Skip the usual student-to-parent fan-out for those student notifications.
+  // Staff workflow types target individual staff profiles, never student->parent links.
   let parentLinks: { parent_user_id: string }[] = [];
-  if (!isBulkStudentSummary) {
+  if (!isBulkStudentSummary && !STAFF_ONLY_NOTIFICATION_TYPES.has(normalizedType)) {
     const { data, error: parentLinksError } = await adminClient
       .from("parent_student_links")
       .select("parent_user_id")
@@ -218,12 +227,20 @@ Deno.serve(async (request) => {
     normalizedType === "parent_message_reply" ||
     recipientRole === "parent";
 
+  const staffUrl = resolveStaffNotificationUrl(
+    normalizedType,
+    notification.message,
+    notification.title,
+  );
   const recipientPayload = isDirectParentNotification
     ? {
         ...studentPayload,
         url: "/html/parent-dashboard.html",
       }
-    : studentPayload;
+    : {
+        ...studentPayload,
+        url: staffUrl,
+      };
 
   return await deliverPushes(subscriptions || [], (subscription) =>
     parentUserIdSet.has(subscription.user_id)
@@ -645,6 +662,34 @@ function base64UrlToBytes(value: string): Uint8Array {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
   const binary = atob((value + padding).replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function resolveStaffNotificationUrl(
+  normalizedType: string,
+  message?: string,
+  title?: string,
+): string {
+  switch (normalizedType) {
+    case "teacher_assignment":
+      return "/html/my-assignments.html";
+    case "timetable_update":
+      return "/html/my-timetable.html";
+    case "class_roster":
+      return "/html/my-assignments.html";
+    case "deadline_reminder": {
+      const text = `${title || ""} ${message || ""}`.toLowerCase();
+      if (text.includes("grade")) return "/html/grades.html";
+      if (text.includes("attendance")) return "/html/attendance.html";
+      return "/html/academics.html";
+    }
+    case "parent_message":
+    case "parent_message_sla":
+      return "/html/parent-messages.html";
+    case "front_desk_visitor":
+      return "/html/front-desk.html";
+    default:
+      return "/html/notifications.html";
+  }
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {
