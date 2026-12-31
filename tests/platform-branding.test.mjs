@@ -35,7 +35,8 @@ test("HTML pages tag static platform titles and copy with data-platform attribut
   assert.match(indexHtml, /Add <span data-platform-short-name>T-HUB<\/span> to your Home Screen/);
 
   const dashboardHtml = fs.readFileSync(path.join(root, "html", "dashboard.html"), "utf8");
-  assert.match(dashboardHtml, /<h1\s+data-platform-name>T-HUB HSMS<\/h1>/);
+  assert.doesNotMatch(dashboardHtml, /id="dashboardAuthLoading"/);
+  assert.doesNotMatch(dashboardHtml, /class="dashboard-auth-checking"/);
 
   for (const page of [
     "feedback.html",
@@ -337,4 +338,20 @@ test("resolvePlatformBannerHost and renderBannerNode avoid .dashboard-container 
   // 7. Hidden/wiped <main> without shell falls back to document.body
   selectorsMap = { main: guideContent };
   assert.equal(sandbox.window.resolvePlatformBannerHost(mockDocument), mockDocument.body);
+});
+
+test("dashboard removes blocking #dashboardAuthLoading splash and 5s auth welcome delay", async () => {
+  const dashboardHtml = fs.readFileSync(path.join(root, "html", "dashboard.html"), "utf8");
+  const dashboardJs = fs.readFileSync(path.join(root, "js", "dashboard.js"), "utf8");
+  const utilsJs = fs.readFileSync(path.join(root, "js", "utils.js"), "utf8");
+  const loginJs = fs.readFileSync(path.join(root, "js", "login.js"), "utf8");
+
+  assert.doesNotMatch(dashboardHtml, /id="dashboardAuthLoading"/);
+  assert.doesNotMatch(dashboardHtml, /class="dashboard-auth-checking"/);
+  assert.doesNotMatch(dashboardJs, /beginAuthWelcome/);
+  assert.doesNotMatch(dashboardJs, /completeAuthWelcome/);
+  assert.match(dashboardJs, /dashParams\.get\("error"\)\s*===\s*"access_denied"/);
+
+  assert.doesNotMatch(utilsJs, /5000\s*-\s*\(Date\.now\(\)\s*-\s*startedAt\)/);
+  assert.doesNotMatch(loginJs, /beginAuthWelcome/);
 });

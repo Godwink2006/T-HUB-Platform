@@ -1135,14 +1135,7 @@ const AUTH_WELCOME_STARTED_AT_KEY = "tHubAuthWelcomeStartedAt";
 let authWelcomeCompletionPromise = null;
 
 window.beginAuthWelcome = function () {
-  document.documentElement.classList.add("auth-welcome-open");
-  try {
-    if (!sessionStorage.getItem(AUTH_WELCOME_STARTED_AT_KEY)) {
-      sessionStorage.setItem(AUTH_WELCOME_STARTED_AT_KEY, String(Date.now()));
-    }
-  } catch (error) {
-    console.warn("Could not record the welcome screen start time:", error);
-  }
+  window.clearAuthWelcome();
 };
 
 window.clearAuthWelcome = function () {
@@ -1155,27 +1148,9 @@ window.clearAuthWelcome = function () {
 };
 
 window.completeAuthWelcome = function () {
-  if (authWelcomeCompletionPromise) return authWelcomeCompletionPromise;
-
-  let startedAt = 0;
-  try {
-    startedAt = Number(sessionStorage.getItem(AUTH_WELCOME_STARTED_AT_KEY)) || 0;
-  } catch (error) {
-    console.warn("Could not read the welcome screen start time:", error);
-  }
-  if (!startedAt) {
-    window.clearAuthWelcome();
-    return Promise.resolve();
-  }
-
-  const remainingMs = Math.max(0, 5000 - (Date.now() - startedAt));
-  authWelcomeCompletionPromise = new Promise((resolve) => {
-    window.setTimeout(resolve, remainingMs);
-  }).finally(() => {
-    window.clearAuthWelcome();
-    authWelcomeCompletionPromise = null;
-  });
-  return authWelcomeCompletionPromise;
+  window.clearAuthWelcome();
+  authWelcomeCompletionPromise = null;
+  return Promise.resolve();
 };
 
 function prependActivityToUI(activity) {

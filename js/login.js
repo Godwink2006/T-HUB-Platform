@@ -4,7 +4,7 @@ function togglePassword(id) {
 }
 
 const form = document.getElementById("loginForm");
-window.beginAuthWelcome?.();
+window.clearAuthWelcome?.();
 
 const LOGIN_SEPARATE_APP_ROLES = new Set(["student", "parent", "librarian"]);
 
@@ -139,13 +139,11 @@ form.addEventListener("submit", async (e) => {
       );
     }
 
-    window.beginAuthWelcome?.();
+    window.clearAuthWelcome?.();
     document.body.classList.add("login-auth-checking");
     showToast("Login successful!", "success");
 
-    setTimeout(() => {
-      window.location.replace("/html/dashboard.html");
-    }, 800);
+    window.location.replace("/html/dashboard.html");
   } catch (err) {
     showToast(err.message, "error");
     console.error(err);

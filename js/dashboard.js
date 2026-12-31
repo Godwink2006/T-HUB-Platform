@@ -444,8 +444,8 @@ function escapeHtml(str) {
     .replace(/'/g, "&#039;");
 }
 
-async function finishDashboardAccessCheck() {
-  await window.completeAuthWelcome?.();
+function finishDashboardAccessCheck() {
+  window.clearAuthWelcome?.();
   document.documentElement.classList.remove("auth-welcome-open");
   document.documentElement.classList.remove("announcement-delete-open");
   document.body.classList.remove("dashboard-auth-checking");
@@ -772,6 +772,8 @@ async function loadDashboardAnnouncements(options = {}) {
     const user = authContext?.user;
     const profile = authContext?.profile;
     if (DASHBOARD_SEPARATE_APP_ROLES.has(String(profile?.role || "").toLowerCase())) {
+      finishDashboardAccessCheck();
+      window.location.replace("/index.html?error=separate_app_role");
       return;
     }
     if (!user) {
@@ -1401,13 +1403,28 @@ async function loadDashboardStats(schoolId, userRole = "") {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  window.beginAuthWelcome?.();
+  window.clearAuthWelcome?.();
   try {
+    const dashParams = new URLSearchParams(window.location.search);
+    if (dashParams.get("error") === "access_denied") {
+      if (typeof showToast === "function") {
+        showToast("Access denied. You do not have permission to view that page.", "error");
+      }
+      dashParams.delete("error");
+      const cleanQuery = dashParams.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}${window.location.hash || ""}`,
+      );
+    }
 
     const authContext = await window.getAuthContext();
     const user = authContext?.user;
     const profile = authContext?.profile;
     if (DASHBOARD_SEPARATE_APP_ROLES.has(String(profile?.role || "").toLowerCase())) {
+      finishDashboardAccessCheck();
+      window.location.replace("/index.html?error=separate_app_role");
       return;
     }
     if (!user) {
