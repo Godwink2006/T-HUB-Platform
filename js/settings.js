@@ -658,7 +658,7 @@ async function initSettingsPage(options = {}) {
               <span class="set-card-badge">Alerts</span>
             </div>
             <h4>Push Notifications</h4>
-            <p id="pushNotificationStatus">Choose whether <span data-platform-short-name>T-HUB</span> notifications are enabled on this device.</p>
+            <p id="pushNotificationStatus">Choose whether <span data-platform-short-name>T-HUB</span> notifications are enabled on this device. Tip: turn them off before logging out on a shared device.</p>
           </div>
           <div class="set-card-footer">
             <span class="set-card-meta">
@@ -683,11 +683,11 @@ async function initSettingsPage(options = {}) {
               <span class="set-card-badge">Session</span>
             </div>
             <h4>Log Out</h4>
-            <p>Sign out on this device and remove saved data for this site.</p>
+            <p>Sign out on this device, turn off push alerts, and remove saved data for this site.</p>
           </div>
           <div class="set-card-footer">
             <span class="set-card-meta">
-              <i class="fa-solid fa-broom" aria-hidden="true"></i> Clears local cache &amp; session
+              <i class="fa-solid fa-broom" aria-hidden="true"></i> Turns off alerts &amp; clears session
             </span>
             <button id="clearBrowserDataBtn" type="button" class="manage-btn clear-browser-data-btn">
               Log Out <i class="fa-solid fa-right-from-bracket"></i>
@@ -796,8 +796,8 @@ async function initPushNotificationSetup() {
       ? `Disable on This Device <i class="fa-solid fa-bell-slash"></i>`
       : `Enable on This Device <i class="fa-solid fa-bell"></i>`;
     status.textContent = isEnabled
-      ? "This device subscription is saved. Grades, attendance, library, and other updates will be delivered."
-      : "Notifications are off on this device. You can enable them to receive updates whenever you are ready.";
+      ? "This device subscription is saved. Grades, attendance, library, and other updates will be delivered. Tip: Turn off push notifications before logging out of a shared device."
+      : "Notifications are off on this device. Enable them whenever ready, and turn them off before logging out on shared devices.";
   };
 
   try {

@@ -965,15 +965,16 @@
       actions: [
         {
           name: "Push Notifications → Enable / Disable on This Device",
-          desc: "Registers your browser's Web Push subscription so you receive T-HUB alerts even when the tab is closed (requires HTTPS and browser notification permission).",
+          desc: "Registers your browser's Web Push subscription so you receive T-HUB alerts even when the tab is closed (requires HTTPS and browser notification permission). Recommended: disable notifications here before logging out of any shared device.",
         },
         {
           name: "Log Out",
-          desc: "Opens confirmation dialog, signs out of Supabase Auth, and clears local site caches, storage, and service worker state on that device.",
+          desc: "Opens confirmation dialog, turns off Web Push notifications on this device, signs out of Supabase Auth, and clears local site caches, storage, and service worker state on that device.",
         },
       ],
       rules: [
         "If the button says Blocked in Browser, click the site lock/info icon in your browser's address bar and set Notifications to Allow.",
+        "Always turn off push notifications before logging out on a shared or borrowed device so alerts do not stay tied to that browser.",
       ],
     },
     {
