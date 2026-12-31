@@ -1448,3 +1448,395 @@ if (window.supabaseClient?.auth?.onAuthStateChange) {
     true,
   );
 })();
+
+(() => {
+  const DEFAULT_PLATFORM_CONFIG = Object.freeze({
+    platform_name: "T-HUB Platform",
+    support_email: "",
+    support_phone: "",
+    billing_email: "",
+    support_hours: "",
+    default_school_plan: "trial",
+    default_trial_days: 30,
+    renewal_warning_days: 14,
+    grace_period_days: 3,
+    auto_deactivate_expired_schools: true,
+    feedback_submissions_enabled: true,
+    default_max_upload_mb: 10,
+    legal_notice_version: "2026.1",
+    platform_banner_enabled: false,
+    platform_banner_tone: "info",
+    platform_banner_title: "",
+    platform_banner_message: "",
+  });
+
+  let cachedConfig = null;
+  let pendingConfigPromise = null;
+
+  function clampInt(value, fallback, min, max) {
+    const parsed = Number.parseInt(value, 10);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.min(max, Math.max(min, parsed));
+  }
+
+  function normalizePlatformConfig(raw) {
+    const row =
+      raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const toneRaw = String(row.platform_banner_tone || "").trim().toLowerCase();
+    const tone = ["info", "warning", "critical"].includes(toneRaw) ? toneRaw : "info";
+    return {
+      platform_name:
+        String(row.platform_name || "").trim() || DEFAULT_PLATFORM_CONFIG.platform_name,
+      support_email: String(row.support_email || "").trim(),
+      support_phone: String(row.support_phone || "").trim(),
+      billing_email: String(row.billing_email || "").trim(),
+      support_hours: String(row.support_hours || "").trim(),
+      default_school_plan:
+        String(row.default_school_plan || "").trim().toLowerCase() ||
+        DEFAULT_PLATFORM_CONFIG.default_school_plan,
+      default_trial_days: clampInt(
+        row.default_trial_days,
+        DEFAULT_PLATFORM_CONFIG.default_trial_days,
+        1,
+        365,
+      ),
+      renewal_warning_days: clampInt(
+        row.renewal_warning_days,
+        DEFAULT_PLATFORM_CONFIG.renewal_warning_days,
+        1,
+        90,
+      ),
+      grace_period_days: clampInt(
+        row.grace_period_days,
+        DEFAULT_PLATFORM_CONFIG.grace_period_days,
+        0,
+        60,
+      ),
+      auto_deactivate_expired_schools:
+        row.auto_deactivate_expired_schools === undefined
+          ? DEFAULT_PLATFORM_CONFIG.auto_deactivate_expired_schools
+          : Boolean(row.auto_deactivate_expired_schools),
+      feedback_submissions_enabled:
+        row.feedback_submissions_enabled === undefined
+          ? DEFAULT_PLATFORM_CONFIG.feedback_submissions_enabled
+          : Boolean(row.feedback_submissions_enabled),
+      default_max_upload_mb: clampInt(
+        row.default_max_upload_mb,
+        DEFAULT_PLATFORM_CONFIG.default_max_upload_mb,
+        1,
+        50,
+      ),
+      legal_notice_version:
+        String(row.legal_notice_version || "").trim() ||
+        DEFAULT_PLATFORM_CONFIG.legal_notice_version,
+      platform_banner_enabled: Boolean(row.platform_banner_enabled),
+      platform_banner_tone: tone,
+      platform_banner_title: String(row.platform_banner_title || "").trim(),
+      platform_banner_message: String(row.platform_banner_message || "").trim(),
+    };
+  }
+
+  function isConfigObject(candidate) {
+    return Boolean(
+      candidate &&
+        typeof candidate === "object" &&
+        !Array.isArray(candidate) &&
+        ("platform_name" in candidate ||
+          "support_email" in candidate ||
+          "renewal_warning_days" in candidate ||
+          "grace_period_days" in candidate ||
+          "feedback_submissions_enabled" in candidate ||
+          "default_max_upload_mb" in candidate ||
+          "platform_banner_enabled" in candidate),
+    );
+  }
+
+  const PLATFORM_NAME_CACHE_KEY = "thub:platform-name-cache:v1";
+
+  function deriveShortPlatformName(platformName) {
+    const full =
+      String(platformName || "").trim() || DEFAULT_PLATFORM_CONFIG.platform_name;
+    return full.replace(/\s+Platform$/i, "").trim() || full;
+  }
+
+  function readCachedPlatformName() {
+    try {
+      return String(window.localStorage?.getItem(PLATFORM_NAME_CACHE_KEY) || "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  function writeCachedPlatformName(platformName) {
+    const normalized = String(platformName || "").trim();
+    if (!normalized) return;
+    try {
+      window.localStorage?.setItem(PLATFORM_NAME_CACHE_KEY, normalized);
+    } catch {
+      // Ignore storage quota or private-mode restrictions.
+    }
+  }
+
+  function formatPlatformDocumentTitle(currentTitle, platformName, existingTemplate = "") {
+    const fullBrand =
+      String(platformName || "").trim() || DEFAULT_PLATFORM_CONFIG.platform_name;
+    let template = String(existingTemplate || "");
+    if (!template) {
+      const rawTitle = String(currentTitle || "").trim();
+      if (!rawTitle) {
+        return { title: fullBrand, template: "{{PLATFORM_NAME}}" };
+      }
+      template = rawTitle.replace(
+        /\bT-HUB\s+High School Management System\b|\bT-HUB\s+HSMS\b|\bT-HUB\s+Platform\b|\bHigh School Management System\b|\bHSMS\b|\bT-HUB\b/g,
+        "{{PLATFORM_NAME}}",
+      );
+    }
+    return {
+      title: template.replace(/\{\{PLATFORM_NAME\}\}/g, fullBrand),
+      template,
+    };
+  }
+
+  window.getPlatformBrandName = function getPlatformBrandName({ short = false } = {}) {
+    const full =
+      String(cachedConfig?.platform_name || "").trim() ||
+      readCachedPlatformName() ||
+      DEFAULT_PLATFORM_CONFIG.platform_name;
+    return short ? deriveShortPlatformName(full) : full;
+  };
+
+  window.applyPlatformBrandingToDocument = function applyPlatformBrandingToDocument(
+    cfg = null,
+  ) {
+    if (typeof document === "undefined") return;
+    const fullBrand =
+      String(cfg?.platform_name || "").trim() ||
+      window.getPlatformBrandName({ short: false });
+    const shortBrand = deriveShortPlatformName(fullBrand);
+
+    document.querySelectorAll?.("[data-platform-name]")?.forEach((el) => {
+      el.textContent = fullBrand;
+    });
+    document.querySelectorAll?.("[data-platform-short-name]")?.forEach((el) => {
+      el.textContent = shortBrand;
+    });
+
+    const appleTitleMeta = document.querySelector?.('meta[name="apple-mobile-web-app-title"]');
+    if (appleTitleMeta?.setAttribute) {
+      appleTitleMeta.setAttribute("content", shortBrand);
+    }
+
+    if (typeof document.title === "string") {
+      const existingTemplate =
+        document.documentElement?.dataset?.platformTitleTemplate || "";
+      const formatted = formatPlatformDocumentTitle(
+        document.title,
+        fullBrand,
+        existingTemplate,
+      );
+      if (document.documentElement?.dataset && !existingTemplate) {
+        document.documentElement.dataset.platformTitleTemplate = formatted.template;
+      }
+      if (formatted.title && document.title !== formatted.title) {
+        document.title = formatted.title;
+      }
+    }
+  };
+
+  window.getPlatformRuntimeConfig = async function getPlatformRuntimeConfig({
+    forceRefresh = false,
+  } = {}) {
+    if (!forceRefresh && cachedConfig) return cachedConfig;
+    if (!forceRefresh && pendingConfigPromise) return pendingConfigPromise;
+
+    const load = async () => {
+      const client = window.supabaseClient;
+      if (!client) return normalizePlatformConfig(null);
+
+      try {
+        if (typeof client.rpc === "function") {
+          const { data, error } = await client.rpc("get_platform_runtime_config");
+          if (!error && isConfigObject(data)) {
+            cachedConfig = normalizePlatformConfig(data);
+            writeCachedPlatformName(cachedConfig.platform_name);
+            return cachedConfig;
+          }
+        }
+      } catch (_err) {
+        // Fallback below when RPC is absent.
+      }
+
+      try {
+        if (typeof client.from === "function") {
+          const { data, error } = await client
+            .from("cp_platform_settings")
+            .select("*")
+            .eq("id", "global")
+            .maybeSingle();
+          if (!error && isConfigObject(data)) {
+            cachedConfig = normalizePlatformConfig(data);
+            writeCachedPlatformName(cachedConfig.platform_name);
+            return cachedConfig;
+          }
+        }
+      } catch (_err) {
+        // Safe offline/mock default.
+      }
+
+      return normalizePlatformConfig(cachedConfig);
+    };
+
+    try {
+      pendingConfigPromise = load();
+      return await pendingConfigPromise;
+    } finally {
+      pendingConfigPromise = null;
+    }
+  };
+
+  const BANNER_HOST_SELECTORS = Object.freeze([
+    ".main-content",
+    ".dashboard-main-content",
+    '[class*="-main-content"]',
+    ".fb-main",
+    ".ma-main",
+    ".pm-shell",
+    ".pi-shell",
+    ".mt-shell",
+    ".sub-shell",
+    ".sub-main",
+    ".ug-shell",
+    ".og-shell",
+    ".report-cards-page",
+    ".lg-sheet",
+    ".guide-sheet",
+    ".my-profiles-page",
+    ".settings-page",
+  ]);
+
+  function isUsableBannerHost(node) {
+    if (!node) return false;
+    if (node.id === "timetableCardsGrid" || node.id === "guideContent") return false;
+    if (node.hidden === true || node.hasAttribute?.("hidden")) return false;
+    return true;
+  }
+
+  function resolveBannerHost(doc = typeof document !== "undefined" ? document : null) {
+    if (!doc || typeof doc.querySelector !== "function") return null;
+
+    for (const selector of BANNER_HOST_SELECTORS) {
+      const candidate = doc.querySelector(selector);
+      if (isUsableBannerHost(candidate)) return candidate;
+    }
+
+    const mainEl = doc.querySelector("main");
+    if (isUsableBannerHost(mainEl)) return mainEl;
+
+    return doc.body || null;
+  }
+
+  window.resolvePlatformBannerHost = resolveBannerHost;
+
+  function renderBannerNode(cfg, { toneOverride, titleOverride, messageOverride, id }) {
+    const existing = document.getElementById(id);
+    if (existing) existing.remove();
+
+    const tone = toneOverride || cfg.platform_banner_tone || "info";
+    const title = titleOverride ?? cfg.platform_banner_title;
+    const message = messageOverride ?? cfg.platform_banner_message;
+    if (!title && !message) return;
+
+    const dismissKey = `thub_banner_dismissed_${id}_${tone}_${title}_${message}`;
+    try {
+      if (id === "thubGlobalBanner" && window.sessionStorage?.getItem(dismissKey) === "1") {
+        return;
+      }
+    } catch (_err) {
+      // Ignore storage access failures.
+    }
+
+    const host = resolveBannerHost(document);
+    if (!host || typeof document.createElement !== "function") return;
+
+    const banner = document.createElement("div");
+    banner.id = id;
+    banner.className = `thub-runtime-banner thub-runtime-banner--${tone}`;
+    banner.setAttribute("role", tone === "critical" ? "alert" : "status");
+
+    const main = document.createElement("div");
+    main.className = "thub-runtime-banner-main";
+
+    const icon = document.createElement("i");
+    const iconMap = {
+      info: "fa-solid fa-bullhorn",
+      warning: "fa-solid fa-triangle-exclamation",
+      critical: "fa-solid fa-circle-exclamation",
+    };
+    icon.className = `${iconMap[tone] || iconMap.info} thub-runtime-banner-icon`;
+    icon.setAttribute("aria-hidden", "true");
+    main.appendChild(icon);
+
+    const copy = document.createElement("div");
+    copy.className = "thub-runtime-banner-copy";
+    if (title) {
+      const strong = document.createElement("strong");
+      strong.textContent = title;
+      copy.appendChild(strong);
+    }
+    if (message) {
+      const bodySpan = document.createElement("span");
+      bodySpan.textContent = message;
+      copy.appendChild(bodySpan);
+    }
+    main.appendChild(copy);
+    banner.appendChild(main);
+
+    if (id === "thubGlobalBanner") {
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "thub-runtime-banner-close";
+      closeBtn.setAttribute("aria-label", "Dismiss announcement");
+      const closeIcon = document.createElement("i");
+      closeIcon.className = "fa-solid fa-xmark";
+      closeIcon.setAttribute("aria-hidden", "true");
+      closeBtn.appendChild(closeIcon);
+      closeBtn.addEventListener("click", () => {
+        try {
+          window.sessionStorage?.setItem(dismissKey, "1");
+        } catch (_err) {
+          // Ignore storage access failures.
+        }
+        banner.remove();
+      });
+      banner.appendChild(closeBtn);
+    }
+
+    if (typeof host.prepend === "function") {
+      host.prepend(banner);
+    } else if (typeof host.appendChild === "function") {
+      host.appendChild(banner);
+    }
+  }
+
+  window.refreshPlatformRuntimeUi = async function refreshPlatformRuntimeUi(options = {}) {
+    const cfg = await window.getPlatformRuntimeConfig(options);
+    if (typeof document === "undefined") return cfg;
+
+    window.applyPlatformBrandingToDocument?.(cfg);
+
+    if (cfg.platform_banner_enabled && (cfg.platform_banner_title || cfg.platform_banner_message)) {
+      renderBannerNode(cfg, { id: "thubGlobalBanner" });
+    } else {
+      document.getElementById?.("thubGlobalBanner")?.remove();
+    }
+
+    return cfg;
+  };
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("DOMContentLoaded", () => {
+      window.applyPlatformBrandingToDocument?.();
+      void window.refreshPlatformRuntimeUi?.();
+    });
+  }
+})();

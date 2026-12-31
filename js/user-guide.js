@@ -1097,9 +1097,23 @@
     return true;
   }
 
+  function getGuideShortPlatformName() {
+    return (
+      (typeof window !== "undefined" &&
+        typeof window.getPlatformBrandName === "function" &&
+        window.getPlatformBrandName({ short: true })) ||
+      "T-HUB"
+    );
+  }
+
+  function formatGuideBrandText(value) {
+    return String(value ?? "").replace(/\bT-HUB\b/g, getGuideShortPlatformName());
+  }
+
   function escapeText(value) {
-    if (typeof window.escapeHTML === "function") return window.escapeHTML(value);
-    return String(value ?? "")
+    const branded = formatGuideBrandText(value);
+    if (typeof window.escapeHTML === "function") return window.escapeHTML(branded);
+    return branded
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -1124,7 +1138,7 @@
       ...(section.rules || []),
       ...(section.actions || []).flatMap((a) => [a.name, a.desc]),
     ];
-    return parts.join(" ").toLowerCase();
+    return formatGuideBrandText(parts.join(" ")).toLowerCase();
   }
 
   const state = {
@@ -1611,6 +1625,8 @@
     });
 
     try {
+      await window.getPlatformRuntimeConfig?.();
+      window.applyPlatformBrandingToDocument?.();
       const authCtx = await window.getAuthContext?.();
       const role = String(authCtx?.profile?.role || "").trim().toLowerCase();
       state.currentUserRole = role;

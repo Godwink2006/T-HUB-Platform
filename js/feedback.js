@@ -36,6 +36,10 @@ const feedbackState = {
   auth: null,
   isSuperAdmin: false,
   schoolName: "",
+  submissionsEnabled: true,
+  supportEmail: "",
+  supportPhone: "",
+  platformName: "T-HUB Platform",
   activeMode: "submit",
   selectedCategory: "general",
   selectedPriority: "normal",
@@ -185,6 +189,18 @@ function validateFeedbackDraft(draft = {}) {
   };
 }
 
+function getFeedbackShortPlatformName() {
+  const raw =
+    String(
+      (typeof feedbackState !== "undefined" ? feedbackState?.platformName : "") ||
+        (typeof window !== "undefined" &&
+          typeof window.getPlatformBrandName === "function" &&
+          window.getPlatformBrandName({ short: true })) ||
+        "",
+    ).trim() || "T-HUB";
+  return raw.replace(/\s+Platform$/i, "").trim() || raw;
+}
+
 function buildFeedbackInsertPayload(draft = {}, context = {}) {
   const validated = validateFeedbackDraft(draft);
   if (!validated.valid) {
@@ -197,7 +213,8 @@ function buildFeedbackInsertPayload(draft = {}, context = {}) {
   }
 
   const submitterName =
-    String(context.submitterName || "").trim().slice(0, 150) || "T-HUB User";
+    String(context.submitterName || "").trim().slice(0, 150) ||
+    `${getFeedbackShortPlatformName()} User`;
   const submitterEmail =
     String(context.submitterEmail || "").trim().slice(0, 254) || null;
   const submitterRole =
@@ -357,6 +374,12 @@ function formatFeedbackErrorMessage(error, action = "submit") {
     return "The feedback database table is not deployed yet. Run the latest feedback migration SQL in Supabase.";
   }
   if (code === "42501" || message.includes("row-level security") || message.includes("permission denied")) {
+    if (action === "submit" && !feedbackState.submissionsEnabled && !feedbackState.isSuperAdmin) {
+      const contact = [feedbackState.supportEmail, feedbackState.supportPhone].filter(Boolean).join(" / ");
+      return contact
+        ? `Platform feedback submissions are currently paused. Please contact ${contact}.`
+        : "Platform feedback submissions are currently disabled by the Super Admin.";
+    }
     return action === "submit"
       ? "Could not save your feedback because session permissions are unavailable. Please refresh or sign in again."
       : "Only verified platform Super Admins can view or manage submitted feedback rows.";
@@ -461,7 +484,7 @@ async function resolveFeedbackContext(forceRefresh = false) {
     String(profile?.full_name || "").trim() ||
     String(user.user_metadata?.full_name || "").trim() ||
     String(user.email || "").split("@")[0] ||
-    "T-HUB User";
+    `${getFeedbackShortPlatformName()} User`;
 
   return {
     user,
@@ -1022,6 +1045,16 @@ async function handleFeedbackSubmit(event) {
     showFeedbackFormAlert("Please sign in first to submit feedback.", "error");
     return;
   }
+  if (!feedbackState.submissionsEnabled && !ctx.isSuperAdmin) {
+    const contact = [feedbackState.supportEmail, feedbackState.supportPhone].filter(Boolean).join(" / ");
+    showFeedbackFormAlert(
+      contact
+        ? `Platform feedback submissions are currently paused by the administrator. Reach support at ${contact}.`
+        : "Platform feedback submissions are currently paused by the administrator.",
+      "error",
+    );
+    return;
+  }
 
   const pageAreaEl = document.getElementById("fbPageArea");
   const subjectEl = document.getElementById("fbSubject");
@@ -1088,7 +1121,7 @@ async function handleFeedbackSubmit(event) {
     syncCharacterCounters();
 
     showFeedbackFormAlert(
-      "Thank you! Your feedback has been delivered privately to the T-HUB Super Admin team.",
+      `Thank you! Your feedback has been delivered privately to the ${getFeedbackShortPlatformName()} Super Admin team.`,
       "success",
     );
     window.showToast?.("Feedback submitted to Super Admin inbox.", "success");
@@ -1306,12 +1339,50 @@ function renderSenderContextUI(ctx) {
   if (kpiSub) {
     kpiSub.textContent = ctx.schoolName || "Platform account · Ready to submit";
   }
-  if (ctxName) ctxName.textContent = ctx.submitterName || "T-HUB User";
+  if (ctxName) {
+    ctxName.textContent = ctx.submitterName || `${getFeedbackShortPlatformName()} User`;
+  }
   if (ctxEmail) ctxEmail.textContent = ctx.submitterEmail || "—";
   if (ctxRole) ctxRole.textContent = roleLabel;
   if (ctxSchool) {
     ctxSchool.textContent =
       ctx.schoolName || (ctx.schoolId ? "Linked school" : "Platform / No School");
+  }
+}
+
+async function syncFeedbackRuntimePreferences() {
+  if (typeof window.getPlatformRuntimeConfig !== "function") return;
+  try {
+    const cfg = await window.getPlatformRuntimeConfig();
+    if (cfg && typeof cfg === "object") {
+      feedbackState.submissionsEnabled = cfg.feedback_submissions_enabled !== false;
+      feedbackState.supportEmail = String(cfg.support_email || "").trim();
+      feedbackState.supportPhone = String(cfg.support_phone || "").trim();
+      feedbackState.platformName = String(cfg.platform_name || "T-HUB Platform").trim();
+    }
+  } catch (_err) {
+    // Keep default availability when runtime config helper is unavailable.
+  }
+}
+
+function applyFeedbackSubmissionAvailability() {
+  const form = document.getElementById("feedbackForm");
+  const isBlocked = !feedbackState.submissionsEnabled && !feedbackState.isSuperAdmin;
+  if (form) {
+    form.querySelectorAll?.("input, select, textarea, button")?.forEach((field) => {
+      if (field instanceof HTMLButtonElement || "disabled" in field) {
+        field.disabled = isBlocked;
+      }
+    });
+  }
+  if (isBlocked) {
+    const contact = [feedbackState.supportEmail, feedbackState.supportPhone].filter(Boolean).join(" · ");
+    showFeedbackFormAlert(
+      contact
+        ? `Platform feedback submissions are temporarily paused by the ${feedbackState.platformName} administrator. Contact support: ${contact}.`
+        : `Platform feedback submissions are temporarily paused by the ${feedbackState.platformName} administrator.`,
+      "info",
+    );
   }
 }
 
@@ -1332,6 +1403,7 @@ async function initFeedbackPage(options = {}) {
   feedbackState.auth = ctx;
   feedbackState.isSuperAdmin = ctx.isSuperAdmin;
   feedbackState.schoolName = ctx.schoolName;
+  await syncFeedbackRuntimePreferences();
 
   renderSenderContextUI(ctx);
   renderSessionFeedbackHistory(ctx.user.id);
@@ -1347,6 +1419,7 @@ async function initFeedbackPage(options = {}) {
   } else {
     applyFeedbackMode("submit");
   }
+  applyFeedbackSubmissionAvailability();
 }
 
 if (typeof document !== "undefined") {

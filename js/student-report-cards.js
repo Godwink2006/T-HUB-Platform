@@ -1840,8 +1840,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             : computeAttendanceRateText(draft.present, draft.absent);
           const avgText = computeStudentAverageText(draft, selectedSubjects);
 
+          const lockBrand = escapeHTML(
+            (typeof window.getPlatformBrandName === "function" &&
+              window.getPlatformBrandName({ short: true })) ||
+              "T-HUB",
+          );
           const attendanceCells = attLocked
-            ? `<td colspan="2" class="historical-score-cell"><span class="historical-lock-badge" title="Submitted live attendance exists in T-HUB"><i class="fa-solid fa-lock" aria-hidden="true"></i> Live T-HUB</span></td>`
+            ? `<td colspan="2" class="historical-score-cell"><span class="historical-lock-badge" title="Submitted live attendance exists in ${lockBrand}"><i class="fa-solid fa-lock" aria-hidden="true"></i> Live ${lockBrand}</span></td>`
             : `<td><input class="historical-num-input" type="number" min="0" step="1" data-hist-student="${escapeHTML(studentId)}" data-hist-field="present" value="${escapeHTML(draft.present)}" placeholder="0" aria-label="Present days for ${escapeHTML(student.student_name_snapshot)}" /></td>
                <td><input class="historical-num-input" type="number" min="0" step="1" data-hist-student="${escapeHTML(studentId)}" data-hist-field="absent" value="${escapeHTML(draft.absent)}" placeholder="0" aria-label="Absent days for ${escapeHTML(student.student_name_snapshot)}" /></td>`;
 
@@ -1850,7 +1855,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               if (
                 histState.lockedSubjectCells.has(`${studentId}|${subject.id}`)
               ) {
-                return `<td class="historical-score-cell"><span class="historical-lock-badge" title="Submitted live grades exist in T-HUB"><i class="fa-solid fa-lock" aria-hidden="true"></i> Live T-HUB</span></td>`;
+                return `<td class="historical-score-cell"><span class="historical-lock-badge" title="Submitted live grades exist in ${lockBrand}"><i class="fa-solid fa-lock" aria-hidden="true"></i> Live ${lockBrand}</span></td>`;
               }
               const entry = draft.subjects.get(subject.id);
               const scoreVal = entry?.score ?? "";

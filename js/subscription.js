@@ -398,7 +398,7 @@
 
       const schoolId = ctx.schoolId;
 
-      const [schoolRes, subsRes, settingsRes, accessFlags] = await Promise.all([
+      const [schoolRes, subsRes, settingsRes, runtimeConfig, accessFlags] = await Promise.all([
         window.supabaseClient
           .from("schools")
           .select("id, school_name, code, status, created_at")
@@ -412,15 +412,29 @@
           .order("created_at", { ascending: false }),
         window.supabaseClient
           .from("cp_platform_settings")
-          .select("platform_name, support_email, default_trial_days")
+          .select("*")
           .eq("id", "global")
           .maybeSingle(),
+        window.getPlatformRuntimeConfig ? window.getPlatformRuntimeConfig() : Promise.resolve(null),
         checkTierAccess(schoolId),
       ]);
 
       if (schoolRes.error) throw schoolRes.error;
       const school = schoolRes.data || {};
-      const trialDays = Number(settingsRes.data?.default_trial_days) || 30;
+      const cfg =
+        runtimeConfig && typeof runtimeConfig === "object"
+          ? runtimeConfig
+          : settingsRes.data || {};
+      const trialDays = Number(cfg.default_trial_days) || 30;
+      const renewalWarningDays = Math.max(
+        1,
+        Math.min(90, Number.parseInt(cfg.renewal_warning_days, 10) || 14),
+      );
+      const gracePeriodDays = Math.max(
+        0,
+        Math.min(60, Number.parseInt(cfg.grace_period_days, 10) || 3),
+      );
+      const autoDeactivateExpired = cfg.auto_deactivate_expired_schools !== false;
 
       const schoolCreatedAt = school.created_at ? new Date(school.created_at) : null;
       const trialEndsDate =
@@ -473,9 +487,19 @@
       const activeSubEndDate = activeSub?.end_date ? new Date(activeSub.end_date) : null;
       const latestSubEndDate = latestSub?.end_date ? new Date(latestSub.end_date) : null;
 
+      const runtimePlatformName =
+        String(
+          cfg.platform_name ||
+            (typeof window.getPlatformBrandName === "function"
+              ? window.getPlatformBrandName({ short: true })
+              : "") ||
+            "T-HUB",
+        )
+          .replace(/\s+Platform$/i, "")
+          .trim() || "T-HUB";
       let displayPlanTitle = "No Active Plan";
       let displayPlanDesc =
-        "No active paid subscription was found for this school. Contact your T-HUB Control Panel administrator to activate or renew a plan.";
+        `No active paid subscription was found for this school. Contact your ${runtimePlatformName} Control Panel administrator to activate or renew a plan.`;
       let badgeLabel = "Inactive";
       let badgeClass = "sub-status-pill--expired";
 
@@ -491,12 +515,12 @@
         badgeClass = "sub-status-pill--trial";
       } else if (activeSub) {
         displayPlanTitle = PLAN_LABELS[rawPlan] || rawPlan || "Active Subscription";
-        displayPlanDesc = `Your school's active ${displayPlanTitle} grants ${effectiveTier} tier access across T-HUB portals.`;
+        displayPlanDesc = `Your school's active ${displayPlanTitle} grants ${effectiveTier} tier access across ${runtimePlatformName} portals.`;
         const subDays = daysBetweenNowAnd(activeSub.end_date);
         if (subDays !== null && subDays < 0) {
           badgeLabel = "Renewal Overdue";
           badgeClass = "sub-status-pill--expired";
-        } else if (subDays !== null && subDays <= 7) {
+        } else if (subDays !== null && subDays <= renewalWarningDays) {
           badgeLabel = "Expiring Soon";
           badgeClass = "sub-status-pill--warning";
         } else {
@@ -598,9 +622,24 @@
           : "—";
       }
       if (supportEmailEl) {
+        const supportParts = [
+          cfg.billing_email || cfg.support_email,
+          cfg.support_phone,
+          cfg.support_hours,
+        ]
+          .map((item) => String(item || "").trim())
+          .filter(Boolean);
         supportEmailEl.textContent =
-          settingsRes.data?.support_email || "Contact Control Panel Admin";
+          supportParts.length > 0
+            ? supportParts.join(" · ")
+            : `Contact ${cfg.platform_name || "Control Panel"} Admin`;
       }
+
+      const supportContactHint =
+        [cfg.billing_email || cfg.support_email, cfg.support_phone]
+          .map((item) => String(item || "").trim())
+          .filter(Boolean)
+          .join(" / ") || `your ${cfg.platform_name || "T-HUB"} Control Panel administrator`;
 
       const schoolStatusLower = String(school.status || "").trim().toLowerCase();
       if (schoolStatusLower !== "active") {
@@ -610,11 +649,16 @@
         );
       } else if (subsReadWarning) {
         showNotice(subsReadWarning, "warning");
-      } else if (relevantDaysLeft !== null && relevantDaysLeft <= 7) {
+      } else if (relevantDaysLeft !== null && relevantDaysLeft <= renewalWarningDays) {
+        const overdueMessage = autoDeactivateExpired
+          ? gracePeriodDays > 0
+            ? `Your latest subscription end date has passed (${gracePeriodDays}-day grace period applies before automatic school deactivation). Contact ${supportContactHint} to renew.`
+            : `Your latest subscription end date has passed and automatic deactivation is enabled. Contact ${supportContactHint} immediately to renew.`
+          : `Your latest subscription end date has passed. Contact ${supportContactHint} to renew.`;
         showNotice(
           relevantDaysLeft < 0
-            ? "Your latest subscription end date has passed. Contact your Control Panel administrator to renew and avoid automatic school deactivation."
-            : `Heads up: Your current period ends soon (${formatDaysRemaining(relevantDaysLeft)}).`,
+            ? overdueMessage
+            : `Heads up: Your current period ends within the ${renewalWarningDays}-day renewal window (${formatDaysRemaining(relevantDaysLeft)}).`,
           "warning",
         );
       }

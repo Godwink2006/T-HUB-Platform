@@ -433,6 +433,10 @@
       pageSwapped = true;
       document.body.className = targetDoc.body.className;
       document.title = targetDoc.title;
+      if (document.documentElement?.dataset) {
+        delete document.documentElement.dataset.platformTitleTemplate;
+      }
+      window.applyPlatformBrandingToDocument?.();
       activeView = { url: targetURL, safe: true };
       activeScope = createScope();
       activateStyles(targetDoc, targetStyles);
@@ -440,6 +444,7 @@
       if (push) history.pushState({ spa: true, url: targetURL }, document.title, targetURL);
       await runPageScripts(targetDoc, activeScope);
       window.initializeAppPhotoViewer?.();
+      void window.refreshPlatformRuntimeUi?.();
       window.scrollTo(0, 0);
       closeSidebar();
     } catch (error) {

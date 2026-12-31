@@ -147,6 +147,35 @@
     const fromParam = (params.get("from") || "").trim().toLowerCase();
 
     try {
+      const runtimeCfg = window.getPlatformRuntimeConfig
+        ? await window.getPlatformRuntimeConfig()
+        : null;
+      if (runtimeCfg) {
+        const versionEl = document.getElementById("legalNoticeVersion");
+        const maxUploadEl = document.getElementById("legalMaxUploadLabel");
+        const supportSummary = [
+          runtimeCfg.support_email,
+          runtimeCfg.support_phone,
+          runtimeCfg.support_hours,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        if (supportSummary) {
+          if (supportEl) supportEl.textContent = supportSummary;
+          if (supportKpiEl) supportKpiEl.textContent = runtimeCfg.support_email || supportSummary;
+        }
+        if (versionEl && runtimeCfg.legal_notice_version) {
+          versionEl.textContent = `Beta Pilot · v${runtimeCfg.legal_notice_version}`;
+        }
+        if (maxUploadEl && runtimeCfg.default_max_upload_mb) {
+          maxUploadEl.textContent = `${runtimeCfg.default_max_upload_mb} MB`;
+        }
+        document.querySelectorAll("[data-platform-name]").forEach((el) => {
+          el.textContent = runtimeCfg.platform_name || "T-HUB Platform";
+        });
+        window.applyPlatformBrandingToDocument?.(runtimeCfg);
+      }
+
       const authCtx = await window.getAuthContext?.();
       if (authCtx?.user && authCtx?.profile) {
         const dest = resolveLegalBackDestination(fromParam, true);
@@ -170,7 +199,7 @@
               .maybeSingle(),
             window.supabaseClient
               .from("cp_platform_settings")
-              .select("support_email")
+              .select("*")
               .eq("id", "global")
               .maybeSingle(),
           ]);
@@ -181,9 +210,13 @@
             if (sigSchoolEl) sigSchoolEl.textContent = schoolName;
           }
 
-          if (settingsRes.data?.support_email) {
-            if (supportEl) supportEl.textContent = settingsRes.data.support_email;
-            if (supportKpiEl) supportKpiEl.textContent = settingsRes.data.support_email;
+          const row = settingsRes.data || runtimeCfg;
+          const contact = [row?.support_email, row?.support_phone, row?.support_hours]
+            .filter(Boolean)
+            .join(" · ");
+          if (contact) {
+            if (supportEl) supportEl.textContent = contact;
+            if (supportKpiEl) supportKpiEl.textContent = row?.support_email || contact;
           }
         }
       }

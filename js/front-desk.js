@@ -960,7 +960,7 @@ if (typeof document !== "undefined") {
           <div class="fd-print-brand">
             ${safeLogoUrl}
             <div class="fd-print-school">
-              <h1>${escapeFrontDeskHtml(schoolProfile.school_name || "T-HUB HSMS")}</h1>
+              <h1>${escapeFrontDeskHtml(schoolProfile.school_name || window.getPlatformBrandName?.() || "T-HUB")}</h1>
               ${schoolProfile.school_motto ? `<p>${escapeFrontDeskHtml(schoolProfile.school_motto)}</p>` : ""}
               ${address ? `<p>${escapeFrontDeskHtml(address)}</p>` : ""}
             </div>

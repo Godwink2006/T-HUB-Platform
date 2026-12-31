@@ -8,12 +8,20 @@ window.beginAuthWelcome?.();
 
 const LOGIN_SEPARATE_APP_ROLES = new Set(["student", "parent", "librarian"]);
 
+function getLoginShortBrand() {
+  return (
+    (typeof window.getPlatformBrandName === "function" &&
+      window.getPlatformBrandName({ short: true })) ||
+    "T-HUB"
+  );
+}
+
 if (
   new URLSearchParams(window.location.search).get("error") ===
   "separate_app_role"
 ) {
   showToast(
-    "This is the staff T-HUB app. Student, Parent, and Librarian accounts must use their dedicated apps.",
+    `This is the staff ${getLoginShortBrand()} app. Student, Parent, and Librarian accounts must use their dedicated apps.`,
     "error",
   );
 }
@@ -21,7 +29,7 @@ if (
 function getSeparateAppRoleMessage(role) {
   const roleName = String(role || "").trim().toLowerCase();
   const appName = roleName.charAt(0).toUpperCase() + roleName.slice(1);
-  return `This is the staff T-HUB app. ${appName} accounts must use their dedicated app.`;
+  return `This is the staff ${getLoginShortBrand()} app. ${appName} accounts must use their dedicated app.`;
 }
 
 async function redirectIfAlreadySignedIn() {

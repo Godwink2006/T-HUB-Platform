@@ -380,16 +380,24 @@
       hasHistoricalAttendance = true;
     }
 
+    const calcBrand =
+      String(
+        params?.platformName ||
+          (typeof global !== "undefined" &&
+            typeof global.getPlatformBrandName === "function" &&
+            global.getPlatformBrandName({ short: true })) ||
+          "",
+      ).trim() || "T-HUB";
     let gradeNote = null;
     if (hasHistoricalGrades && hasHistoricalAttendance) {
       gradeNote =
-        "Includes approved historical paper grades and attendance merged with submitted T-HUB records. Equal semester weighting is applied when combining semesters.";
+        `Includes approved historical paper grades and attendance merged with submitted ${calcBrand} records. Equal semester weighting is applied when combining semesters.`;
     } else if (hasHistoricalGrades) {
       gradeNote =
-        "Includes approved historical paper grades merged with submitted T-HUB grades. Equal semester weighting is applied when combining semesters.";
+        `Includes approved historical paper grades merged with submitted ${calcBrand} grades. Equal semester weighting is applied when combining semesters.`;
     } else if (hasHistoricalAttendance) {
       gradeNote =
-        "Attendance totals include approved historical paper summaries combined with submitted T-HUB attendance records.";
+        `Attendance totals include approved historical paper summaries combined with submitted ${calcBrand} attendance records.`;
     } else if (summaryColumns.some((column) => column.key === "annual_avg")) {
       gradeNote =
         "Annual Avg applies equal weighting across available semesters. Overall average is the simple average of subject annual averages.";

@@ -658,7 +658,7 @@ async function initSettingsPage(options = {}) {
               <span class="set-card-badge">Alerts</span>
             </div>
             <h4>Push Notifications</h4>
-            <p id="pushNotificationStatus">Choose whether T-HUB notifications are enabled on this device.</p>
+            <p id="pushNotificationStatus">Choose whether <span data-platform-short-name>T-HUB</span> notifications are enabled on this device.</p>
           </div>
           <div class="set-card-footer">
             <span class="set-card-meta">
@@ -697,6 +697,7 @@ async function initSettingsPage(options = {}) {
       `;
 
       containerEl.innerHTML = allCardsHTML;
+      window.applyPlatformBrandingToDocument?.();
 
       const renderedCards = collectRenderedSettingCards(containerEl);
       const summary = summarizeSettingsCards(renderedCards, userRole);
