@@ -93,6 +93,9 @@ globalThis.api = {
   computeWindowProgress,
   summarizeSubscriptionState,
   formatDaysRemaining,
+  daysBetweenNowAnd,
+  formatDateDisplay,
+  resolveSubscriptionWindow,
 };`,
     ctx,
   );
@@ -102,6 +105,9 @@ globalThis.api = {
     computeWindowProgress,
     summarizeSubscriptionState,
     formatDaysRemaining,
+    daysBetweenNowAnd,
+    formatDateDisplay,
+    resolveSubscriptionWindow,
   } = ctx.api;
 
   const history = [
@@ -157,4 +163,32 @@ globalThis.api = {
   assert.equal(inactiveSummary.isSchoolActive, false);
   assert.equal(inactiveSummary.complianceLabel, "Suspended");
   assert.equal(formatDaysRemaining(1), "1 day left");
+
+  const nowMs = new Date("2027-01-01T16:00:00.000Z").getTime();
+  assert.equal(daysBetweenNowAnd("2027-01-08", nowMs), 7);
+  assert.equal(daysBetweenNowAnd("2027-01-01", nowMs), 0);
+  assert.equal(formatDateDisplay("2027-01-08"), "Jan 8, 2027");
+
+  const explicitTrialWindow = resolveSubscriptionWindow({
+    school: { created_at: "2027-01-01T10:00:00.000Z" },
+    subscriptions: [
+      {
+        id: "sub-trial",
+        plan: "trial",
+        status: "active",
+        start_date: "2026-12-09",
+        end_date: "2027-01-08",
+      },
+    ],
+    trialDays: 30,
+    renewalWarningDays: 7,
+    nowMs,
+  });
+  assert.equal(explicitTrialWindow.relevantDaysLeft, 7);
+  assert.equal(explicitTrialWindow.trialDaysRemaining, 7);
+  assert.equal(explicitTrialWindow.badgeLabel, "Expiring Soon");
+  assert.equal(
+    computeWindowProgress(explicitTrialWindow.relevantStartDate, explicitTrialWindow.relevantEndDate, nowMs).percent,
+    76,
+  );
 });

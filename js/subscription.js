@@ -44,7 +44,7 @@
   ];
 
   const PLAN_LABELS = {
-    trial: "30-Day Trial",
+    trial: "Trial Plan",
     basic: "Basic Plan",
     standard: "Standard Plan",
     premium: "Premium Plan",
@@ -62,6 +62,24 @@
 
   function formatDateDisplay(value) {
     if (!value) return "—";
+    const str = String(value).trim();
+    const dateOnlyMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnlyMatch) {
+      const parsed = new Date(
+        Date.UTC(
+          Number(dateOnlyMatch[1]),
+          Number(dateOnlyMatch[2]) - 1,
+          Number(dateOnlyMatch[3]),
+        ),
+      );
+      if (Number.isNaN(parsed.getTime())) return "—";
+      return parsed.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      });
+    }
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return "—";
     return parsed.toLocaleDateString("en-US", {
@@ -71,12 +89,30 @@
     });
   }
 
-  function daysBetweenNowAnd(targetValue) {
+  function daysBetweenNowAnd(targetValue, nowMs = Date.now()) {
     if (!targetValue) return null;
+    if (typeof targetValue === "string") {
+      const dateOnlyMatch = targetValue.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (dateOnlyMatch) {
+        const now = new Date(nowMs);
+        const targetUtc = Date.UTC(
+          Number(dateOnlyMatch[1]),
+          Number(dateOnlyMatch[2]) - 1,
+          Number(dateOnlyMatch[3]),
+        );
+        const todayUtc = Date.UTC(
+          now.getUTCFullYear(),
+          now.getUTCMonth(),
+          now.getUTCDate(),
+        );
+        return Math.round((targetUtc - todayUtc) / 86_400_000);
+      }
+    }
     const parsed = new Date(targetValue);
     if (Number.isNaN(parsed.getTime())) return null;
-    const diffMs = parsed.getTime() - Date.now();
-    return Math.ceil(diffMs / 86_400_000);
+    const diffMs = parsed.getTime() - nowMs;
+    const days = Math.ceil(diffMs / 86_400_000);
+    return days === 0 ? 0 : days;
   }
 
   function formatDaysRemaining(days) {
@@ -157,7 +193,7 @@
               : "Portal writes restricted",
       trialSummary: isInTrialWindow ? "Trial Active" : "Trial Completed",
       trialSub: isInTrialWindow
-        ? `${formatDaysRemaining(trialDaysRemaining)} (${trialDays}-day grace)`
+        ? `${formatDaysRemaining(trialDaysRemaining)} (${trialDays}-day trial)`
         : `${trialDays}-day trial window closed`,
       totalRecordsCount: rows.length,
       activeRecordsCount,
@@ -167,6 +203,136 @@
         ? "Tenant writes enabled"
         : "Read-only guard active",
       isSchoolActive,
+    };
+  }
+
+  function parseSubscriptionBoundaryDate(value, endOfDayUtc = false) {
+    if (!value) return null;
+    if (typeof value === "string") {
+      const m = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) {
+        return new Date(
+          Date.UTC(
+            Number(m[1]),
+            Number(m[2]) - 1,
+            Number(m[3]),
+            endOfDayUtc ? 23 : 0,
+            endOfDayUtc ? 59 : 0,
+            endOfDayUtc ? 59 : 0,
+            endOfDayUtc ? 999 : 0,
+          ),
+        );
+      }
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  function resolveSubscriptionWindow({
+    school = {},
+    subscriptions = [],
+    trialDays = 30,
+    renewalWarningDays = 14,
+    nowMs = Date.now(),
+  } = {}) {
+    const rows = Array.isArray(subscriptions) ? subscriptions : [];
+    const schoolCreatedAt = parseSubscriptionBoundaryDate(school?.created_at, false);
+    const autoTrialEndsDate = schoolCreatedAt
+      ? new Date(schoolCreatedAt.getTime() + trialDays * 86_400_000)
+      : null;
+
+    const activeSub =
+      rows.find((row) => String(row?.status || "").trim().toLowerCase() === "active") || null;
+    const latestSub = activeSub || rows[0] || null;
+    const rawPlan = String(latestSub?.plan || "").trim().toLowerCase();
+
+    const activeSubRawEnd = activeSub?.end_date ?? null;
+    const activeSubEndDate = parseSubscriptionBoundaryDate(activeSubRawEnd, true);
+    const activeSubStartDate = parseSubscriptionBoundaryDate(activeSub?.start_date, false);
+    const latestSubRawEnd = latestSub?.end_date ?? null;
+    const latestSubEndDate = parseSubscriptionBoundaryDate(latestSubRawEnd, true);
+    const latestSubStartDate = parseSubscriptionBoundaryDate(latestSub?.start_date, false);
+
+    // An active explicit `trial` subscription row with its own end_date controls the trial deadline.
+    const usesExplicitTrialEnd = Boolean(activeSub && rawPlan === "trial" && activeSubEndDate);
+    const effectiveTrialEndRaw = usesExplicitTrialEnd ? activeSubRawEnd : autoTrialEndsDate;
+    const effectiveTrialEndDate = usesExplicitTrialEnd ? activeSubEndDate : autoTrialEndsDate;
+    const trialDaysRemaining = effectiveTrialEndRaw
+      ? daysBetweenNowAnd(effectiveTrialEndRaw, nowMs)
+      : null;
+    const isInTrialWindow = Boolean(
+      effectiveTrialEndDate && nowMs <= effectiveTrialEndDate.getTime(),
+    );
+
+    let relevantStartDate = schoolCreatedAt;
+    let relevantEndRaw = autoTrialEndsDate;
+    let relevantEndDate = autoTrialEndsDate;
+
+    if (activeSub && activeSubEndDate) {
+      relevantStartDate = activeSubStartDate || schoolCreatedAt;
+      relevantEndRaw = activeSubRawEnd;
+      relevantEndDate = activeSubEndDate;
+    } else if (isInTrialWindow) {
+      relevantStartDate = schoolCreatedAt;
+      relevantEndRaw = autoTrialEndsDate;
+      relevantEndDate = autoTrialEndsDate;
+    } else if (latestSub && latestSubEndDate) {
+      relevantStartDate = latestSubStartDate || schoolCreatedAt;
+      relevantEndRaw = latestSubRawEnd;
+      relevantEndDate = latestSubEndDate;
+    }
+
+    const relevantDaysLeft = relevantEndRaw ? daysBetweenNowAnd(relevantEndRaw, nowMs) : null;
+    const autoTrialBonusActive = Boolean(
+      activeSub &&
+        rawPlan &&
+        rawPlan !== "trial" &&
+        autoTrialEndsDate &&
+        nowMs <= autoTrialEndsDate.getTime(),
+    );
+
+    let badgeLabel = "Inactive";
+    let badgeClass = "sub-status-pill--expired";
+    if (isInTrialWindow && (!activeSub || rawPlan === "trial")) {
+      if (relevantDaysLeft !== null && relevantDaysLeft < 0) {
+        badgeLabel = "Renewal Overdue";
+        badgeClass = "sub-status-pill--expired";
+      } else if (relevantDaysLeft !== null && relevantDaysLeft <= renewalWarningDays) {
+        badgeLabel = "Expiring Soon";
+        badgeClass = "sub-status-pill--warning";
+      } else {
+        badgeLabel = "Trial Active";
+        badgeClass = "sub-status-pill--trial";
+      }
+    } else if (activeSub) {
+      if (relevantDaysLeft !== null && relevantDaysLeft < 0) {
+        badgeLabel = "Renewal Overdue";
+        badgeClass = "sub-status-pill--expired";
+      } else if (relevantDaysLeft !== null && relevantDaysLeft <= renewalWarningDays) {
+        badgeLabel = "Expiring Soon";
+        badgeClass = "sub-status-pill--warning";
+      } else {
+        badgeLabel = "Active";
+        badgeClass = "sub-status-pill--active";
+      }
+    }
+
+    return {
+      schoolCreatedAt,
+      autoTrialEndsDate,
+      activeSub,
+      latestSub,
+      rawPlan,
+      effectiveTrialEndDate,
+      trialDaysRemaining,
+      isInTrialWindow,
+      autoTrialBonusActive,
+      relevantStartDate,
+      relevantEndRaw,
+      relevantEndDate,
+      relevantDaysLeft,
+      badgeLabel,
+      badgeClass,
     };
   }
 
@@ -425,26 +591,19 @@
         runtimeConfig && typeof runtimeConfig === "object"
           ? runtimeConfig
           : settingsRes.data || {};
-      const trialDays = Number(cfg.default_trial_days) || 30;
+      const parsedTrialDays = Number(cfg.default_trial_days);
+      const trialDays = Number.isFinite(parsedTrialDays) && parsedTrialDays > 0 ? parsedTrialDays : 30;
+      const parsedRenewalDays = Number.parseInt(cfg.renewal_warning_days, 10);
       const renewalWarningDays = Math.max(
         1,
-        Math.min(90, Number.parseInt(cfg.renewal_warning_days, 10) || 14),
+        Math.min(90, Number.isFinite(parsedRenewalDays) ? parsedRenewalDays : 7),
       );
+      const parsedGraceDays = Number.parseInt(cfg.grace_period_days, 10);
       const gracePeriodDays = Math.max(
         0,
-        Math.min(60, Number.parseInt(cfg.grace_period_days, 10) || 3),
+        Math.min(60, Number.isFinite(parsedGraceDays) ? parsedGraceDays : 0),
       );
       const autoDeactivateExpired = cfg.auto_deactivate_expired_schools !== false;
-
-      const schoolCreatedAt = school.created_at ? new Date(school.created_at) : null;
-      const trialEndsDate =
-        schoolCreatedAt && !Number.isNaN(schoolCreatedAt.getTime())
-          ? new Date(schoolCreatedAt.getTime() + trialDays * 86_400_000)
-          : null;
-      const trialDaysRemaining = trialEndsDate ? daysBetweenNowAnd(trialEndsDate) : null;
-      const isInTrialWindow = Boolean(
-        trialEndsDate && Date.now() <= trialEndsDate.getTime(),
-      );
 
       let subscriptions = [];
       let subsReadWarning = "";
@@ -464,10 +623,26 @@
         subscriptions = Array.isArray(subsRes.data) ? subsRes.data : [];
       }
 
-      const activeSub =
-        subscriptions.find((row) => String(row.status || "").toLowerCase() === "active") || null;
-      const latestSub = activeSub || subscriptions[0] || null;
-      const rawPlan = String(latestSub?.plan || "").trim().toLowerCase();
+      const resolvedWindow = resolveSubscriptionWindow({
+        school,
+        subscriptions,
+        trialDays,
+        renewalWarningDays,
+      });
+      const {
+        activeSub,
+        latestSub,
+        rawPlan,
+        effectiveTrialEndDate,
+        trialDaysRemaining,
+        isInTrialWindow,
+        autoTrialBonusActive,
+        relevantStartDate,
+        relevantEndDate,
+        relevantDaysLeft,
+        badgeLabel,
+        badgeClass,
+      } = resolvedWindow;
 
       const effectiveTier = accessFlags.premium
         ? "Premium"
@@ -484,9 +659,6 @@
       const periodEndEl = document.getElementById("subPeriodEnd");
       const daysRemainingEl = document.getElementById("subDaysRemaining");
 
-      const activeSubEndDate = activeSub?.end_date ? new Date(activeSub.end_date) : null;
-      const latestSubEndDate = latestSub?.end_date ? new Date(latestSub.end_date) : null;
-
       const runtimePlatformName =
         String(
           cfg.platform_name ||
@@ -500,33 +672,23 @@
       let displayPlanTitle = "No Active Plan";
       let displayPlanDesc =
         `No active paid subscription was found for this school. Contact your ${runtimePlatformName} Control Panel administrator to activate or renew a plan.`;
-      let badgeLabel = "Inactive";
-      let badgeClass = "sub-status-pill--expired";
 
-      if (isInTrialWindow) {
-        if (activeSub && rawPlan && rawPlan !== "trial") {
-          displayPlanTitle = `${PLAN_LABELS[rawPlan] || rawPlan} (Trial Bonus Active)`;
-          displayPlanDesc = `Your school has an active ${PLAN_LABELS[rawPlan] || rawPlan} and is within ${trialDays} days of creation, so all tiers remain unlocked until ${formatDateDisplay(trialEndsDate)}.`;
-        } else {
-          displayPlanTitle = `${trialDays}-Day Automatic Free Trial`;
-          displayPlanDesc = `Your school is within ${trialDays} days of creation, so Basic, Standard, and Premium portals are unlocked automatically until ${formatDateDisplay(trialEndsDate)}.`;
-        }
-        badgeLabel = "Trial Active";
-        badgeClass = "sub-status-pill--trial";
+      if (activeSub && rawPlan === "trial") {
+        displayPlanTitle = `${trialDays}-Day Free Trial`;
+        displayPlanDesc = effectiveTrialEndDate
+          ? `Your school's active trial plan grants ${effectiveTier} tier access until ${formatDateDisplay(activeSub.end_date || effectiveTrialEndDate)}.`
+          : `Your school is on its ${trialDays}-day free trial across Basic, Standard, and Premium portals.`;
+      } else if (isInTrialWindow && !activeSub) {
+        displayPlanTitle = `${trialDays}-Day Automatic Free Trial`;
+        displayPlanDesc = `Your school is within ${trialDays} days of creation, so Basic, Standard, and Premium portals are unlocked automatically until ${formatDateDisplay(effectiveTrialEndDate)}.`;
       } else if (activeSub) {
-        displayPlanTitle = PLAN_LABELS[rawPlan] || rawPlan || "Active Subscription";
-        displayPlanDesc = `Your school's active ${displayPlanTitle} grants ${effectiveTier} tier access across ${runtimePlatformName} portals.`;
-        const subDays = daysBetweenNowAnd(activeSub.end_date);
-        if (subDays !== null && subDays < 0) {
-          badgeLabel = "Renewal Overdue";
-          badgeClass = "sub-status-pill--expired";
-        } else if (subDays !== null && subDays <= renewalWarningDays) {
-          badgeLabel = "Expiring Soon";
-          badgeClass = "sub-status-pill--warning";
-        } else {
-          badgeLabel = "Active";
-          badgeClass = "sub-status-pill--active";
-        }
+        const planTitle = PLAN_LABELS[rawPlan] || rawPlan || "Active Subscription";
+        displayPlanTitle = autoTrialBonusActive
+          ? `${planTitle} (Trial Bonus Active)`
+          : planTitle;
+        displayPlanDesc = autoTrialBonusActive
+          ? `Your school has an active ${planTitle} (ends ${formatDateDisplay(activeSub.end_date)}) and is within its automatic trial window until ${formatDateDisplay(resolvedWindow.autoTrialEndsDate)}.`
+          : `Your school's active ${planTitle} grants ${effectiveTier} tier access across ${runtimePlatformName} portals.`;
       } else if (rawPlan) {
         displayPlanTitle = `${PLAN_LABELS[rawPlan] || rawPlan} (${latestSub.status || "Expired"})`;
       }
@@ -538,22 +700,13 @@
         statusBadgeEl.textContent = badgeLabel;
       }
       if (effectiveTierEl) {
-        effectiveTierEl.textContent = isInTrialWindow
-          ? `${effectiveTier} (Trial)`
-          : effectiveTier;
+        effectiveTierEl.textContent =
+          isInTrialWindow || (activeSub && rawPlan === "trial")
+            ? `${effectiveTier} (Trial)`
+            : effectiveTier;
       }
 
-      const relevantEndDate = isInTrialWindow
-        ? activeSub && rawPlan && rawPlan !== "trial" && activeSubEndDate
-          ? activeSubEndDate
-          : trialEndsDate
-        : latestSubEndDate || trialEndsDate;
-      const relevantStartDate = isInTrialWindow
-        ? schoolCreatedAt
-        : activeSub?.start_date || latestSub?.start_date || schoolCreatedAt;
-      const relevantDaysLeft = relevantEndDate ? daysBetweenNowAnd(relevantEndDate) : null;
-
-      if (periodEndEl) periodEndEl.textContent = formatDateDisplay(relevantEndDate);
+      if (periodEndEl) periodEndEl.textContent = formatDateDisplay(activeSub?.end_date || latestSub?.end_date || relevantEndDate);
       if (daysRemainingEl) daysRemainingEl.textContent = formatDaysRemaining(relevantDaysLeft);
 
       const progressInfo = computeWindowProgress(relevantStartDate, relevantEndDate);
@@ -617,8 +770,11 @@
       if (copyCodeBtn) copyCodeBtn.hidden = !cachedSchoolCode;
       if (schoolStatusEl) schoolStatusEl.textContent = school.status || "Active";
       if (trialEndsEl) {
-        trialEndsEl.textContent = trialEndsDate
-          ? `${formatDateDisplay(trialEndsDate)} (${isInTrialWindow ? "Active" : "Ended"})`
+        const displayTrialEnd = activeSub && rawPlan === "trial" && activeSub.end_date
+          ? activeSub.end_date
+          : effectiveTrialEndDate;
+        trialEndsEl.textContent = effectiveTrialEndDate
+          ? `${formatDateDisplay(displayTrialEnd)} (${isInTrialWindow ? "Active" : "Ended"})`
           : "—";
       }
       if (supportEmailEl) {

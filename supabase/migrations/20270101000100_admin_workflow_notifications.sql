@@ -974,6 +974,7 @@ BEGIN
         AND (
           ls.school_id IS NULL
           OR ls.end_date IS NOT NULL
+          OR (ls.sub_status = 'active' AND ls.plan_name IN ('', 'trial'))
         )
     )
     SELECT

@@ -91,7 +91,7 @@ Deno.serve(async (request) => {
     "class_roster",
     "parent_message",
     "parent_message_sla",
-    "parent_message_overdue_admin",
+      "parent_message_overdue_admin",
     "front_desk_visitor",
     "admin_submission_digest",
     "subscription_expiry_warning",
