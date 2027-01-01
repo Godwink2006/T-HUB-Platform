@@ -1454,20 +1454,13 @@ $function$;
 REVOKE ALL ON FUNCTION private.process_teacher_deadline_and_sla_notifications()
   FROM PUBLIC, anon, authenticated;
 
--- Schedule hourly execution via pg_cron when already enabled (avoids Supabase
--- extension privilege hooks throwing 2BP01 inside SQL Editor / migrations).
+-- Schedule execution every 15 minutes via pg_cron when already enabled (avoids
+-- Supabase extension privilege hooks throwing 2BP01 inside SQL Editor / migrations).
 DO $cron_setup$
 DECLARE
   v_existing_job_id bigint;
 BEGIN
-  IF to_regclass('cron.job') IS NOT NULL
-     AND EXISTS (
-       SELECT 1
-       FROM pg_catalog.pg_proc AS p
-       JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
-       WHERE n.nspname = 'cron'
-         AND p.proname = 'schedule'
-     ) THEN
+  IF to_regclass('cron.job') IS NOT NULL THEN
     SELECT jobid
       INTO v_existing_job_id
     FROM cron.job
@@ -1479,7 +1472,7 @@ BEGIN
 
     PERFORM cron.schedule(
       'notify-teacher-deadlines-and-sla',
-      '0 * * * *',
+      '*/15 * * * *',
       'SELECT private.process_teacher_deadline_and_sla_notifications();'
     );
   ELSE
