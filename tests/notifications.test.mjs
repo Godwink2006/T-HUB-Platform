@@ -587,3 +587,144 @@ test("teacher workflow notifications map metadata, deep links, push routing, and
     /CREATE POLICY "Only database events create teacher workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'teacher_assignment'[\s\S]*?'timetable_update'[\s\S]*?'deadline_reminder'[\s\S]*?'class_roster'[\s\S]*?'parent_message_sla'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
   );
 });
+
+test("admin workflow notifications map metadata, deep links, push routing, and hardened SQL triggers/cron", async () => {
+  const [migrationSql, pushFn, notifJs, notifHtml] = await Promise.all([
+    readFile(
+      path.join(
+        projectRoot,
+        "supabase",
+        "migrations",
+        "20270101000100_admin_workflow_notifications.sql",
+      ),
+      "utf8",
+    ),
+    readFile(
+      path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+      "utf8",
+    ),
+    readFile(path.join(projectRoot, "js", "notifications.js"), "utf8"),
+    readFile(path.join(projectRoot, "html", "notifications.html"), "utf8"),
+  ]);
+
+  // 1. UI helper coverage for all 5 Admin notification types
+  const helperCode = notifJs.slice(0, notifJs.indexOf('document.addEventListener("DOMContentLoaded"'));
+  const uiCtx = vm.createContext({ globalThis: {}, Date, Intl });
+  vm.runInContext(
+    `${helperCode}
+    globalThis.__adminNotifHelpers = { getNotificationMeta, getNotificationAction };`,
+    uiCtx,
+  );
+  const { getNotificationMeta, getNotificationAction } = uiCtx.globalThis.__adminNotifHelpers;
+
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("admin_submission_digest"))), {
+    category: "academics",
+    label: "Submission Digest",
+    icon: "fa-clipboard-check",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("subscription_expiry_warning"))), {
+    category: "subscription",
+    label: "Subscription",
+    icon: "fa-credit-card",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("transfer_action_alert"))), {
+    category: "enrollment",
+    label: "Transfer Action",
+    icon: "fa-right-left",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("term_readiness_reminder"))), {
+    category: "academics",
+    label: "Term Readiness",
+    icon: "fa-hourglass-end",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("parent_message_overdue_admin"))), {
+    category: "messages",
+    label: "Overdue Message",
+    icon: "fa-triangle-exclamation",
+  });
+
+  assert.equal(
+    getNotificationAction(
+      { type: "admin_submission_digest", title: "Grade Sheet Submitted for Review" },
+      "admin",
+    )?.href,
+    "grades.html",
+  );
+  assert.equal(
+    getNotificationAction(
+      { type: "admin_submission_digest", title: "Attendance Sheet Submitted for Review" },
+      "admin",
+    )?.href,
+    "attendance.html",
+  );
+  assert.equal(getNotificationAction({ type: "admin_submission_digest" }, "teacher"), null);
+  assert.equal(getNotificationAction({ type: "subscription_expiry_warning" }, "admin")?.href, "subscription.html");
+  assert.equal(getNotificationAction({ type: "subscription_expiry_warning" }, "teacher"), null);
+  assert.equal(getNotificationAction({ type: "transfer_action_alert" }, "admin")?.href, "enrollment.html");
+  assert.equal(getNotificationAction({ type: "term_readiness_reminder" }, "admin")?.href, "grades.html");
+  assert.equal(getNotificationAction({ type: "parent_message_overdue_admin" }, "admin")?.href, "parent-messages.html");
+  assert.match(notifHtml, /<option value="enrollment">/);
+  assert.match(notifHtml, /<option value="subscription">/);
+
+  // 2. Push notification deep linking & parent fan-out bypass
+  for (const adminType of [
+    "admin_submission_digest",
+    "subscription_expiry_warning",
+    "transfer_action_alert",
+    "term_readiness_reminder",
+    "parent_message_overdue_admin",
+  ]) {
+    assert.ok(
+      pushFn.includes(`"${adminType}"`),
+      `send-push-notification registers ${adminType}`,
+    );
+  }
+
+  const pushHelperTs = pushFn.match(/function resolveStaffNotificationUrl\([\s\S]*?\r?\n\}/)?.[0];
+  assert.ok(pushHelperTs, "resolveStaffNotificationUrl exists in send-push-notification/index.ts");
+  const pushHelperJs = pushHelperTs.replace(
+    /function resolveStaffNotificationUrl\([\s\S]*?\)\s*:\s*string\s*\{/,
+    "function resolveStaffNotificationUrl(normalizedType, message, title) {",
+  );
+  const pushCtx = vm.createContext({});
+  vm.runInContext(
+    `${pushHelperJs}\nglobalThis.resolveStaffNotificationUrl = resolveStaffNotificationUrl;`,
+    pushCtx,
+  );
+  assert.equal(
+    pushCtx.resolveStaffNotificationUrl("admin_submission_digest", "", "Grade Sheet Submitted for Review"),
+    "/html/grades.html",
+  );
+  assert.equal(
+    pushCtx.resolveStaffNotificationUrl("admin_submission_digest", "", "Attendance Sheet Submitted for Review"),
+    "/html/attendance.html",
+  );
+  assert.equal(pushCtx.resolveStaffNotificationUrl("subscription_expiry_warning"), "/html/subscription.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("transfer_action_alert"), "/html/enrollment.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("term_readiness_reminder"), "/html/grades.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("parent_message_overdue_admin"), "/html/parent-messages.html");
+
+  // 3. SQL migration security, trigger syntax, & completeness checks
+  assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS private\.notification_dispatch_log/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.notify_active_school_admins\(/);
+  assert.match(migrationSql, /SET row_security = off/);
+  assert.match(migrationSql, /CREATE TRIGGER grades_notify_admins_insert_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER grades_notify_admins_update_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER attendance_notify_admins_insert_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER attendance_notify_admins_update_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER student_transfers_notify_pending_action/);
+  assert.doesNotMatch(
+    migrationSql,
+    /AFTER UPDATE OF[\s\S]{0,120}REFERENCING/,
+    "PostgreSQL forbids UPDATE OF <col> combined with REFERENCING transition tables",
+  );
+  assert.match(migrationSql, /private\.notify_transfer_preview\(/);
+  assert.match(migrationSql, /REVOKE ALL ON FUNCTION public\.preview_student_transfer\(text\) FROM PUBLIC, anon;/);
+  assert.match(migrationSql, /private\.process_admin_workflow_notifications\(\)/);
+  assert.doesNotMatch(migrationSql, /CREATE\s+EXTENSION[\s\S]*?pg_cron/i);
+  assert.match(migrationSql, /cron\.schedule\(\s*'notify-admin-workflow-alerts'/);
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Only database events create admin workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'admin_submission_digest'[\s\S]*?'subscription_expiry_warning'[\s\S]*?'transfer_action_alert'[\s\S]*?'term_readiness_reminder'[\s\S]*?'parent_message_overdue_admin'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
+  );
+});

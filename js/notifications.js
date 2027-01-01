@@ -11,10 +11,22 @@ function getNotificationMeta(type) {
     };
   }
   if (normalized.startsWith("parent_message")) {
+    const label =
+      normalized === "parent_message_overdue_admin"
+        ? "Overdue Message"
+        : normalized === "parent_message_sla"
+          ? "Message SLA"
+          : "Parent Message";
+    const icon =
+      normalized === "parent_message_overdue_admin"
+        ? "fa-triangle-exclamation"
+        : normalized === "parent_message_sla"
+          ? "fa-clock-rotate-left"
+          : "fa-envelope-open-text";
     return {
       category: "messages",
-      label: normalized === "parent_message_sla" ? "Message SLA" : "Parent Message",
-      icon: normalized === "parent_message_sla" ? "fa-clock-rotate-left" : "fa-envelope-open-text",
+      label,
+      icon,
     };
   }
   if (normalized === "teacher_assignment") {
@@ -43,6 +55,34 @@ function getNotificationMeta(type) {
       category: "academics",
       label: "Class Roster",
       icon: "fa-user-plus",
+    };
+  }
+  if (normalized === "admin_submission_digest") {
+    return {
+      category: "academics",
+      label: "Submission Digest",
+      icon: "fa-clipboard-check",
+    };
+  }
+  if (normalized === "term_readiness_reminder") {
+    return {
+      category: "academics",
+      label: "Term Readiness",
+      icon: "fa-hourglass-end",
+    };
+  }
+  if (normalized === "transfer_action_alert" || normalized === "enrollment") {
+    return {
+      category: "enrollment",
+      label: normalized === "transfer_action_alert" ? "Transfer Action" : "Enrollment",
+      icon: normalized === "transfer_action_alert" ? "fa-right-left" : "fa-user-graduate",
+    };
+  }
+  if (normalized === "subscription_expiry_warning") {
+    return {
+      category: "subscription",
+      label: "Subscription",
+      icon: "fa-credit-card",
     };
   }
   if (
@@ -84,11 +124,7 @@ function getNotificationMeta(type) {
   }
   return {
     category: "general",
-    label: normalized === "parent_link"
-      ? "Parent Link"
-      : normalized === "enrollment"
-        ? "Enrollment"
-        : "School Alert",
+    label: normalized === "parent_link" ? "Parent Link" : "School Alert",
     icon: "fa-bell",
   };
 }
@@ -215,6 +251,47 @@ function getNotificationAction(item, userRole = "") {
       label: "Take Attendance",
       icon: "fa-user-check",
       className: "open-roster-target-link",
+    };
+  }
+  if (normalized === "admin_submission_digest" && role === "admin") {
+    const context = `${item?.title || ""} ${item?.message || ""}`.toLowerCase();
+    if (context.includes("attendance")) {
+      return {
+        href: "attendance.html",
+        label: "Review Attendance",
+        icon: "fa-calendar-check",
+        className: "open-submission-digest-link",
+      };
+    }
+    return {
+      href: "grades.html",
+      label: "Review Grades",
+      icon: "fa-clipboard-check",
+      className: "open-submission-digest-link",
+    };
+  }
+  if (normalized === "subscription_expiry_warning" && role === "admin") {
+    return {
+      href: "subscription.html",
+      label: "View Plan",
+      icon: "fa-credit-card",
+      className: "open-subscription-link",
+    };
+  }
+  if (normalized === "transfer_action_alert" && role === "admin") {
+    return {
+      href: "enrollment.html",
+      label: "Open Enrollment",
+      icon: "fa-right-left",
+      className: "open-transfer-link",
+    };
+  }
+  if (normalized === "term_readiness_reminder" && role === "admin") {
+    return {
+      href: "grades.html",
+      label: "Review Grades",
+      icon: "fa-list-check",
+      className: "open-readiness-link",
     };
   }
   return null;

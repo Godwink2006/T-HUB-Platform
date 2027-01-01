@@ -14,7 +14,11 @@ function setTimetableModalFeedback(elementId, message = "", type = "error") {
   panel.hidden = !message;
 }
 
-let getTimetableLookupsForView = () => ({ periods: [], subjects: [], teachers: [] });
+let getTimetableLookupsForView = () => ({
+  periods: [],
+  subjects: [],
+  teachers: [],
+});
 let ensureTimetableLookupsReady = () => Promise.resolve();
 
 function getTeacherStaffId(profile) {
@@ -165,7 +169,9 @@ function doesPeriodMatchClass(period, classObj) {
 }
 
 function periodTimeSortKey(timeStr) {
-  const parts = String(timeStr || "").trim().split(":");
+  const parts = String(timeStr || "")
+    .trim()
+    .split(":");
   if (parts.length < 2) return Number.MAX_SAFE_INTEGER;
   const hours = Number(parts[0]);
   const mins = Number(parts[1]);
@@ -180,10 +186,14 @@ function sortPeriodsChronologically(periods) {
     const timeDiff =
       periodTimeSortKey(a?.start_time) - periodTimeSortKey(b?.start_time);
     if (timeDiff !== 0) return timeDiff;
-    return String(a?.name || "").localeCompare(String(b?.name || ""), undefined, {
-      numeric: true,
-      sensitivity: "base",
-    });
+    return String(a?.name || "").localeCompare(
+      String(b?.name || ""),
+      undefined,
+      {
+        numeric: true,
+        sensitivity: "base",
+      },
+    );
   });
 }
 
@@ -191,13 +201,20 @@ function filterPeriodsForClass(periods, classObj, options = {}) {
   const sorted = sortPeriodsChronologically(periods);
   if (options.showAll) return sorted;
   if (!classObj) return [];
-  const strict = sorted.filter((period) => doesPeriodMatchClass(period, classObj));
+  const strict = sorted.filter((period) =>
+    doesPeriodMatchClass(period, classObj),
+  );
   if (strict.length > 0) return strict;
 
-  const fallbacks = TIMETABLE_SIBLING_LEVEL_FALLBACKS[getClassLevelKey(classObj)] || [];
+  const fallbacks =
+    TIMETABLE_SIBLING_LEVEL_FALLBACKS[getClassLevelKey(classObj)] || [];
   for (const fallbackLevel of fallbacks) {
     const matched = sorted.filter((period) =>
-      doesPeriodMatchClass(period, { ...classObj, name: "", school_level: fallbackLevel }),
+      doesPeriodMatchClass(period, {
+        ...classObj,
+        name: "",
+        school_level: fallbackLevel,
+      }),
     );
     if (matched.length > 0) return matched;
   }
@@ -227,7 +244,9 @@ const TIMETABLE_WEEKDAYS = Object.freeze([
 ]);
 
 function normalizeTimetableImportKey(value) {
-  return String(value ?? "").trim().toLowerCase();
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
 }
 
 function parseTimetableCsv(text) {
@@ -272,7 +291,9 @@ function parseTimetableCsv(text) {
 
 function normalizeTimetableImportDay(rawValue, isBreak = false) {
   if (isBreak) return { valid: true, value: "All" };
-  const cleaned = String(rawValue ?? "").trim().toLowerCase();
+  const cleaned = String(rawValue ?? "")
+    .trim()
+    .toLowerCase();
   if (!cleaned) return { valid: false, value: "" };
 
   const aliases = {
@@ -301,18 +322,34 @@ function normalizeTimetableImportDay(rawValue, isBreak = false) {
 }
 
 function normalizeTimetableBreakCell(rawValue) {
-  const cleaned = String(rawValue ?? "").trim().toLowerCase();
-  if (!cleaned || cleaned === "no" || cleaned === "false" || cleaned === "0" || cleaned === "n") {
+  const cleaned = String(rawValue ?? "")
+    .trim()
+    .toLowerCase();
+  if (
+    !cleaned ||
+    cleaned === "no" ||
+    cleaned === "false" ||
+    cleaned === "0" ||
+    cleaned === "n"
+  ) {
     return { valid: true, value: false };
   }
-  if (cleaned === "yes" || cleaned === "true" || cleaned === "1" || cleaned === "y" || cleaned === "break") {
+  if (
+    cleaned === "yes" ||
+    cleaned === "true" ||
+    cleaned === "1" ||
+    cleaned === "y" ||
+    cleaned === "break"
+  ) {
     return { valid: true, value: true };
   }
   return { valid: false, value: false };
 }
 
 function normalizeTimetableImportStatus(rawValue) {
-  const cleaned = String(rawValue ?? "").trim().toLowerCase();
+  const cleaned = String(rawValue ?? "")
+    .trim()
+    .toLowerCase();
   if (!cleaned || cleaned === "active") return { valid: true, value: "Active" };
   if (cleaned === "inactive") return { valid: true, value: "Inactive" };
   return { valid: false, value: String(rawValue ?? "").trim() };
@@ -369,7 +406,11 @@ function buildTimetableImportLookupMaps(lookups = {}) {
   (lookups.teachers || []).forEach((teacher) => {
     if (!teacher?.id) return;
     teachersById.set(String(teacher.id), teacher);
-    pushUnique(teachersByStaffId, extractTimetableTeacherStaffId(teacher), teacher);
+    pushUnique(
+      teachersByStaffId,
+      extractTimetableTeacherStaffId(teacher),
+      teacher,
+    );
     pushUnique(teachersByName, teacher.full_name || teacher.name, teacher);
   });
 
@@ -387,7 +428,11 @@ function buildTimetableImportLookupMaps(lookups = {}) {
   };
 }
 
-function getAssignmentsForTimetableClass(teacherAssignments, classId, academicYearId = "") {
+function getAssignmentsForTimetableClass(
+  teacherAssignments,
+  classId,
+  academicYearId = "",
+) {
   return (teacherAssignments || []).filter((ta) => {
     if (String(ta?.class_id || "") !== String(classId || "")) return false;
     if (academicYearId && ta?.academic_year_id) {
@@ -404,15 +449,19 @@ function findMatchingTeacherAssignment(
   teacherId,
   academicYearId = "",
 ) {
-  return (teacherAssignments || []).find((ta) => {
-    if (String(ta?.class_id || "") !== String(classId || "")) return false;
-    if (String(ta?.subject_id || "") !== String(subjectId || "")) return false;
-    if (String(ta?.teacher_id || "") !== String(teacherId || "")) return false;
-    if (academicYearId && ta?.academic_year_id) {
-      return String(ta.academic_year_id) === String(academicYearId);
-    }
-    return true;
-  }) || null;
+  return (
+    (teacherAssignments || []).find((ta) => {
+      if (String(ta?.class_id || "") !== String(classId || "")) return false;
+      if (String(ta?.subject_id || "") !== String(subjectId || ""))
+        return false;
+      if (String(ta?.teacher_id || "") !== String(teacherId || ""))
+        return false;
+      if (academicYearId && ta?.academic_year_id) {
+        return String(ta.academic_year_id) === String(academicYearId);
+      }
+      return true;
+    }) || null
+  );
 }
 
 function resolveTimetablePeriodForClass(periodRaw, classObj, periods = []) {
@@ -429,8 +478,12 @@ function resolveTimetablePeriodForClass(periodRaw, classObj, periods = []) {
   const candidates = pool.length ? pool : sortPeriodsChronologically(periods);
 
   const matchByFormatted = candidates.filter((p) => {
-    const withLevel = normalizeTimetableImportKey(formatPeriodOptionLabel(p, true));
-    const withoutLevel = normalizeTimetableImportKey(formatPeriodOptionLabel(p, false));
+    const withLevel = normalizeTimetableImportKey(
+      formatPeriodOptionLabel(p, true),
+    );
+    const withoutLevel = normalizeTimetableImportKey(
+      formatPeriodOptionLabel(p, false),
+    );
     return rawKey === withLevel || rawKey === withoutLevel;
   });
   if (matchByFormatted.length === 1) {
@@ -474,33 +527,51 @@ function resolveTimetablePeriodForClass(periodRaw, classObj, periods = []) {
   return { matchedId: "", label };
 }
 
-function resolveTimetableTeacherMatch(staffIdRaw, teacherRaw, maps, classId = "", subjectId = "", academicYearId = "", teacherAssignments = []) {
+function resolveTimetableTeacherMatch(
+  staffIdRaw,
+  teacherRaw,
+  maps,
+  classId = "",
+  subjectId = "",
+  academicYearId = "",
+  teacherAssignments = [],
+) {
   const staffId = String(staffIdRaw || "").trim();
   const teacherText = String(teacherRaw || "").trim();
 
   if (staffId) {
-    const byStaff = maps.teachersByStaffId.get(normalizeTimetableImportKey(staffId)) || [];
+    const byStaff =
+      maps.teachersByStaffId.get(normalizeTimetableImportKey(staffId)) || [];
     if (byStaff.length === 1) {
-      return { matchedId: String(byStaff[0].id), label: `${byStaff[0].full_name} (${staffId})` };
+      return {
+        matchedId: String(byStaff[0].id),
+        label: `${byStaff[0].full_name} (${staffId})`,
+      };
     }
   }
 
   if (teacherText) {
-    const staffMatch = teacherText.match(/(?:Staff ID:\s*|[(])([A-Za-z0-9_-]+)[)]?\s*$/i);
+    const staffMatch = teacherText.match(
+      /(?:Staff ID:\s*|[(])([A-Za-z0-9_-]+)[)]?\s*$/i,
+    );
     if (staffMatch) {
       const code = staffMatch[1].trim();
-      const byCode = maps.teachersByStaffId.get(normalizeTimetableImportKey(code)) || [];
+      const byCode =
+        maps.teachersByStaffId.get(normalizeTimetableImportKey(code)) || [];
       if (byCode.length === 1) {
         return { matchedId: String(byCode[0].id), label: teacherText };
       }
     }
 
-    const byName = maps.teachersByName.get(normalizeTimetableImportKey(teacherText)) || [];
+    const byName =
+      maps.teachersByName.get(normalizeTimetableImportKey(teacherText)) || [];
     if (byName.length === 1) {
       return { matchedId: String(byName[0].id), label: teacherText };
     }
 
-    const asStaff = maps.teachersByStaffId.get(normalizeTimetableImportKey(teacherText)) || [];
+    const asStaff =
+      maps.teachersByStaffId.get(normalizeTimetableImportKey(teacherText)) ||
+      [];
     if (asStaff.length === 1) {
       return { matchedId: String(asStaff[0].id), label: teacherText };
     }
@@ -550,7 +621,10 @@ function buildTimetableImportGroupsFromCsv(headers, dataRows, lookups = {}) {
   ]);
 
   const normalizedHeaders = (headers || []).map((h) => {
-    const cleaned = String(h || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    const cleaned = String(h || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_");
     return aliases.get(cleaned) || cleaned;
   });
 
@@ -611,7 +685,9 @@ function buildTimetableImportGroupsFromCsv(headers, dataRows, lookups = {}) {
     } else {
       group.statusesSeen.add(statusCell.value);
       if (group.statusesSeen.size > 1) {
-        group.statusConflict = [...group.statusesSeen].filter(Boolean).join(", ");
+        group.statusConflict = [...group.statusesSeen]
+          .filter(Boolean)
+          .join(", ");
       }
     }
 
@@ -653,7 +729,8 @@ function buildTimetableImportGroupsFromCsv(headers, dataRows, lookups = {}) {
       const subjectMatches = subjectRaw
         ? maps.subjectsByName.get(normalizeTimetableImportKey(subjectRaw)) || []
         : [];
-      subjectId = subjectMatches.length === 1 ? String(subjectMatches[0].id) : "";
+      subjectId =
+        subjectMatches.length === 1 ? String(subjectMatches[0].id) : "";
       subjectUnmatchedLabel = subjectId ? "" : subjectRaw;
 
       const teacherMatch = resolveTimetableTeacherMatch(
@@ -732,8 +809,10 @@ function buildTimetableTemplateData(options = {}) {
   );
 
   const lines = [headers];
-  const assignedClasses = sortedClasses.filter((cls) =>
-    getAssignmentsForTimetableClass(teacherAssignments, cls.id, yearId).length > 0,
+  const assignedClasses = sortedClasses.filter(
+    (cls) =>
+      getAssignmentsForTimetableClass(teacherAssignments, cls.id, yearId)
+        .length > 0,
   );
   const targetClasses = assignedClasses.length
     ? assignedClasses
@@ -824,15 +903,26 @@ function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
   );
   const dbActiveTeacherSlots = new Map();
   (lookups.existingLessons || []).forEach((lesson) => {
-    if (lesson?.is_break || !lesson?.teacher_id || !lesson?.period_id || !lesson?.day_of_week) {
+    if (
+      lesson?.is_break ||
+      !lesson?.teacher_id ||
+      !lesson?.period_id ||
+      !lesson?.day_of_week
+    ) {
       return;
     }
     const tt = existingTimetableById.get(String(lesson.timetable_id || ""));
-    if (!tt || String(tt.status || "").trim().toLowerCase() !== "active") {
+    if (
+      !tt ||
+      String(tt.status || "")
+        .trim()
+        .toLowerCase() !== "active"
+    ) {
       return;
     }
     const slotKey = `${tt.academic_year_id}:${lesson.day_of_week}:${lesson.period_id}:${lesson.teacher_id}`;
-    const clsName = maps.classesById.get(String(tt.class_id))?.name || "another class";
+    const clsName =
+      maps.classesById.get(String(tt.class_id))?.name || "another class";
     dbActiveTeacherSlots.set(slotKey, clsName);
   });
 
@@ -848,7 +938,10 @@ function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
 
     const classObj = classId ? maps.classesById.get(classId) : null;
     const yearObj = academicYearId ? maps.yearsById.get(academicYearId) : null;
-    const groupLabel = classObj?.name || group?.classUnmatchedLabel || `Timetable #${groupIndex + 1}`;
+    const groupLabel =
+      classObj?.name ||
+      group?.classUnmatchedLabel ||
+      `Timetable #${groupIndex + 1}`;
 
     if (!classObj) {
       issues.push({
@@ -907,7 +1000,9 @@ function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
     }
 
     const pairKey = classObj && yearObj ? `${classObj.id}:${yearObj.id}` : "";
-    const alreadyExists = Boolean(pairKey && existingTimetableKeys.has(pairKey));
+    const alreadyExists = Boolean(
+      pairKey && existingTimetableKeys.has(pairKey),
+    );
     const normalizedStatus = statusLower === "active" ? "Active" : "Inactive";
     const normalizedLessons = [];
     const seenClassPeriodDays = new Set();
@@ -963,7 +1058,8 @@ function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
 
       if (
         !periodObj ||
-        (!isBreak && (!TIMETABLE_WEEKDAYS.includes(dayRaw) || !subjectObj || !teacherObj))
+        (!isBreak &&
+          (!TIMETABLE_WEEKDAYS.includes(dayRaw) || !subjectObj || !teacherObj))
       ) {
         return;
       }
@@ -1011,7 +1107,16 @@ function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
         }
         seenClassPeriodDays.add(classSlotKey);
 
-        if (classObj && !findMatchingTeacherAssignment(teacherAssignments, classObj.id, subjectObj.id, teacherObj.id, yearObj?.id || "")) {
+        if (
+          classObj &&
+          !findMatchingTeacherAssignment(
+            teacherAssignments,
+            classObj.id,
+            subjectObj.id,
+            teacherObj.id,
+            yearObj?.id || "",
+          )
+        ) {
           issues.push({
             groupIndex,
             itemIndex,
@@ -1033,7 +1138,8 @@ function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
             });
             return;
           }
-          const previewConflictClass = previewActiveTeacherSlots.get(teacherSlotKey);
+          const previewConflictClass =
+            previewActiveTeacherSlots.get(teacherSlotKey);
           if (previewConflictClass) {
             issues.push({
               groupIndex,
@@ -1043,7 +1149,10 @@ function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
             });
             return;
           }
-          previewActiveTeacherSlots.set(teacherSlotKey, classObj?.name || groupLabel);
+          previewActiveTeacherSlots.set(
+            teacherSlotKey,
+            classObj?.name || groupLabel,
+          );
         }
       }
 
@@ -1056,7 +1165,11 @@ function validateAndResolveTimetableImportGroups(groups, lookups = {}) {
       });
     });
 
-    if (classObj && yearObj && (normalizedStatus === "Active" || normalizedStatus === "Inactive")) {
+    if (
+      classObj &&
+      yearObj &&
+      (normalizedStatus === "Active" || normalizedStatus === "Inactive")
+    ) {
       resolvedGroups.push({
         groupIndex,
         classObj,
@@ -1156,8 +1269,11 @@ function clearDraftStorage() {
 
   function applyReadOnlyTimetableUi() {
     if (!isReadOnlyViewer()) return;
-    const subtitle = document.querySelector(".timetables-main-content header p");
-    if (subtitle) subtitle.textContent = "View and print school timetables (read-only).";
+    const subtitle = document.querySelector(
+      ".timetables-main-content header p",
+    );
+    if (subtitle)
+      subtitle.textContent = "View and print school timetables (read-only).";
     for (const id of [
       "downloadTimetableTemplateBtn",
       "importTimetableCsvBtn",
@@ -1177,9 +1293,12 @@ function clearDraftStorage() {
 
       const authContext = await window.getAuthContext();
       const profile = authContext?.profile;
-      if (!authContext?.user || !profile) throw new Error("Authentication required");
+      if (!authContext?.user || !profile)
+        throw new Error("Authentication required");
       state.schoolId = profile.school_id;
-      state.userRole = String(profile.role || "").trim().toLowerCase();
+      state.userRole = String(profile.role || "")
+        .trim()
+        .toLowerCase();
       applyReadOnlyTimetableUi();
       return profile.school_id;
     } catch (err) {
@@ -1237,7 +1356,7 @@ function clearDraftStorage() {
           .from("periods")
           .select("id, name, start_time, end_time, school_level")
           .eq("school_id", state.schoolId)
-          .eq("status", "Active")
+          .in("status", ["active", "Active"])
           .order("start_time", { ascending: true }),
 
         supabaseClient
@@ -1345,8 +1464,7 @@ function clearDraftStorage() {
     if (!showAll && (!classId || !selectedClass)) {
       populatePeriodOptions(periodSelect.id, [], "Select a class first...");
       if (hintEl) {
-        hintEl.textContent =
-          "Select a class first to filter matching periods.";
+        hintEl.textContent = "Select a class first to filter matching periods.";
       }
       updatePeriodTimeLabel(periodSelect, timeDisplay);
       return;
@@ -1661,12 +1779,16 @@ function clearDraftStorage() {
         ensureDropdownDataLoaded(),
         supabaseClient
           .from("timetables")
-          .select("id, status, class_id, academic_year_id, academic_years(id, year_label)")
+          .select(
+            "id, status, class_id, academic_year_id, academic_years(id, year_label)",
+          )
           .eq("id", timetableId)
           .single(),
         supabaseClient
           .from("timetable_lessons")
-          .select("id, day_of_week, subject_id, period_id, teacher_id, is_break")
+          .select(
+            "id, day_of_week, subject_id, period_id, teacher_id, is_break",
+          )
           .eq("timetable_id", timetableId),
       ]);
 
@@ -1679,11 +1801,11 @@ function clearDraftStorage() {
       const classObj = state.lookups.classes.find(
         (c) => c.id === timetable.class_id,
       );
-  const yearObj =
-  timetable.academic_years ||
-  state.lookups.years.find((y) => y.id === timetable.academic_year_id);
+      const yearObj =
+        timetable.academic_years ||
+        state.lookups.years.find((y) => y.id === timetable.academic_year_id);
 
-  const classEl = getEl("editModalClassName");
+      const classEl = getEl("editModalClassName");
       const yearEl = getEl("editModalYearLabel");
       const statusSelect = getEl("editTimetableStatusSelect");
 
@@ -1747,8 +1869,18 @@ function clearDraftStorage() {
     const sorted = (data || [])
       .filter((yr) => String(yr.status || "").toLowerCase() !== "deleted")
       .sort((a, b) => {
-        const aActive = String(a.status || "").trim().toLowerCase() === "active" ? 1 : 0;
-        const bActive = String(b.status || "").trim().toLowerCase() === "active" ? 1 : 0;
+        const aActive =
+          String(a.status || "")
+            .trim()
+            .toLowerCase() === "active"
+            ? 1
+            : 0;
+        const bActive =
+          String(b.status || "")
+            .trim()
+            .toLowerCase() === "active"
+            ? 1
+            : 0;
         if (bActive !== aActive) return bActive - aActive;
         return String(b.year_label || "").localeCompare(
           String(a.year_label || ""),
@@ -1759,7 +1891,9 @@ function clearDraftStorage() {
 
     const uniqueYears = new Map();
     sorted.forEach((yr) => {
-      const key = String(yr.year_label || "").trim().toLowerCase();
+      const key = String(yr.year_label || "")
+        .trim()
+        .toLowerCase();
       if (key && !uniqueYears.has(key)) uniqueYears.set(key, yr);
     });
     const years = [...uniqueYears.values()];
@@ -1889,7 +2023,10 @@ function clearDraftStorage() {
             yearSelect.innerHTML = `<option value="">Loading years...</option>`;
           }
           ensureDropdownDataLoaded().catch((err) => {
-            setTimetableModalFeedback("createTimetableFeedback", `Could not load class, year, teacher, subject, or period choices: ${err?.message || err?.details || "Database request failed."}`);
+            setTimetableModalFeedback(
+              "createTimetableFeedback",
+              `Could not load class, year, teacher, subject, or period choices: ${err?.message || err?.details || "Database request failed."}`,
+            );
           });
         }
       }
@@ -1917,7 +2054,6 @@ function clearDraftStorage() {
         const timetableId = copyTrigger.dataset.id;
         if (timetableId) copyTimetableToActiveYear(timetableId, copyTrigger);
       }
-
     });
 
     getEl("addLessonBtn")?.addEventListener("click", (e) => {
@@ -2051,7 +2187,12 @@ function clearDraftStorage() {
     });
 
     getEl("editTimetableLessonsTbody")?.addEventListener("click", (e) => {
-      handleLessonTableActions(e, state.editLessons, renderEditLessonsTable, true);
+      handleLessonTableActions(
+        e,
+        state.editLessons,
+        renderEditLessonsTable,
+        true,
+      );
     });
 
     function handleLessonTableActions(e, lessonList, renderFn, isEditContext) {
@@ -2076,7 +2217,11 @@ function clearDraftStorage() {
       if (deleteBtn) {
         const removedLesson = lessonList[index];
         const removedLessonId = tr.dataset.id || removedLesson?.id;
-        if (isEditContext && removedLessonId && removedLessonId !== "undefined") {
+        if (
+          isEditContext &&
+          removedLessonId &&
+          removedLessonId !== "undefined"
+        ) {
           state.deletedEditLessonIds.add(String(removedLessonId));
         }
         lessonList.splice(index, 1);
@@ -2111,7 +2256,10 @@ function clearDraftStorage() {
         state.editingLessonIndex === null ||
         state.editingLessonIndex === undefined
       ) {
-        setTimetableModalFeedback("editLessonFeedback", "No lesson is selected for editing. Close this window and choose a lesson row again.");
+        setTimetableModalFeedback(
+          "editLessonFeedback",
+          "No lesson is selected for editing. Close this window and choose a lesson row again.",
+        );
         return;
       }
 
@@ -2319,7 +2467,10 @@ function clearDraftStorage() {
       const invalidLesson = state.lessons.find((lesson) =>
         lesson.is_break
           ? !lesson.period_id
-          : !lesson.day || !lesson.period_id || !lesson.subject_id || !lesson.teacher_id,
+          : !lesson.day ||
+            !lesson.period_id ||
+            !lesson.subject_id ||
+            !lesson.teacher_id,
       );
       if (invalidLesson) {
         const lessonNumber = state.lessons.indexOf(invalidLesson) + 1;
@@ -2372,9 +2523,17 @@ function clearDraftStorage() {
         resetForm("timetableForm");
         await loadTimetables();
       } catch (err) {
-        const message = formatTimetableErrorMessage(err, "Failed to save timetable.");
+        const message = formatTimetableErrorMessage(
+          err,
+          "Failed to save timetable.",
+        );
         const details = err?.details || err?.hint || err?.message;
-        setTimetableModalFeedback("createTimetableFeedback", details && details !== message ? `${message}\nDatabase detail: ${details}` : message);
+        setTimetableModalFeedback(
+          "createTimetableFeedback",
+          details && details !== message
+            ? `${message}\nDatabase detail: ${details}`
+            : message,
+        );
         showToast(message, "error");
       } finally {
         if (submitBtn) {
@@ -2388,7 +2547,8 @@ function clearDraftStorage() {
       e.preventDefault();
 
       if (!state.editingTimetableId || !state.schoolId) {
-        const message = "Timetable or school details are missing. Close this form, refresh the page, and try again.";
+        const message =
+          "Timetable or school details are missing. Close this form, refresh the page, and try again.";
         setTimetableModalFeedback("editTimetableFeedback", message);
         showToast(message, "error");
         return;
@@ -2410,13 +2570,18 @@ function clearDraftStorage() {
 
       setTimetableModalFeedback("editTimetableFeedback");
       if (!hasStatusChanged && !hasLessonsChanged) {
-        setTimetableModalFeedback("editTimetableFeedback", "No changes detected. Change the status or edit the lesson list before updating.", "info");
+        setTimetableModalFeedback(
+          "editTimetableFeedback",
+          "No changes detected. Change the status or edit the lesson list before updating.",
+          "info",
+        );
         showToast("No changes detected.", "info");
         return;
       }
 
       if (hasLessonsChanged && lessonsToSave.length === 0) {
-        const message = "Please add at least one lesson before updating the timetable.";
+        const message =
+          "Please add at least one lesson before updating the timetable.";
         setTimetableModalFeedback("editTimetableFeedback", message);
         showToast(message, "error");
         return;
@@ -2425,7 +2590,10 @@ function clearDraftStorage() {
       const invalidLesson = lessonsToSave.find((lesson) =>
         lesson.is_break
           ? !lesson.period_id
-          : !lesson.day || !lesson.period_id || !lesson.subject_id || !lesson.teacher_id,
+          : !lesson.day ||
+            !lesson.period_id ||
+            !lesson.subject_id ||
+            !lesson.teacher_id,
       );
       if (invalidLesson) {
         const lessonNumber = lessonsToSave.indexOf(invalidLesson) + 1;
@@ -2489,12 +2657,13 @@ function clearDraftStorage() {
             error.code === "23P02" ||
             customMessage.includes("Teacher Conflict")
           ) {
-            const message = "Teacher conflict: this teacher is already booked for another class during this period. Choose a different teacher or time.";
-            setTimetableModalFeedback("editTimetableFeedback", `${message}\nDatabase detail: ${customMessage}`);
-            showToast(
-              message,
-              "error",
+            const message =
+              "Teacher conflict: this teacher is already booked for another class during this period. Choose a different teacher or time.";
+            setTimetableModalFeedback(
+              "editTimetableFeedback",
+              `${message}\nDatabase detail: ${customMessage}`,
             );
+            showToast(message, "error");
             return;
           }
 
@@ -2502,18 +2671,27 @@ function clearDraftStorage() {
             error.code === "23P03" ||
             customMessage.includes("Invalid lesson")
           ) {
-            const message = "Assignment error: this teacher is not actively assigned to teach this subject for this class. Check the teacher assignment or select a different teacher.";
-            setTimetableModalFeedback("editTimetableFeedback", `${message}\nDatabase detail: ${customMessage}`);
-            showToast(
-              message,
-              "error",
+            const message =
+              "Assignment error: this teacher is not actively assigned to teach this subject for this class. Check the teacher assignment or select a different teacher.";
+            setTimetableModalFeedback(
+              "editTimetableFeedback",
+              `${message}\nDatabase detail: ${customMessage}`,
             );
+            showToast(message, "error");
             return;
           }
 
-          const message = formatTimetableErrorMessage(error, "Failed to update timetable.");
+          const message = formatTimetableErrorMessage(
+            error,
+            "Failed to update timetable.",
+          );
           const details = error.details || error.hint || error.message;
-          setTimetableModalFeedback("editTimetableFeedback", details && details !== message ? `${message}\nDatabase detail: ${details}` : message);
+          setTimetableModalFeedback(
+            "editTimetableFeedback",
+            details && details !== message
+              ? `${message}\nDatabase detail: ${details}`
+              : message,
+          );
           showToast(message, "error");
           return;
         }
@@ -2572,7 +2750,8 @@ function clearDraftStorage() {
         }
       } finally {
         importBtn.disabled = false;
-        importBtn.innerHTML = '<i class="fa-solid fa-file-import"></i> Import CSV';
+        importBtn.innerHTML =
+          '<i class="fa-solid fa-file-import"></i> Import CSV';
       }
     });
   }
@@ -2598,7 +2777,10 @@ function clearDraftStorage() {
         teacherAssignments: state.teacherAssignments,
       });
     } catch (err) {
-      console.warn("Could not build smart timetable template; using fallback:", err);
+      console.warn(
+        "Could not build smart timetable template; using fallback:",
+        err,
+      );
       usedFallback = true;
       templateData = buildTimetableTemplateData();
     } finally {
@@ -2643,7 +2825,14 @@ function clearDraftStorage() {
     const closeButton = getEl("closeTimetableImportPreviewBtn");
     const confirmButton = getEl("confirmTimetableImportBtn");
 
-    if (!modal || !summary || !body || !cancelButton || !closeButton || !confirmButton) {
+    if (
+      !modal ||
+      !summary ||
+      !body ||
+      !cancelButton ||
+      !closeButton ||
+      !confirmButton
+    ) {
       return Promise.resolve(null);
     }
 
@@ -2680,7 +2869,9 @@ function clearDraftStorage() {
         errorBanner.hidden = true;
         errorBanner.textContent = "";
       }
-      body.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+      body
+        .querySelectorAll(".is-invalid")
+        .forEach((el) => el.classList.remove("is-invalid"));
     };
 
     const showValidationError = (issues) => {
@@ -2715,8 +2906,13 @@ function clearDraftStorage() {
     };
 
     const updateSummaryAndConfirmState = () => {
-      const totalRows = editableGroups.reduce((sum, g) => sum + g.lessons.length, 0);
-      const notes = removedCount ? ` ${removedCount} removed from preview.` : "";
+      const totalRows = editableGroups.reduce(
+        (sum, g) => sum + g.lessons.length,
+        0,
+      );
+      const notes = removedCount
+        ? ` ${removedCount} removed from preview.`
+        : "";
       summary.textContent =
         `${editableGroups.length} timetable(s), ${totalRows} lesson/break row(s).` +
         notes +
@@ -2733,7 +2929,9 @@ function clearDraftStorage() {
     ) => {
       select.replaceChildren();
       if (unmatchedLabel) {
-        select.add(new Option(`${unmatchedLabel} (not found)`, "__unmatched__"));
+        select.add(
+          new Option(`${unmatchedLabel} (not found)`, "__unmatched__"),
+        );
       } else if (placeholder) {
         select.add(new Option(placeholder, ""));
       }
@@ -2765,8 +2963,12 @@ function clearDraftStorage() {
 
         const classTd = document.createElement("td");
         const classSelect = document.createElement("select");
-        classSelect.className = "timetable-import-preview-select timetable-import-preview-select--meta";
-        classSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} class`);
+        classSelect.className =
+          "timetable-import-preview-select timetable-import-preview-select--meta";
+        classSelect.setAttribute(
+          "aria-label",
+          `Timetable ${groupIndex + 1} class`,
+        );
         classSelect.dataset.groupIndex = String(groupIndex);
         classSelect.dataset.field = "classId";
         populateSelectElement(
@@ -2781,13 +2983,20 @@ function clearDraftStorage() {
 
         const yearTd = document.createElement("td");
         const yearSelect = document.createElement("select");
-        yearSelect.className = "timetable-import-preview-select timetable-import-preview-select--meta";
-        yearSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} academic year`);
+        yearSelect.className =
+          "timetable-import-preview-select timetable-import-preview-select--meta";
+        yearSelect.setAttribute(
+          "aria-label",
+          `Timetable ${groupIndex + 1} academic year`,
+        );
         yearSelect.dataset.groupIndex = String(groupIndex);
         yearSelect.dataset.field = "academicYearId";
         populateSelectElement(
           yearSelect,
-          sortedYears.map((y) => ({ value: String(y.id), label: y.year_label })),
+          sortedYears.map((y) => ({
+            value: String(y.id),
+            label: y.year_label,
+          })),
           group.academicYearId,
           group.academicYearId ? "" : group.academicYearUnmatchedLabel,
           "Select Year",
@@ -2797,8 +3006,12 @@ function clearDraftStorage() {
 
         const statusTd = document.createElement("td");
         const statusSelect = document.createElement("select");
-        statusSelect.className = "timetable-import-preview-select timetable-import-preview-select--meta";
-        statusSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} status`);
+        statusSelect.className =
+          "timetable-import-preview-select timetable-import-preview-select--meta";
+        statusSelect.setAttribute(
+          "aria-label",
+          `Timetable ${groupIndex + 1} status`,
+        );
         statusSelect.dataset.groupIndex = String(groupIndex);
         statusSelect.dataset.field = "status";
         if (group.statusConflict) {
@@ -2819,7 +3032,9 @@ function clearDraftStorage() {
               { value: "Active", label: "Active" },
               { value: "Inactive", label: "Inactive" },
             ],
-            group.status === "Active" || group.status === "Inactive" ? group.status : "__unmatched__",
+            group.status === "Active" || group.status === "Inactive"
+              ? group.status
+              : "__unmatched__",
             group.status === "__invalid__" ? group.statusInvalidLabel : "",
             "",
           );
@@ -2829,7 +3044,8 @@ function clearDraftStorage() {
           if (errorBanner) errorBanner.hidden = true;
           group.statusConflict = "";
           group.statusInvalidLabel = "";
-          group.status = statusSelect.value === "__unmatched__" ? "" : statusSelect.value;
+          group.status =
+            statusSelect.value === "__unmatched__" ? "" : statusSelect.value;
         });
         statusTd.append(statusSelect);
         tr.append(statusTd);
@@ -2850,7 +3066,9 @@ function clearDraftStorage() {
 
         const renderGroupLessons = (focusItemIndex = null) => {
           lessonsWrap.replaceChildren();
-          const selectedClass = group.classId ? maps.classesById.get(group.classId) || null : null;
+          const selectedClass = group.classId
+            ? maps.classesById.get(group.classId) || null
+            : null;
           const filteredPeriods = selectedClass
             ? filterPeriodsForClass(lookups.periods || [], selectedClass)
             : sortPeriodsChronologically(lookups.periods || []);
@@ -2875,7 +3093,8 @@ function clearDraftStorage() {
           if (group.lessons.length === 0) {
             const emptyNote = document.createElement("span");
             emptyNote.className = "timetable-import-preview-empty-items";
-            emptyNote.textContent = "No lessons yet. Add a lesson/break row below.";
+            emptyNote.textContent =
+              "No lessons yet. Add a lesson/break row below.";
             lessonsWrap.append(emptyNote);
           } else {
             group.lessons.forEach((lesson, itemIndex) => {
@@ -2884,7 +3103,10 @@ function clearDraftStorage() {
 
               const daySelect = document.createElement("select");
               daySelect.className = "timetable-import-preview-select";
-              daySelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} day`);
+              daySelect.setAttribute(
+                "aria-label",
+                `Timetable ${groupIndex + 1} row ${itemIndex + 1} day`,
+              );
               daySelect.dataset.groupIndex = String(groupIndex);
               daySelect.dataset.itemIndex = String(itemIndex);
               daySelect.dataset.field = "day";
@@ -2911,21 +3133,29 @@ function clearDraftStorage() {
                 daySelect.classList.remove("is-invalid");
                 if (errorBanner) errorBanner.hidden = true;
                 lesson.dayInvalidLabel = "";
-                lesson.day = daySelect.value === "__unmatched__" ? "" : daySelect.value;
+                lesson.day =
+                  daySelect.value === "__unmatched__" ? "" : daySelect.value;
               });
 
               const periodSelect = document.createElement("select");
               periodSelect.className = "timetable-import-preview-select";
-              periodSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} period`);
+              periodSelect.setAttribute(
+                "aria-label",
+                `Timetable ${groupIndex + 1} row ${itemIndex + 1} period`,
+              );
               periodSelect.dataset.groupIndex = String(groupIndex);
               periodSelect.dataset.itemIndex = String(itemIndex);
               periodSelect.dataset.field = "periodId";
               const periodOptions = [...periodList];
               if (
                 lesson.periodId &&
-                !periodOptions.some((p) => String(p.id) === String(lesson.periodId))
+                !periodOptions.some(
+                  (p) => String(p.id) === String(lesson.periodId),
+                )
               ) {
-                const extraPeriod = maps.periodsById.get(String(lesson.periodId));
+                const extraPeriod = maps.periodsById.get(
+                  String(lesson.periodId),
+                );
                 if (extraPeriod) periodOptions.push(extraPeriod);
               }
               populateSelectElement(
@@ -2942,7 +3172,10 @@ function clearDraftStorage() {
                 periodSelect.classList.remove("is-invalid");
                 if (errorBanner) errorBanner.hidden = true;
                 lesson.periodUnmatchedLabel = "";
-                lesson.periodId = periodSelect.value === "__unmatched__" ? "" : periodSelect.value;
+                lesson.periodId =
+                  periodSelect.value === "__unmatched__"
+                    ? ""
+                    : periodSelect.value;
               });
 
               const breakLabel = document.createElement("label");
@@ -2950,7 +3183,10 @@ function clearDraftStorage() {
               const breakCheckbox = document.createElement("input");
               breakCheckbox.type = "checkbox";
               breakCheckbox.checked = Boolean(lesson.isBreak);
-              breakCheckbox.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} is break`);
+              breakCheckbox.setAttribute(
+                "aria-label",
+                `Timetable ${groupIndex + 1} row ${itemIndex + 1} is break`,
+              );
               breakCheckbox.dataset.groupIndex = String(groupIndex);
               breakCheckbox.dataset.itemIndex = String(itemIndex);
               breakCheckbox.dataset.field = "isBreak";
@@ -2960,47 +3196,72 @@ function clearDraftStorage() {
 
               const subjectSelect = document.createElement("select");
               subjectSelect.className = "timetable-import-preview-select";
-              subjectSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} subject`);
+              subjectSelect.setAttribute(
+                "aria-label",
+                `Timetable ${groupIndex + 1} row ${itemIndex + 1} subject`,
+              );
               subjectSelect.dataset.groupIndex = String(groupIndex);
               subjectSelect.dataset.itemIndex = String(itemIndex);
               subjectSelect.dataset.field = "subjectId";
               const subjectPool = [...groupSubjects];
               if (
                 lesson.subjectId &&
-                !subjectPool.some((s) => String(s.id) === String(lesson.subjectId))
+                !subjectPool.some(
+                  (s) => String(s.id) === String(lesson.subjectId),
+                )
               ) {
-                const extraSub = maps.subjectsById.get(String(lesson.subjectId));
+                const extraSub = maps.subjectsById.get(
+                  String(lesson.subjectId),
+                );
                 if (extraSub) subjectPool.push(extraSub);
               }
               populateSelectElement(
                 subjectSelect,
-                subjectPool.map((s) => ({ value: String(s.id), label: s.name })),
+                subjectPool.map((s) => ({
+                  value: String(s.id),
+                  label: s.name,
+                })),
                 lesson.isBreak ? "" : lesson.subjectId,
-                lesson.isBreak || lesson.subjectId ? "" : lesson.subjectUnmatchedLabel,
+                lesson.isBreak || lesson.subjectId
+                  ? ""
+                  : lesson.subjectUnmatchedLabel,
                 lesson.isBreak ? "— Break —" : "Select Subject",
               );
               subjectSelect.disabled = Boolean(lesson.isBreak);
 
               const teacherSelect = document.createElement("select");
               teacherSelect.className = "timetable-import-preview-select";
-              teacherSelect.setAttribute("aria-label", `Timetable ${groupIndex + 1} row ${itemIndex + 1} teacher`);
+              teacherSelect.setAttribute(
+                "aria-label",
+                `Timetable ${groupIndex + 1} row ${itemIndex + 1} teacher`,
+              );
               teacherSelect.dataset.groupIndex = String(groupIndex);
               teacherSelect.dataset.itemIndex = String(itemIndex);
               teacherSelect.dataset.field = "teacherId";
               const refreshTeacherOptions = () => {
                 const matchingTeacherIds = new Set(
                   classAssignments
-                    .filter((ta) => !lesson.subjectId || String(ta.subject_id) === String(lesson.subjectId))
+                    .filter(
+                      (ta) =>
+                        !lesson.subjectId ||
+                        String(ta.subject_id) === String(lesson.subjectId),
+                    )
                     .map((ta) => String(ta.teacher_id || "")),
                 );
                 const teacherPool = matchingTeacherIds.size
-                  ? sortedTeachers.filter((t) => matchingTeacherIds.has(String(t.id)))
+                  ? sortedTeachers.filter((t) =>
+                      matchingTeacherIds.has(String(t.id)),
+                    )
                   : sortedTeachers;
                 if (
                   lesson.teacherId &&
-                  !teacherPool.some((t) => String(t.id) === String(lesson.teacherId))
+                  !teacherPool.some(
+                    (t) => String(t.id) === String(lesson.teacherId),
+                  )
                 ) {
-                  const extraTeacher = maps.teachersById.get(String(lesson.teacherId));
+                  const extraTeacher = maps.teachersById.get(
+                    String(lesson.teacherId),
+                  );
                   if (extraTeacher) teacherPool.push(extraTeacher);
                 }
                 populateSelectElement(
@@ -3009,11 +3270,15 @@ function clearDraftStorage() {
                     const sid = extractTimetableTeacherStaffId(t);
                     return {
                       value: String(t.id),
-                      label: sid ? `${t.full_name} (${sid})` : t.full_name || "Teacher",
+                      label: sid
+                        ? `${t.full_name} (${sid})`
+                        : t.full_name || "Teacher",
                     };
                   }),
                   lesson.isBreak ? "" : lesson.teacherId,
-                  lesson.isBreak || lesson.teacherId ? "" : lesson.teacherUnmatchedLabel,
+                  lesson.isBreak || lesson.teacherId
+                    ? ""
+                    : lesson.teacherUnmatchedLabel,
                   lesson.isBreak ? "— Break —" : "Select Teacher",
                 );
                 teacherSelect.disabled = Boolean(lesson.isBreak);
@@ -3024,7 +3289,10 @@ function clearDraftStorage() {
                 subjectSelect.classList.remove("is-invalid");
                 if (errorBanner) errorBanner.hidden = true;
                 lesson.subjectUnmatchedLabel = "";
-                lesson.subjectId = subjectSelect.value === "__unmatched__" ? "" : subjectSelect.value;
+                lesson.subjectId =
+                  subjectSelect.value === "__unmatched__"
+                    ? ""
+                    : subjectSelect.value;
 
                 // Auto-select assigned teacher when a single active assignment exists for (class, subject)
                 if (group.classId && lesson.subjectId) {
@@ -3043,7 +3311,10 @@ function clearDraftStorage() {
                 teacherSelect.classList.remove("is-invalid");
                 if (errorBanner) errorBanner.hidden = true;
                 lesson.teacherUnmatchedLabel = "";
-                lesson.teacherId = teacherSelect.value === "__unmatched__" ? "" : teacherSelect.value;
+                lesson.teacherId =
+                  teacherSelect.value === "__unmatched__"
+                    ? ""
+                    : teacherSelect.value;
               });
 
               breakCheckbox.addEventListener("change", () => {
@@ -3068,8 +3339,12 @@ function clearDraftStorage() {
               removeItemBtn.type = "button";
               removeItemBtn.className = "timetable-import-preview-icon-btn";
               removeItemBtn.title = "Remove lesson";
-              removeItemBtn.setAttribute("aria-label", `Remove row ${itemIndex + 1}`);
-              removeItemBtn.innerHTML = '<i class="fa-solid fa-trash-can" aria-hidden="true"></i>';
+              removeItemBtn.setAttribute(
+                "aria-label",
+                `Remove row ${itemIndex + 1}`,
+              );
+              removeItemBtn.innerHTML =
+                '<i class="fa-solid fa-trash-can" aria-hidden="true"></i>';
               removeItemBtn.addEventListener("click", () => {
                 if (isSubmitting) return;
                 group.lessons.splice(itemIndex, 1);
@@ -3094,7 +3369,8 @@ function clearDraftStorage() {
           const addLessonRowBtn = document.createElement("button");
           addLessonRowBtn.type = "button";
           addLessonRowBtn.className = "timetable-import-preview-add-item";
-          addLessonRowBtn.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add Lesson';
+          addLessonRowBtn.innerHTML =
+            '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add Lesson';
           addLessonRowBtn.addEventListener("click", () => {
             if (isSubmitting) return;
             group.lessons.push({
@@ -3127,7 +3403,8 @@ function clearDraftStorage() {
           classSelect.classList.remove("is-invalid");
           if (errorBanner) errorBanner.hidden = true;
           group.classUnmatchedLabel = "";
-          group.classId = classSelect.value === "__unmatched__" ? "" : classSelect.value;
+          group.classId =
+            classSelect.value === "__unmatched__" ? "" : classSelect.value;
           renderGroupLessons();
         });
 
@@ -3135,7 +3412,8 @@ function clearDraftStorage() {
           yearSelect.classList.remove("is-invalid");
           if (errorBanner) errorBanner.hidden = true;
           group.academicYearUnmatchedLabel = "";
-          group.academicYearId = yearSelect.value === "__unmatched__" ? "" : yearSelect.value;
+          group.academicYearId =
+            yearSelect.value === "__unmatched__" ? "" : yearSelect.value;
           renderGroupLessons();
         });
 
@@ -3156,7 +3434,8 @@ function clearDraftStorage() {
           "aria-label",
           `Remove timetable ${groupIndex + 1} from import`,
         );
-        removeGroupBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        removeGroupBtn.innerHTML =
+          '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
         removeGroupBtn.addEventListener("click", () => {
           if (isSubmitting) return;
           editableGroups.splice(groupIndex, 1);
@@ -3286,9 +3565,15 @@ function clearDraftStorage() {
           setSubmitting(false);
           const msg =
             err?.code || err?.status || err?.statusCode
-              ? formatTimetableErrorMessage(err, "Failed to validate or import timetables.")
-              : err?.message || "Could not validate or import these timetables.";
-          showValidationError([{ groupIndex: -1, itemIndex: -1, field: "", message: msg }]);
+              ? formatTimetableErrorMessage(
+                  err,
+                  "Failed to validate or import timetables.",
+                )
+              : err?.message ||
+                "Could not validate or import these timetables.";
+          showValidationError([
+            { groupIndex: -1, itemIndex: -1, field: "", message: msg },
+          ]);
         }
       };
 
@@ -3296,7 +3581,8 @@ function clearDraftStorage() {
         backdropMouseDown = event.target === modal;
       };
       modal.onclick = (event) => {
-        if (!isSubmitting && backdropMouseDown && event.target === modal) finish(null);
+        if (!isSubmitting && backdropMouseDown && event.target === modal)
+          finish(null);
         backdropMouseDown = false;
       };
       modal.onkeydown = (event) => {
@@ -3337,119 +3623,139 @@ function clearDraftStorage() {
       lookups,
     );
 
-    await showTimetableImportPreview(previewGroups, lookups, async (editedGroups) => {
-      const [ttRes, assignRes] = await Promise.all([
-        supabaseClient
-          .from("timetables")
-          .select("id, class_id, academic_year_id, status")
-          .eq("school_id", state.schoolId),
-        supabaseClient
-          .from("teacher_assignments")
-          .select("id, teacher_id, class_id, subject_id, academic_year_id")
-          .eq("school_id", state.schoolId)
-          .eq("status", "active"),
-      ]);
-
-      const failedLookup = [ttRes, assignRes].find((r) => r.error);
-      if (failedLookup) throw failedLookup.error;
-
-      const activeTimetableIds = (ttRes.data || [])
-        .filter((timetable) => String(timetable.status || "").trim().toLowerCase() === "active")
-        .map((timetable) => timetable.id)
-        .filter(Boolean);
-      const lessonsRes = activeTimetableIds.length
-        ? await supabaseClient
-            .from("timetable_lessons")
-            .select("id, timetable_id, day_of_week, period_id, teacher_id, is_break")
+    await showTimetableImportPreview(
+      previewGroups,
+      lookups,
+      async (editedGroups) => {
+        const [ttRes, assignRes] = await Promise.all([
+          supabaseClient
+            .from("timetables")
+            .select("id, class_id, academic_year_id, status")
+            .eq("school_id", state.schoolId),
+          supabaseClient
+            .from("teacher_assignments")
+            .select("id, teacher_id, class_id, subject_id, academic_year_id")
             .eq("school_id", state.schoolId)
-            .in("timetable_id", activeTimetableIds)
-        : { data: [], error: null };
-      if (lessonsRes.error) throw lessonsRes.error;
+            .eq("status", "active"),
+        ]);
 
-      const freshAssignments = assignRes.data || state.teacherAssignments;
-      state.teacherAssignments = freshAssignments;
+        const failedLookup = [ttRes, assignRes].find((r) => r.error);
+        if (failedLookup) throw failedLookup.error;
 
-      const resolution = validateAndResolveTimetableImportGroups(editedGroups, {
-        ...state.lookups,
-        teacherAssignments: freshAssignments,
-        existingTimetables: ttRes.data || [],
-        existingLessons: lessonsRes.data || [],
-      });
+        const activeTimetableIds = (ttRes.data || [])
+          .filter(
+            (timetable) =>
+              String(timetable.status || "")
+                .trim()
+                .toLowerCase() === "active",
+          )
+          .map((timetable) => timetable.id)
+          .filter(Boolean);
+        const lessonsRes = activeTimetableIds.length
+          ? await supabaseClient
+              .from("timetable_lessons")
+              .select(
+                "id, timetable_id, day_of_week, period_id, teacher_id, is_break",
+              )
+              .eq("school_id", state.schoolId)
+              .in("timetable_id", activeTimetableIds)
+          : { data: [], error: null };
+        if (lessonsRes.error) throw lessonsRes.error;
 
-      if (!resolution.valid) {
-        return { ok: false, issues: resolution.issues };
-      }
+        const freshAssignments = assignRes.data || state.teacherAssignments;
+        state.teacherAssignments = freshAssignments;
 
-      let created = 0;
-      let skipped = resolution.skippedCount;
-      const failures = [];
-      let nextImportIndex = 0;
-      const importWorkerCount = Math.min(2, resolution.toCreate.length);
-      await Promise.all(
-        Array.from({ length: importWorkerCount }, async () => {
-          while (nextImportIndex < resolution.toCreate.length) {
-            const item = resolution.toCreate[nextImportIndex++];
-            let error = null;
-            try {
-              ({ error } = await supabaseClient.rpc(
-                "save_timetable_with_lessons",
-                {
-                  p_timetable_id: null,
-                  p_school_id: state.schoolId,
-                  p_class_id: item.classObj.id,
-                  p_academic_year_id: item.yearObj.id,
-                  p_status: item.status,
-                  p_lessons: item.lessons,
-                },
-              ));
-            } catch (requestError) {
-              error = requestError;
-            }
-            if (!error) {
-              created += 1;
-            } else if (
-              String(error.code || "") === "23505" ||
-              String(error.message || "").toLowerCase().includes("duplicate key")
-            ) {
-              skipped += 1;
-            } else {
-              failures.push(
-                `${item.classObj.name} (${item.yearObj.year_label}): ${formatTimetableErrorMessage(error, "Failed to save timetable.")}`,
-              );
-            }
-          }
-        }),
-      );
-
-      if (created === 0 && skipped === 0 && failures.length) {
-        return { ok: false, message: failures[0] };
-      }
-
-      await loadTimetables();
-      updateCascadingDropdowns("addLesson");
-
-      if (failures.length) {
-        showToast(
-          `Imported ${created} timetable(s); skipped ${skipped}. ${failures[0]}`,
-          "error",
+        const resolution = validateAndResolveTimetableImportGroups(
+          editedGroups,
+          {
+            ...state.lookups,
+            teacherAssignments: freshAssignments,
+            existingTimetables: ttRes.data || [],
+            existingLessons: lessonsRes.data || [],
+          },
         );
-      } else {
-        const skippedNote = skipped ? `; skipped ${skipped} existing` : "";
-        showToast(
-          `Imported ${created} timetable${created === 1 ? "" : "s"}${skippedNote}.`,
-          "success",
+
+        if (!resolution.valid) {
+          return { ok: false, issues: resolution.issues };
+        }
+
+        let created = 0;
+        let skipped = resolution.skippedCount;
+        const failures = [];
+        let nextImportIndex = 0;
+        const importWorkerCount = Math.min(2, resolution.toCreate.length);
+        await Promise.all(
+          Array.from({ length: importWorkerCount }, async () => {
+            while (nextImportIndex < resolution.toCreate.length) {
+              const item = resolution.toCreate[nextImportIndex++];
+              let error = null;
+              try {
+                ({ error } = await supabaseClient.rpc(
+                  "save_timetable_with_lessons",
+                  {
+                    p_timetable_id: null,
+                    p_school_id: state.schoolId,
+                    p_class_id: item.classObj.id,
+                    p_academic_year_id: item.yearObj.id,
+                    p_status: item.status,
+                    p_lessons: item.lessons,
+                  },
+                ));
+              } catch (requestError) {
+                error = requestError;
+              }
+              if (!error) {
+                created += 1;
+              } else if (
+                String(error.code || "") === "23505" ||
+                String(error.message || "")
+                  .toLowerCase()
+                  .includes("duplicate key")
+              ) {
+                skipped += 1;
+              } else {
+                failures.push(
+                  `${item.classObj.name} (${item.yearObj.year_label}): ${formatTimetableErrorMessage(error, "Failed to save timetable.")}`,
+                );
+              }
+            }
+          }),
         );
-      }
-      return { ok: true, result: { created, skipped, failures } };
-    });
+
+        if (created === 0 && skipped === 0 && failures.length) {
+          return { ok: false, message: failures[0] };
+        }
+
+        await loadTimetables();
+        updateCascadingDropdowns("addLesson");
+
+        if (failures.length) {
+          showToast(
+            `Imported ${created} timetable(s); skipped ${skipped}. ${failures[0]}`,
+            "error",
+          );
+        } else {
+          const skippedNote = skipped ? `; skipped ${skipped} existing` : "";
+          showToast(
+            `Imported ${created} timetable${created === 1 ? "" : "s"}${skippedNote}.`,
+            "success",
+          );
+        }
+        return { ok: true, result: { created, skipped, failures } };
+      },
+    );
   }
 
-  function formatTimetableErrorMessage(error, fallback = "Something went wrong. Please try again.") {
+  function formatTimetableErrorMessage(
+    error,
+    fallback = "Something went wrong. Please try again.",
+  ) {
     const code = String(error?.code || "").toUpperCase();
     const rawMessage = String(error?.message || "")
       .replace("Failed to update timetable:", "")
       .trim();
-    const diagnostic = `${rawMessage} ${error?.details || ""} ${error?.hint || ""}`.toLowerCase();
+    const diagnostic =
+      `${rawMessage} ${error?.details || ""} ${error?.hint || ""}`.toLowerCase();
 
     if (
       code === "23505" ||
@@ -3458,16 +3764,26 @@ function clearDraftStorage() {
     ) {
       return "A timetable already exists for this class and academic year. Edit the existing timetable instead.";
     }
-    if (/school.{0,30}inactive|inactive.{0,30}school|school is not active/.test(diagnostic)) {
+    if (
+      /school.{0,30}inactive|inactive.{0,30}school|school is not active/.test(
+        diagnostic,
+      )
+    ) {
       return "This school is inactive. You cannot make changes until the school is reactivated.";
     }
     if (
       code === "42501" ||
-      /row-level security|permission denied|insufficient privilege|not authorized|unauthorized/.test(diagnostic)
+      /row-level security|permission denied|insufficient privilege|not authorized|unauthorized/.test(
+        diagnostic,
+      )
     ) {
       return "You do not have permission to perform this action on timetables.";
     }
-    if (/failed to fetch|network|timeout|timed out|canceling statement/.test(diagnostic)) {
+    if (
+      /failed to fetch|network|timeout|timed out|canceling statement/.test(
+        diagnostic,
+      )
+    ) {
       return "The request timed out or could not connect. Please try again.";
     }
     return rawMessage || fallback;
@@ -3553,11 +3869,16 @@ function clearDraftStorage() {
 
     for (const item of list) {
       total += 1;
-      if (String(item?.status || "").trim().toLowerCase() === "active") {
+      if (
+        String(item?.status || "")
+          .trim()
+          .toLowerCase() === "active"
+      ) {
         active += 1;
       }
       if (item?.classes?.id) classes.add(String(item.classes.id));
-      else if (item?.classes?.name) classes.add(String(item.classes.name).trim());
+      else if (item?.classes?.name)
+        classes.add(String(item.classes.name).trim());
     }
 
     return {
@@ -3584,9 +3905,12 @@ function clearDraftStorage() {
 
   function updateTimetableSummaryKpis(filteredList = []) {
     const summary = summarizeTimetableRows(filteredList);
-    const loadedCount = Array.isArray(cachedTimetables) ? cachedTimetables.length : 0;
+    const loadedCount = Array.isArray(cachedTimetables)
+      ? cachedTimetables.length
+      : 0;
     const yearLabel =
-      getEl("academicYearFilter")?.selectedOptions?.[0]?.textContent?.trim() || "";
+      getEl("academicYearFilter")?.selectedOptions?.[0]?.textContent?.trim() ||
+      "";
 
     const totalEl = getEl("ttKpiTotal");
     const totalSubEl = getEl("ttKpiTotalSub");
@@ -3623,7 +3947,9 @@ function clearDraftStorage() {
 
     const clearBtn = getEl("clearTimetableFiltersBtn");
     if (clearBtn) {
-      const hasSearch = Boolean((getEl("timetableSearchInput")?.value || "").trim());
+      const hasSearch = Boolean(
+        (getEl("timetableSearchInput")?.value || "").trim(),
+      );
       const hasStatus = Boolean(getEl("statusFilter")?.value || "");
       clearBtn.hidden = !hasSearch && !hasStatus;
     }
@@ -3796,7 +4122,10 @@ async function handleViewTimetable(timetableId, rowEl = null) {
 
   const cachedLessons = cachedTimetableLessonsById.get(timetableId);
   if (cachedLessons && rowClassName && rowYearLabel) {
-    renderViewTimetableGrid(gridBody, enrichFlatTimetableLessons(cachedLessons));
+    renderViewTimetableGrid(
+      gridBody,
+      enrichFlatTimetableLessons(cachedLessons),
+    );
     return;
   }
 
@@ -3862,45 +4191,41 @@ function renderViewTimetableGrid(gridBody, lessonList) {
     return;
   }
 
-    const periodMap = new Map();
-    lessonList.forEach((lesson) => {
-      if (lesson.periods && !periodMap.has(lesson.periods.id)) {
-        periodMap.set(lesson.periods.id, lesson.periods);
-      }
-    });
+  const periodMap = new Map();
+  lessonList.forEach((lesson) => {
+    if (lesson.periods && !periodMap.has(lesson.periods.id)) {
+      periodMap.set(lesson.periods.id, lesson.periods);
+    }
+  });
 
-    const activePeriods = Array.from(periodMap.values()).sort((a, b) =>
-      (a.start_time || "").localeCompare(b.start_time || ""),
-    );
+  const activePeriods = Array.from(periodMap.values()).sort((a, b) =>
+    (a.start_time || "").localeCompare(b.start_time || ""),
+  );
 
-    const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+  const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
-    gridBody.innerHTML = activePeriods
-        .map((period) => {
-          const breakLesson = lessonList.find(
-            (l) =>
-              l.period_id === period.id &&
-              (l.is_break || l.day_of_week === "All"),
-          );
+  gridBody.innerHTML = activePeriods
+    .map((period) => {
+      const breakLesson = lessonList.find(
+        (l) =>
+          l.period_id === period.id && (l.is_break || l.day_of_week === "All"),
+      );
 
-          const isBreak =
-            Boolean(breakLesson) ||
-            (period.period_type || period.type || "").toLowerCase() ===
-              "break" ||
-            (period.name || "").toLowerCase().includes("break");
+      const isBreak =
+        Boolean(breakLesson) ||
+        (period.period_type || period.type || "").toLowerCase() === "break" ||
+        (period.name || "").toLowerCase().includes("break");
 
-          const startTime = period.start_time
-            ? period.start_time.slice(0, 5)
-            : "--:--";
-          const endTime = period.end_time
-            ? period.end_time.slice(0, 5)
-            : "--:--";
-          const timeLabel = `${startTime} - ${endTime}`;
+      const startTime = period.start_time
+        ? period.start_time.slice(0, 5)
+        : "--:--";
+      const endTime = period.end_time ? period.end_time.slice(0, 5) : "--:--";
+      const timeLabel = `${startTime} - ${endTime}`;
 
-          if (isBreak) {
-            const breakTitle =
-              breakLesson?.subjects?.name || period.name || "BREAK";
-            return `
+      if (isBreak) {
+        const breakTitle =
+          breakLesson?.subjects?.name || period.name || "BREAK";
+        return `
               <tr class="break-row">
                 <td class="tt-time-cell">${escapeHTML(timeLabel)}</td>
                 <td colspan="5" class="tt-break-cell">
@@ -3908,47 +4233,51 @@ function renderViewTimetableGrid(gridBody, lessonList) {
                 </td>
               </tr>
             `;
-          }
+      }
 
-          const dayCellsHtml = daysOfWeek
-            .map((day) => {
-              const lesson = lessonList.find(
-                (l) =>
-                  l.period_id === period.id &&
-                  (l.day_of_week || "").toLowerCase() === day.toLowerCase(),
-              );
+      const dayCellsHtml = daysOfWeek
+        .map((day) => {
+          const lesson = lessonList.find(
+            (l) =>
+              l.period_id === period.id &&
+              (l.day_of_week || "").toLowerCase() === day.toLowerCase(),
+          );
 
-              if (lesson) {
-                const subjectName = lesson.subjects?.name || "Subject";
-                const teacherName = lesson.teacher?.full_name || "";
-                const teacherStaffId = getTeacherStaffId(lesson.teacher);
-                return `
+          if (lesson) {
+            const subjectName = lesson.subjects?.name || "Subject";
+            const teacherName = lesson.teacher?.full_name || "";
+            const teacherStaffId = getTeacherStaffId(lesson.teacher);
+            return `
                   <td>
                     <div class="tt-lesson-card">
                       <span class="tt-lesson-subject">${escapeHTML(subjectName)}</span>
-                      ${teacherName ? `
+                      ${
+                        teacherName
+                          ? `
                         <span class="timetable-teacher">
                           <span>${escapeHTML(teacherName)}</span>
                           <small>Staff ID: ${escapeHTML(teacherStaffId)}</small>
                         </span>
-                      ` : ""}
+                      `
+                          : ""
+                      }
                     </div>
                   </td>
                 `;
-              }
+          }
 
-              return `<td><span class="tt-empty-slot">—</span></td>`;
-            })
-            .join("");
+          return `<td><span class="tt-empty-slot">—</span></td>`;
+        })
+        .join("");
 
-          return `
+      return `
             <tr>
               <td class="tt-time-cell">${escapeHTML(timeLabel)}</td>
               ${dayCellsHtml}
             </tr>
           `;
-        })
-        .join("");
+    })
+    .join("");
 }
 
 function closeViewModal() {
@@ -3992,7 +4321,10 @@ async function getTimetablePrintSchoolProfile() {
       return data;
     }
   } catch (err) {
-    console.warn("Could not load school info for timetable print:", err?.message);
+    console.warn(
+      "Could not load school info for timetable print:",
+      err?.message,
+    );
   }
   return {};
 }
@@ -4071,7 +4403,9 @@ async function printCurrentTimetableSheet() {
     </footer>
   `;
 
-  const images = [...sheet.querySelectorAll("img")].filter((img) => !img.complete);
+  const images = [...sheet.querySelectorAll("img")].filter(
+    (img) => !img.complete,
+  );
   if (!images.length) {
     window.requestAnimationFrame(() => window.print());
     return;

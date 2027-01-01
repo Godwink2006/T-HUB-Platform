@@ -91,7 +91,12 @@ Deno.serve(async (request) => {
     "class_roster",
     "parent_message",
     "parent_message_sla",
+    "parent_message_overdue_admin",
     "front_desk_visitor",
+    "admin_submission_digest",
+    "subscription_expiry_warning",
+    "transfer_action_alert",
+    "term_readiness_reminder",
   ]);
 
   // Bulk submissions create their own one-per-parent summary notification.
@@ -684,9 +689,21 @@ function resolveStaffNotificationUrl(
     }
     case "parent_message":
     case "parent_message_sla":
+    case "parent_message_overdue_admin":
       return "/html/parent-messages.html";
     case "front_desk_visitor":
       return "/html/front-desk.html";
+    case "admin_submission_digest": {
+      const text = `${title || ""} ${message || ""}`.toLowerCase();
+      if (text.includes("attendance")) return "/html/attendance.html";
+      return "/html/grades.html";
+    }
+    case "subscription_expiry_warning":
+      return "/html/subscription.html";
+    case "transfer_action_alert":
+      return "/html/enrollment.html";
+    case "term_readiness_reminder":
+      return "/html/grades.html";
     default:
       return "/html/notifications.html";
   }
