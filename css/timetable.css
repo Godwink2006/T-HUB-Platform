@@ -45,7 +45,7 @@ body.timetable-page {
   display: none;
   justify-content: center;
   align-items: center;
-  z-index: 1000;
+  z-index: 100000000;
 }
 
 .lesson-modal-content {
