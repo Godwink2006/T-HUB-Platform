@@ -97,6 +97,10 @@ Deno.serve(async (request) => {
     "subscription_expiry_warning",
     "transfer_action_alert",
     "term_readiness_reminder",
+    "accountant_unpaid_bills_digest",
+    "overdue_fees_digest",
+    "missing_fee_structure",
+    "payment_audit_alert",
   ]);
 
   // Bulk submissions create their own one-per-parent summary notification.
@@ -704,6 +708,12 @@ function resolveStaffNotificationUrl(
       return "/html/enrollment.html";
     case "term_readiness_reminder":
       return "/html/grades.html";
+    case "accountant_unpaid_bills_digest":
+    case "overdue_fees_digest":
+    case "payment_audit_alert":
+      return "/html/finance.html";
+    case "missing_fee_structure":
+      return "/html/structures.html";
     default:
       return "/html/notifications.html";
   }

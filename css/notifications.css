@@ -534,7 +534,8 @@ body {
 }
 
 .open-parent-message-inbox,
-.open-front-desk-link {
+.open-front-desk-link,
+.open-notification-target {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -550,7 +551,8 @@ body {
 }
 
 .open-parent-message-inbox:hover,
-.open-front-desk-link:hover {
+.open-front-desk-link:hover,
+.open-notification-target:hover {
   background: #1e40af;
   border-color: #1e40af;
 }

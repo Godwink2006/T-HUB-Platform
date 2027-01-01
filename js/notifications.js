@@ -108,6 +108,34 @@ function getNotificationMeta(type) {
       icon: "fa-calendar-check",
     };
   }
+  if (normalized === "accountant_unpaid_bills_digest") {
+    return {
+      category: "fees",
+      label: "Unpaid Term Bills",
+      icon: "fa-file-invoice-dollar",
+    };
+  }
+  if (normalized === "overdue_fees_digest") {
+    return {
+      category: "fees",
+      label: "Overdue Fees Digest",
+      icon: "fa-clock",
+    };
+  }
+  if (normalized === "missing_fee_structure") {
+    return {
+      category: "fees",
+      label: "Missing Fee Structure",
+      icon: "fa-layer-group",
+    };
+  }
+  if (normalized === "payment_audit_alert") {
+    return {
+      category: "fees",
+      label: "Payment Audit Alert",
+      icon: "fa-shield-halved",
+    };
+  }
   if (["fee", "fees", "finance", "financial"].includes(normalized)) {
     return {
       category: "fees",
@@ -292,6 +320,38 @@ function getNotificationAction(item, userRole = "") {
       label: "Review Grades",
       icon: "fa-list-check",
       className: "open-readiness-link",
+    };
+  }
+  if (normalized === "accountant_unpaid_bills_digest" && role === "accountant") {
+    return {
+      href: "finance.html",
+      label: "Open Finance",
+      icon: "fa-file-invoice-dollar",
+      className: "open-finance-link",
+    };
+  }
+  if (normalized === "overdue_fees_digest" && role === "accountant") {
+    return {
+      href: "finance.html",
+      label: "Send Reminders",
+      icon: "fa-bell",
+      className: "open-overdue-fees-link",
+    };
+  }
+  if (normalized === "missing_fee_structure" && role === "accountant") {
+    return {
+      href: "structures.html",
+      label: "Fee Structures",
+      icon: "fa-layer-group",
+      className: "open-fee-structures-link",
+    };
+  }
+  if (normalized === "payment_audit_alert" && role === "accountant") {
+    return {
+      href: "finance.html",
+      label: "Review Finance",
+      icon: "fa-shield-halved",
+      className: "open-payment-audit-link",
     };
   }
   return null;

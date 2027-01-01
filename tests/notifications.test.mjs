@@ -728,3 +728,119 @@ test("admin workflow notifications map metadata, deep links, push routing, and h
     /CREATE POLICY "Only database events create admin workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'admin_submission_digest'[\s\S]*?'subscription_expiry_warning'[\s\S]*?'transfer_action_alert'[\s\S]*?'term_readiness_reminder'[\s\S]*?'parent_message_overdue_admin'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
   );
 });
+
+test("accountant workflow notifications map metadata, deep links, push routing, and hardened SQL triggers/cron", async () => {
+  const [migrationSql, pushFn, notifJs, notifHtml, notifCss] = await Promise.all([
+    readFile(
+      path.join(
+        projectRoot,
+        "supabase",
+        "migrations",
+        "20270102000100_accountant_workflow_notifications.sql",
+      ),
+      "utf8",
+    ),
+    readFile(
+      path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+      "utf8",
+    ),
+    readFile(path.join(projectRoot, "js", "notifications.js"), "utf8"),
+    readFile(path.join(projectRoot, "html", "notifications.html"), "utf8"),
+    readFile(path.join(projectRoot, "css", "notifications.css"), "utf8"),
+  ]);
+
+  // 1. UI helper coverage for all 4 Accountant notification types
+  const helperCode = notifJs.slice(0, notifJs.indexOf('document.addEventListener("DOMContentLoaded"'));
+  const uiCtx = vm.createContext({ globalThis: {}, Date, Intl });
+  vm.runInContext(
+    `${helperCode}
+    globalThis.__acctNotifHelpers = { getNotificationMeta, getNotificationAction };`,
+    uiCtx,
+  );
+  const { getNotificationMeta, getNotificationAction } = uiCtx.globalThis.__acctNotifHelpers;
+
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("accountant_unpaid_bills_digest"))), {
+    category: "fees",
+    label: "Unpaid Term Bills",
+    icon: "fa-file-invoice-dollar",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("overdue_fees_digest"))), {
+    category: "fees",
+    label: "Overdue Fees Digest",
+    icon: "fa-clock",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("missing_fee_structure"))), {
+    category: "fees",
+    label: "Missing Fee Structure",
+    icon: "fa-layer-group",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("payment_audit_alert"))), {
+    category: "fees",
+    label: "Payment Audit Alert",
+    icon: "fa-shield-halved",
+  });
+
+  assert.equal(getNotificationAction({ type: "accountant_unpaid_bills_digest" }, "accountant")?.href, "finance.html");
+  assert.equal(getNotificationAction({ type: "accountant_unpaid_bills_digest" }, "teacher"), null);
+  assert.equal(getNotificationAction({ type: "overdue_fees_digest" }, "accountant")?.href, "finance.html");
+  assert.equal(getNotificationAction({ type: "overdue_fees_digest" }, "teacher"), null);
+  assert.equal(getNotificationAction({ type: "missing_fee_structure" }, "accountant")?.href, "structures.html");
+  assert.equal(getNotificationAction({ type: "missing_fee_structure" }, "teacher"), null);
+  assert.equal(getNotificationAction({ type: "payment_audit_alert" }, "accountant")?.href, "finance.html");
+  assert.equal(getNotificationAction({ type: "payment_audit_alert" }, "admin"), null);
+
+  assert.match(notifHtml, /<option value="fees">/);
+  assert.match(notifCss, /\.open-notification-target\s*\{/);
+
+  // 2. Push notification deep linking & parent fan-out bypass
+  for (const acctType of [
+    "accountant_unpaid_bills_digest",
+    "overdue_fees_digest",
+    "missing_fee_structure",
+    "payment_audit_alert",
+  ]) {
+    assert.ok(
+      pushFn.includes(`"${acctType}"`),
+      `send-push-notification registers ${acctType}`,
+    );
+  }
+
+  const pushHelperTs = pushFn.match(/function resolveStaffNotificationUrl\([\s\S]*?\r?\n\}/)?.[0];
+  assert.ok(pushHelperTs, "resolveStaffNotificationUrl exists in send-push-notification/index.ts");
+  const pushHelperJs = pushHelperTs.replace(
+    /function resolveStaffNotificationUrl\([\s\S]*?\)\s*:\s*string\s*\{/,
+    "function resolveStaffNotificationUrl(normalizedType, message, title) {",
+  );
+  const pushCtx = vm.createContext({});
+  vm.runInContext(
+    `${pushHelperJs}\nglobalThis.resolveStaffNotificationUrl = resolveStaffNotificationUrl;`,
+    pushCtx,
+  );
+  assert.equal(pushCtx.resolveStaffNotificationUrl("accountant_unpaid_bills_digest"), "/html/finance.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("overdue_fees_digest"), "/html/finance.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("missing_fee_structure"), "/html/structures.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("payment_audit_alert"), "/html/finance.html");
+
+  // 3. SQL migration security, trigger syntax, & completeness checks
+  assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS private\.notification_dispatch_log/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.notify_active_school_accountants\(/);
+  assert.match(migrationSql, /SET row_security = off/);
+  assert.match(migrationSql, /CREATE TRIGGER student_fees_notify_accountant_bills_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER student_enrollments_check_missing_fee_structure_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER fee_structures_check_missing_update_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER fee_structures_check_missing_delete_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER payment_transactions_notify_accountant_audit/);
+  assert.doesNotMatch(
+    migrationSql,
+    /AFTER UPDATE OF[\s\S]{0,120}REFERENCING/,
+    "PostgreSQL forbids UPDATE OF <col> combined with REFERENCING transition tables",
+  );
+  assert.match(migrationSql, /private\.emit_missing_fee_structure_alerts\(/);
+  assert.match(migrationSql, /private\.process_accountant_workflow_notifications\(\)/);
+  assert.doesNotMatch(migrationSql, /CREATE\s+EXTENSION[\s\S]*?pg_cron/i);
+  assert.match(migrationSql, /cron\.schedule\(\s*'notify-accountant-workflow-alerts'/);
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Only database events create accountant workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'accountant_unpaid_bills_digest'[\s\S]*?'overdue_fees_digest'[\s\S]*?'missing_fee_structure'[\s\S]*?'payment_audit_alert'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
+  );
+});

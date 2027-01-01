@@ -941,7 +941,7 @@ BEGIN
         sub.school_id,
         lower(pg_catalog.btrim(coalesce(sub.plan::text, ''))) AS plan_name,
         lower(pg_catalog.btrim(coalesce(sub.status::text, ''))) AS sub_status,
-        sub.end_date::date AS end_date
+        (sub.end_date AT TIME ZONE 'UTC')::date AS end_date
       FROM public.subscriptions AS sub
       WHERE sub.school_id IS NOT NULL
       ORDER BY sub.school_id, sub.created_at DESC NULLS LAST, sub.id DESC
