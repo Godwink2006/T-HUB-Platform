@@ -64,7 +64,7 @@ function getNotificationMeta(type) {
       icon: "fa-chalkboard-user",
     };
   }
-  if (normalized === "timetable_update") {
+  if (normalized === "timetable_update" || normalized === "student_timetable_update") {
     return {
       category: "academics",
       label: "Timetable",
@@ -157,7 +157,7 @@ function getNotificationMeta(type) {
       icon: "fa-calendar-check",
     };
   }
-  if (normalized === "parent_fee_due_reminder") {
+  if (normalized === "parent_fee_due_reminder" || normalized === "student_fee_due_reminder") {
     return {
       category: "fees",
       label: "Fee Due Reminder",
@@ -199,7 +199,7 @@ function getNotificationMeta(type) {
       icon: "fa-wallet",
     };
   }
-  if (normalized === "library_due_alert") {
+  if (normalized === "library_due_alert" || normalized === "student_library_due_alert") {
     return {
       category: "library",
       label: "Library Due Alert",
@@ -455,6 +455,30 @@ function getNotificationAction(item, userRole = "") {
       label: "Open Dashboard",
       icon: "fa-house",
       className: "open-parent-dashboard-link",
+    };
+  }
+  if (normalized === "student_timetable_update" && role === "student") {
+    return {
+      href: "my-timetable.html",
+      label: "My Timetable",
+      icon: "fa-table-cells",
+      className: "open-student-timetable-link",
+    };
+  }
+  if (normalized === "student_library_due_alert" && role === "student") {
+    return {
+      href: "books.html",
+      label: "Open Library",
+      icon: "fa-book-open",
+      className: "open-student-library-link",
+    };
+  }
+  if (normalized === "student_fee_due_reminder" && role === "student") {
+    return {
+      href: "finance.html",
+      label: "View Fees",
+      icon: "fa-file-invoice-dollar",
+      className: "open-student-fees-link",
     };
   }
   return null;

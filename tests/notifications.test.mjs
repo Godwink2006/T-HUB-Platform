@@ -1082,3 +1082,129 @@ test("parent safety and urgency notifications distinguish Absent vs Present, pus
     /CREATE POLICY "Only database events create parent urgency notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'attendance_absent'[\s\S]*?'attendance_present'[\s\S]*?'attendance_absence_streak'[\s\S]*?'library_due_alert'[\s\S]*?'parent_fee_due_reminder'[\s\S]*?'parent_front_desk_pickup'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
   );
 });
+
+test("Student workflow notifications support library due, timetable changes, and fee reminders across UI, push, and SQL", async () => {
+  const notificationsJs = await readFile(
+    path.join(projectRoot, "js", "notifications.js"),
+    "utf8",
+  );
+  const pushFn = await readFile(
+    path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+    "utf8",
+  );
+  const migrationSql = await readFile(
+    path.join(
+      projectRoot,
+      "supabase",
+      "migrations",
+      "20270102000500_student_workflow_notifications.sql",
+    ),
+    "utf8",
+  );
+
+  // 1. UI helper metadata & action links
+  const metaMatch = notificationsJs.match(/function getNotificationMeta\([\s\S]*?\r?\n\}/);
+  const actionMatch = notificationsJs.match(/function getNotificationAction\([\s\S]*?\r?\n\}/);
+  assert.ok(metaMatch && actionMatch);
+
+  const uiCtx = vm.createContext({});
+  vm.runInContext(
+    `${metaMatch[0]}\n${actionMatch[0]}\nglobalThis.getNotificationMeta = getNotificationMeta;\nglobalThis.getNotificationAction = getNotificationAction;`,
+    uiCtx,
+  );
+
+  assert.equal(uiCtx.getNotificationMeta("student_library_due_alert").category, "library");
+  assert.equal(uiCtx.getNotificationMeta("student_timetable_update").category, "academics");
+  assert.equal(uiCtx.getNotificationMeta("student_fee_due_reminder").category, "fees");
+
+  assert.equal(
+    uiCtx.getNotificationAction({ type: "student_timetable_update" }, "student")?.href,
+    "my-timetable.html",
+  );
+  assert.equal(
+    uiCtx.getNotificationAction({ type: "student_library_due_alert" }, "student")?.href,
+    "books.html",
+  );
+  assert.equal(
+    uiCtx.getNotificationAction({ type: "student_fee_due_reminder" }, "student")?.href,
+    "finance.html",
+  );
+  assert.equal(
+    uiCtx.getNotificationAction({ type: "student_timetable_update" }, "parent"),
+    null,
+  );
+
+  // 2. Push notification routing & duplicate-fanout guard
+  assert.match(pushFn, /STUDENT_ONLY_NO_FANOUT_TYPES = new Set\([\s\S]*?"student_library_due_alert"[\s\S]*?"student_timetable_update"[\s\S]*?"student_fee_due_reminder"/);
+  const studentUrlHelperTs = pushFn.match(
+    /function resolveStudentNotificationUrl\([\s\S]*?\r?\n\}/,
+  )?.[0];
+  assert.ok(studentUrlHelperTs, "resolveStudentNotificationUrl exists in send-push-notification/index.ts");
+  const studentUrlHelperJs = studentUrlHelperTs.replace(
+    /function resolveStudentNotificationUrl\([^)]*\)\s*:\s*string\s*\{/,
+    "function resolveStudentNotificationUrl(normalizedType) {",
+  );
+  const pushCtx = vm.createContext({});
+  vm.runInContext(
+    `${studentUrlHelperJs}\nglobalThis.resolveStudentNotificationUrl = resolveStudentNotificationUrl;`,
+    pushCtx,
+  );
+
+  assert.equal(
+    pushCtx.resolveStudentNotificationUrl("student_timetable_update"),
+    "/html/my-timetable.html?refresh=1",
+  );
+  assert.equal(
+    pushCtx.resolveStudentNotificationUrl("student_library_due_alert"),
+    "/html/books.html",
+  );
+  assert.equal(
+    pushCtx.resolveStudentNotificationUrl("student_fee_due_reminder"),
+    "/html/my-fees.html",
+  );
+  assert.equal(
+    pushCtx.resolveStudentNotificationUrl("report_card"),
+    "/html/my-report-cards.html?type=report_card",
+  );
+
+  // 3. SQL migration triggers, cron scheduler, and RESTRICTIVE insert policy
+  assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS private\.notification_dispatch_log/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.notify_class_students_timetable_change\(/);
+  assert.match(migrationSql, /CREATE TRIGGER timetable_lessons_notify_students_insert_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER timetable_lessons_notify_students_update_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER timetable_lessons_notify_students_delete_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER timetables_notify_students_published/);
+  assert.match(migrationSql, /CREATE CONSTRAINT TRIGGER timetables_notify_students_deactivated_deferred/);
+  assert.match(migrationSql, /CREATE TRIGGER timetables_notify_students_before_delete/);
+  assert.match(migrationSql, /CREATE TRIGGER periods_notify_students_on_update/);
+  assert.match(migrationSql, /private\.process_student_workflow_notifications\(\)/);
+  assert.match(migrationSql, /SET row_security = off/);
+  assert.doesNotMatch(migrationSql, /pg_catalog\.nullif/i);
+  assert.doesNotMatch(migrationSql, /CREATE\s+EXTENSION[\s\S]*?pg_cron/i);
+  assert.match(migrationSql, /cron\.schedule\(\s*'notify-student-workflow-alerts'/);
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Only database events create student workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'student_library_due_alert'[\s\S]*?'student_timetable_update'[\s\S]*?'student_fee_due_reminder'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
+  );
+});
+
+test("parent notification tenant active guard allows verified linked parents to mark read and delete", async () => {
+  const migrationSql = await readFile(
+    path.join(
+      projectRoot,
+      "supabase",
+      "migrations",
+      "20270102000600_fix_parent_notification_tenant_guard.sql",
+    ),
+    "utf8",
+  );
+
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "tenant_active_guard_update"[\s\S]*?AS RESTRICTIVE[\s\S]*?FOR UPDATE[\s\S]*?public\.is_school_active\(school_id\)[\s\S]*?private\.current_profile_role\(\)[\s\S]*?= 'parent'[\s\S]*?'parent_link', 'parent_message_reply'[\s\S]*?public\.parent_student_links[\s\S]*?public\.schools/,
+  );
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "tenant_active_guard_delete"[\s\S]*?AS RESTRICTIVE[\s\S]*?FOR DELETE[\s\S]*?public\.is_school_active\(school_id\)[\s\S]*?private\.current_profile_role\(\)[\s\S]*?= 'parent'[\s\S]*?'parent_link', 'parent_message_reply'[\s\S]*?public\.parent_student_links[\s\S]*?public\.schools/,
+  );
+});

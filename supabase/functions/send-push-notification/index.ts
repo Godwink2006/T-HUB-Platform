@@ -111,15 +111,22 @@ Deno.serve(async (request) => {
     "parent_fee_due_reminder",
     "parent_front_desk_pickup",
   ]);
+  const STUDENT_ONLY_NO_FANOUT_TYPES = new Set([
+    "student_library_due_alert",
+    "student_timetable_update",
+    "student_fee_due_reminder",
+  ]);
 
   // Bulk submissions create their own one-per-parent summary notification.
-  // Staff workflow types target individual staff profiles, and direct parent urgency
-  // types target parent accounts directly, never student->parent links.
+  // Staff workflow types target individual staff profiles, direct parent urgency
+  // types target parent accounts directly, and targeted student reminders avoid
+  // duplicate generic parent fan-out (parents receive dedicated alerts directly).
   let parentLinks: { parent_user_id: string }[] = [];
   if (
     !isBulkStudentSummary &&
     !STAFF_ONLY_NOTIFICATION_TYPES.has(normalizedType) &&
-    !DIRECT_PARENT_NO_FANOUT_TYPES.has(normalizedType)
+    !DIRECT_PARENT_NO_FANOUT_TYPES.has(normalizedType) &&
+    !STUDENT_ONLY_NO_FANOUT_TYPES.has(normalizedType)
   ) {
     const { data, error: parentLinksError } = await adminClient
       .from("parent_student_links")
@@ -215,12 +222,24 @@ Deno.serve(async (request) => {
       category: "fees",
       parentTitle: "Scheduled Fee Reminder",
     },
+    student_fee_due_reminder: {
+      category: "fees",
+      parentTitle: "Fee Due Reminder",
+    },
     library: { category: "library", parentTitle: "Library Update" },
     book: { category: "library", parentTitle: "Library Update" },
     books: { category: "library", parentTitle: "Library Update" },
     library_due_alert: {
       category: "library",
       parentTitle: "Library Due Alert",
+    },
+    student_library_due_alert: {
+      category: "library",
+      parentTitle: "Library Due Alert",
+    },
+    student_timetable_update: {
+      category: "academics",
+      parentTitle: "Timetable Updated",
     },
     parent_front_desk_pickup: {
       category: "front_desk",
@@ -282,20 +301,31 @@ Deno.serve(async (request) => {
     normalizedType === "parent_message_reply" ||
     recipientRole === "parent";
 
+  const isStudentRecipient =
+    parentUserIds.length > 0 ||
+    recipientRole === "student" ||
+    STUDENT_ONLY_NO_FANOUT_TYPES.has(normalizedType);
+
   const staffUrl = resolveStaffNotificationUrl(
     normalizedType,
     notification.message,
     notification.title,
   );
+  const studentTargetUrl = resolveStudentNotificationUrl(normalizedType);
   const recipientPayload = isDirectParentNotification
     ? {
         ...studentPayload,
         url: "/html/parent-dashboard.html",
       }
-    : {
-        ...studentPayload,
-        url: staffUrl,
-      };
+    : isStudentRecipient
+      ? {
+          ...studentPayload,
+          url: studentTargetUrl,
+        }
+      : {
+          ...studentPayload,
+          url: staffUrl,
+        };
 
   return await deliverPushes(subscriptions || [], (subscription) =>
     parentUserIdSet.has(subscription.user_id)
@@ -835,6 +865,37 @@ function resolveStaffNotificationUrl(
     case "front_desk_closing_reminder":
     case "front_desk_student_onboarding":
       return "/html/front-desk.html";
+    default:
+      return "/html/notifications.html";
+  }
+}
+
+function resolveStudentNotificationUrl(normalizedType: string): string {
+  switch (normalizedType) {
+    case "student_timetable_update":
+      return "/html/my-timetable.html?refresh=1";
+    case "student_library_due_alert":
+    case "library":
+    case "book":
+    case "books":
+      return "/html/books.html";
+    case "student_fee_due_reminder":
+    case "fee":
+    case "fees":
+    case "finance":
+    case "financial":
+      return "/html/my-fees.html";
+    case "report_card":
+    case "grade_sheet":
+      return `/html/my-report-cards.html?type=${normalizedType}`;
+    case "academic":
+    case "academic_bulk_student_summary":
+      return "/html/my-grades.html";
+    case "attendance":
+    case "attendance_absent":
+    case "attendance_present":
+    case "attendance_bulk_student_summary":
+      return "/html/my-attendance.html";
     default:
       return "/html/notifications.html";
   }
