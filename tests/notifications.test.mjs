@@ -950,3 +950,135 @@ test("receptionist workflow notifications map metadata, deep links, push routing
     /CREATE POLICY "Only database events create receptionist workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'receptionist_late_arrival'[\s\S]*?'front_desk_closing_reminder'[\s\S]*?'front_desk_student_onboarding'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
   );
 });
+
+test("parent safety and urgency notifications distinguish Absent vs Present, push routing, and hardened SQL triggers/cron", async () => {
+  const [migrationSql, pushFn, notifJs] = await Promise.all([
+    readFile(
+      path.join(
+        projectRoot,
+        "supabase",
+        "migrations",
+        "20270102000400_parent_safety_and_urgency_notifications.sql",
+      ),
+      "utf8",
+    ),
+    readFile(
+      path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+      "utf8",
+    ),
+    readFile(path.join(projectRoot, "js", "notifications.js"), "utf8"),
+  ]);
+
+  // 1. UI metadata & role-gated actions
+  const helperCode = notifJs.slice(0, notifJs.indexOf('document.addEventListener("DOMContentLoaded"'));
+  const uiCtx = vm.createContext({ globalThis: {}, Date, Intl });
+  vm.runInContext(
+    `${helperCode}
+    globalThis.__parentNotifHelpers = { getNotificationMeta, getNotificationAction };`,
+    uiCtx,
+  );
+  const { getNotificationMeta, getNotificationAction } = uiCtx.globalThis.__parentNotifHelpers;
+
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("attendance_absent"))), {
+    category: "attendance",
+    label: "Absence",
+    icon: "fa-triangle-exclamation",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("attendance_present"))), {
+    category: "attendance",
+    label: "Present",
+    icon: "fa-calendar-check",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("attendance_absence_streak"))), {
+    category: "attendance",
+    label: "Absence Alert",
+    icon: "fa-triangle-exclamation",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("library_due_alert"))), {
+    category: "library",
+    label: "Library Due Alert",
+    icon: "fa-book-open",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("parent_fee_due_reminder"))), {
+    category: "fees",
+    label: "Fee Due Reminder",
+    icon: "fa-file-invoice-dollar",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("parent_front_desk_pickup"))), {
+    category: "front_desk",
+    label: "Campus Visitor Alert",
+    icon: "fa-shield-halved",
+  });
+
+  for (const parentType of [
+    "attendance_absence_streak",
+    "library_due_alert",
+    "parent_fee_due_reminder",
+    "parent_front_desk_pickup",
+  ]) {
+    assert.equal(getNotificationAction({ type: parentType }, "parent")?.href, "parent-dashboard.html");
+    assert.equal(getNotificationAction({ type: parentType }, "teacher"), null);
+    assert.ok(pushFn.includes(`"${parentType}"`), `send-push-notification registers ${parentType}`);
+  }
+
+  // 2. Push Edge Function attendance Absent vs Present + Consecutive Absence formatting
+  const attHelperTs = pushFn.match(
+    /function buildParentAttendancePayload\([\s\S]*?\r?\n\}/,
+  )?.[0];
+  assert.ok(attHelperTs, "buildParentAttendancePayload exists in send-push-notification/index.ts");
+  const attHelperJs = attHelperTs.replace(
+    /function buildParentAttendancePayload\([\s\S]*?\)\s*:\s*\{[\s\S]*?\}\s*\{/,
+    "function buildParentAttendancePayload(studentName, title, message, normalizedType) {",
+  );
+  const pushCtx = vm.createContext({});
+  vm.runInContext(
+    `${attHelperJs}\nglobalThis.buildParentAttendancePayload = buildParentAttendancePayload;`,
+    pushCtx,
+  );
+
+  const absentPush = pushCtx.buildParentAttendancePayload(
+    "Alice",
+    "Absence Recorded",
+    "Marked Absent on 2027-01-02 (Grade 10 · Math).",
+    "attendance_absent",
+  );
+  assert.equal(absentPush.title, "Absence Alert");
+  assert.equal(absentPush.body, "Alice was marked Absent on 2027-01-02 (Grade 10 · Math).");
+
+  const presentPush = pushCtx.buildParentAttendancePayload(
+    "Alice",
+    "Attendance: Present",
+    "Marked Present on 2027-01-02 (Grade 10 · Math).",
+    "attendance_present",
+  );
+  assert.equal(presentPush.title, "Attendance: Present");
+  assert.equal(presentPush.body, "Alice was marked Present on 2027-01-02 (Grade 10 · Math).");
+
+  const streakPush = pushCtx.buildParentAttendancePayload(
+    "Alice",
+    "Urgent: 3 Consecutive Absences",
+    "Alice has been marked Absent for 3 consecutive attendance days (latest: 2027-01-02).",
+    "attendance_absence_streak",
+  );
+  assert.equal(streakPush.title, "Urgent: 3 Consecutive Absences");
+  assert.match(streakPush.body, /3 consecutive attendance days/);
+
+  assert.match(pushFn, /DIRECT_PARENT_NO_FANOUT_TYPES = new Set\(/);
+
+  // 3. SQL migration security, trigger syntax, & completeness checks
+  assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS private\.notification_dispatch_log/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.notify_student_linked_parents\(/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.check_consecutive_absences_for_headers\(/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.notify_attendance_header_submitted\(/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION public\.bulk_submit_attendance\(/);
+  assert.match(migrationSql, /CREATE TRIGGER front_desk_visits_notify_linked_parents/);
+  assert.match(migrationSql, /private\.process_parent_urgency_notifications\(\)/);
+  assert.match(migrationSql, /SET row_security = off/);
+  assert.doesNotMatch(migrationSql, /pg_catalog\.nullif/i);
+  assert.doesNotMatch(migrationSql, /CREATE\s+EXTENSION[\s\S]*?pg_cron/i);
+  assert.match(migrationSql, /cron\.schedule\(\s*'notify-parent-urgency-alerts'/);
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Only database events create parent urgency notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'attendance_absent'[\s\S]*?'attendance_present'[\s\S]*?'attendance_absence_streak'[\s\S]*?'library_due_alert'[\s\S]*?'parent_fee_due_reminder'[\s\S]*?'parent_front_desk_pickup'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
+  );
+});

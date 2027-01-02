@@ -105,11 +105,22 @@ Deno.serve(async (request) => {
     "front_desk_closing_reminder",
     "front_desk_student_onboarding",
   ]);
+  const DIRECT_PARENT_NO_FANOUT_TYPES = new Set([
+    "attendance_absence_streak",
+    "library_due_alert",
+    "parent_fee_due_reminder",
+    "parent_front_desk_pickup",
+  ]);
 
   // Bulk submissions create their own one-per-parent summary notification.
-  // Staff workflow types target individual staff profiles, never student->parent links.
+  // Staff workflow types target individual staff profiles, and direct parent urgency
+  // types target parent accounts directly, never student->parent links.
   let parentLinks: { parent_user_id: string }[] = [];
-  if (!isBulkStudentSummary && !STAFF_ONLY_NOTIFICATION_TYPES.has(normalizedType)) {
+  if (
+    !isBulkStudentSummary &&
+    !STAFF_ONLY_NOTIFICATION_TYPES.has(normalizedType) &&
+    !DIRECT_PARENT_NO_FANOUT_TYPES.has(normalizedType)
+  ) {
     const { data, error: parentLinksError } = await adminClient
       .from("parent_student_links")
       .select("parent_user_id")
@@ -183,6 +194,15 @@ Deno.serve(async (request) => {
     },
     enrollment: { category: "enrollment", parentTitle: "Enrollment Update" },
     attendance: { category: "attendance", parentTitle: "Attendance Update" },
+    attendance_absent: { category: "attendance", parentTitle: "Absence Alert" },
+    attendance_present: {
+      category: "attendance",
+      parentTitle: "Attendance: Present",
+    },
+    attendance_absence_streak: {
+      category: "attendance",
+      parentTitle: "Urgent: 3+ Consecutive Absences",
+    },
     attendance_bulk_student_summary: {
       category: "attendance",
       parentTitle: "Attendance Update",
@@ -191,9 +211,21 @@ Deno.serve(async (request) => {
     fees: { category: "fees", parentTitle: "Fees Update" },
     finance: { category: "fees", parentTitle: "Fees Update" },
     financial: { category: "fees", parentTitle: "Fees Update" },
+    parent_fee_due_reminder: {
+      category: "fees",
+      parentTitle: "Scheduled Fee Reminder",
+    },
     library: { category: "library", parentTitle: "Library Update" },
     book: { category: "library", parentTitle: "Library Update" },
     books: { category: "library", parentTitle: "Library Update" },
+    library_due_alert: {
+      category: "library",
+      parentTitle: "Library Due Alert",
+    },
+    parent_front_desk_pickup: {
+      category: "front_desk",
+      parentTitle: "Front Desk Visitor Alert",
+    },
     report_card: {
       category: "report_card",
       parentTitle: "Report Card Available",
@@ -208,10 +240,21 @@ Deno.serve(async (request) => {
       category: "student",
       parentTitle: "Student Update",
     };
+  const attendancePush =
+    notificationCategory === "attendance"
+      ? buildParentAttendancePayload(
+          studentName,
+          notification.title,
+          notification.message,
+          normalizedType,
+        )
+      : null;
   const parentPayload = {
-    title: parentTitle,
+    title: attendancePush?.title || parentTitle,
     body:
-      notificationCategory === "enrollment"
+      notificationCategory === "attendance"
+        ? attendancePush!.body
+        : notificationCategory === "enrollment"
         ? notification.message ||
           `There is an enrollment update for ${studentName}.`
         : notificationCategory === "library"
@@ -649,6 +692,77 @@ function buildParentLibraryBody(studentName: string, message?: string): string {
     return withoutPrompt.replace(/\bto you\b/gi, `to ${studentName}`);
   }
   return `${studentName}: ${withoutPrompt}`;
+}
+
+function buildParentAttendancePayload(
+  studentName: string,
+  title?: string,
+  message?: string,
+  normalizedType?: string,
+): { title: string; body: string } {
+  const cleanTitle = String(title || "").trim();
+  const cleanMessage = String(message || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\s*Sign in to T-HUB to view it\.?/i, "")
+    .trim();
+  const combined = `${cleanTitle} ${cleanMessage}`.toLowerCase();
+  const hasAbsent = /\babsent\b|\babsence\b/.test(combined);
+  const hasPresent = /\bpresent\b/.test(combined);
+
+  if (normalizedType === "attendance_absence_streak" || /\bconsecutive\b/.test(combined)) {
+    return {
+      title: cleanTitle || "Urgent: 3+ Consecutive Absences",
+      body: cleanMessage
+        ? cleanMessage.toLowerCase().startsWith(studentName.toLowerCase())
+          ? cleanMessage
+          : `${studentName}: ${cleanMessage}`
+        : `${studentName} has 3+ consecutive absences recorded.`,
+    };
+  }
+
+  if (normalizedType === "attendance_absent" || (hasAbsent && !hasPresent)) {
+    let body = `${studentName} was marked Absent.`;
+    if (/^Marked Absent/i.test(cleanMessage)) {
+      body = `${studentName} was m${cleanMessage.slice(1)}`;
+    } else if (cleanMessage) {
+      body = cleanMessage.toLowerCase().startsWith(studentName.toLowerCase())
+        ? cleanMessage
+        : cleanMessage.toLowerCase().startsWith("your attendance")
+          ? `${studentName}'s${cleanMessage.slice(4)}`
+          : `${studentName}: ${cleanMessage}`;
+    }
+    return { title: "Absence Alert", body };
+  }
+
+  if (normalizedType === "attendance_present" || (hasPresent && !hasAbsent)) {
+    let body = `${studentName} was marked Present.`;
+    if (/^Marked Present/i.test(cleanMessage)) {
+      body = `${studentName} was m${cleanMessage.slice(1)}`;
+    } else if (cleanMessage) {
+      body = cleanMessage.toLowerCase().startsWith(studentName.toLowerCase())
+        ? cleanMessage
+        : cleanMessage.toLowerCase().startsWith("your attendance")
+          ? `${studentName}'s${cleanMessage.slice(4)}`
+          : `${studentName}: ${cleanMessage}`;
+    }
+    return { title: "Attendance: Present", body };
+  }
+
+  if (cleanMessage && !/^Your attendance has been recorded\.?$/i.test(cleanMessage)) {
+    const resolvedTitle = hasAbsent ? "Absence Alert" : "Attendance Update";
+    const resolvedBody = cleanMessage.toLowerCase().startsWith(studentName.toLowerCase())
+      ? cleanMessage
+      : cleanMessage.toLowerCase().startsWith("your attendance")
+        ? `${studentName}'s${cleanMessage.slice(4)}`
+        : `${studentName}: ${cleanMessage}`;
+    return { title: resolvedTitle, body: resolvedBody };
+  }
+
+  return {
+    title: "Attendance Update",
+    body: `There is a new attendance update for ${studentName}.`,
+  };
 }
 
 function buildParentReportBody(

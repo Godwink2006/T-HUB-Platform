@@ -10,6 +10,13 @@ function getNotificationMeta(type) {
       icon: "fa-bell-concierge",
     };
   }
+  if (normalized === "parent_front_desk_pickup") {
+    return {
+      category: "front_desk",
+      label: "Campus Visitor Alert",
+      icon: "fa-shield-halved",
+    };
+  }
   if (normalized === "receptionist_late_arrival") {
     return {
       category: "front_desk",
@@ -122,11 +129,39 @@ function getNotificationMeta(type) {
       icon: "fa-graduation-cap",
     };
   }
+  if (normalized === "attendance_absence_streak") {
+    return {
+      category: "attendance",
+      label: "Absence Alert",
+      icon: "fa-triangle-exclamation",
+    };
+  }
+  if (normalized === "attendance_absent") {
+    return {
+      category: "attendance",
+      label: "Absence",
+      icon: "fa-triangle-exclamation",
+    };
+  }
+  if (normalized === "attendance_present") {
+    return {
+      category: "attendance",
+      label: "Present",
+      icon: "fa-calendar-check",
+    };
+  }
   if (normalized.startsWith("attendance")) {
     return {
       category: "attendance",
       label: "Attendance",
       icon: "fa-calendar-check",
+    };
+  }
+  if (normalized === "parent_fee_due_reminder") {
+    return {
+      category: "fees",
+      label: "Fee Due Reminder",
+      icon: "fa-file-invoice-dollar",
     };
   }
   if (normalized === "accountant_unpaid_bills_digest") {
@@ -162,6 +197,13 @@ function getNotificationMeta(type) {
       category: "fees",
       label: "Finance & Fees",
       icon: "fa-wallet",
+    };
+  }
+  if (normalized === "library_due_alert") {
+    return {
+      category: "library",
+      label: "Library Due Alert",
+      icon: "fa-book-open",
     };
   }
   if (["library", "book", "books"].includes(normalized)) {
@@ -397,6 +439,22 @@ function getNotificationAction(item, userRole = "") {
       label: "Front Desk",
       icon: "fa-id-card",
       className: "open-receptionist-onboarding-link",
+    };
+  }
+  if (
+    [
+      "attendance_absence_streak",
+      "library_due_alert",
+      "parent_fee_due_reminder",
+      "parent_front_desk_pickup",
+    ].includes(normalized) &&
+    role === "parent"
+  ) {
+    return {
+      href: "parent-dashboard.html",
+      label: "Open Dashboard",
+      icon: "fa-house",
+      className: "open-parent-dashboard-link",
     };
   }
   return null;
