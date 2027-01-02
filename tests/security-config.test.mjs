@@ -671,8 +671,8 @@ test("admin-only subscription page, Settings card, and RLS migration stay proper
     ),
   ]);
 
-  assert.match(subHtml, /<script[^>]+src="\/js\/utils\.js"/);
-  assert.match(subHtml, /<script[^>]+src="\/js\/subscription\.js"/);
+  assert.match(subHtml, /<script[^>]+src="\/js\/utils\.js(?:\?[^"]*)?"/);
+  assert.match(subHtml, /<script[^>]+src="\/js\/subscription\.js(?:\?[^"]*)?"/);
   assert.doesNotMatch(subHtml, /fa-shield-check/, "avoid Pro-only FA icon class");
   assert.match(subCss, /\.sub-skeleton-wrap\[hidden\][\s\S]*display:\s*none\s*!important/);
 

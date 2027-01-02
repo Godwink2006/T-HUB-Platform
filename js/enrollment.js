@@ -379,12 +379,18 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function openModal() {
+    const modalContent = modalOverlay?.querySelector(".modal-content");
+    const isClearance = Boolean(modalBody?.querySelector(".transfer-clearance-banner"));
+    modalContent?.classList.toggle("is-clearance-wide", isClearance);
+    if (modalBody) modalBody.scrollTop = 0;
     modalOverlay.classList.add("active");
     document.body.classList.add("modal-open");
+    if (modalBody) modalBody.scrollTop = 0;
   }
 
   function closeModal() {
     modalOverlay.classList.remove("active");
+    modalOverlay?.querySelector(".modal-content")?.classList.remove("is-clearance-wide");
     document.body.classList.remove("modal-open");
     modalConfirm.style.display = "";
     modalConfirm.disabled = false;
@@ -894,7 +900,10 @@ document.addEventListener("DOMContentLoaded", () => {
               <span class="transfer-clearance-pill is-${item.tone}">${escapeHtml(item.statusLabel)}</span>
             </div>
             <p class="transfer-clearance-item-detail">${escapeHtml(item.detail)}</p>
-            <a class="transfer-clearance-link" href="${escapeHtml(item.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.linkLabel)}</a>
+            <a class="transfer-clearance-link" href="${escapeHtml(item.href)}" target="_blank" rel="noopener noreferrer">
+              <span>${escapeHtml(item.linkLabel)}</span>
+              <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            </a>
           </div>
         `,
       )

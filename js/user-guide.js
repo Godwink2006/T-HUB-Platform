@@ -69,7 +69,7 @@
       actions: [
         {
           name: "30-Day Free Trial (Full Access)",
-          desc: "During the first 30 days after school creation (schools.created_at), check_school_access grants Basic, Standard, and Premium portal access automatically.",
+          desc: "When a school has no paid subscription or uses the Trial plan, check_school_access grants Basic, Standard, and Premium portal access automatically during the configured trial period. Switching to Basic or Standard enforces that tier immediately.",
         },
         {
           name: "Basic Plan (Core Staff Operations)",

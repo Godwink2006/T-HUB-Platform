@@ -702,6 +702,14 @@ tbody tr[data-enrollment-row].is-selected {
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.25);
 }
 
+.modal-content.is-clearance-wide {
+  width: min(100%, 760px);
+}
+
+.modal-content.is-clearance-wide .enr-modal-body {
+  padding: 16px 20px;
+}
+
 .enr-modal-header {
   display: flex;
   align-items: center;
@@ -814,28 +822,28 @@ tbody tr[data-enrollment-row].is-selected {
 
 .transfer-clearance-banner {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: flex-start;
-  padding: 13px 14px;
+  padding: 11px 13px;
   border: 1px solid #fecaca;
-  border-radius: 14px;
+  border-radius: 12px;
   background: #fef2f2;
   color: #7f1d1d;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 .transfer-clearance-banner i {
   margin-top: 2px;
-  font-size: 16px;
+  font-size: 15px;
   color: #dc2626;
   flex-shrink: 0;
 }
 
 .transfer-clearance-banner strong {
   display: block;
-  margin-bottom: 3px;
-  font-size: 14px;
+  margin-bottom: 2px;
+  font-size: 13.5px;
   color: #991b1b;
 }
 
@@ -845,18 +853,21 @@ tbody tr[data-enrollment-row].is-selected {
 
 .transfer-clearance-student {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 12px;
-  padding: 10px 14px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding: 9px 13px;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border-radius: 11px;
   background: #f8fafc;
 }
 
 .transfer-clearance-student strong {
   color: #0f172a;
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
 .transfer-clearance-student span {
@@ -869,8 +880,8 @@ tbody tr[data-enrollment-row].is-selected {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin: 14px 0 8px;
-  font-size: 12px;
+  margin: 12px 0 8px;
+  font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -887,6 +898,7 @@ tbody tr[data-enrollment-row].is-selected {
   font-weight: 700;
   text-transform: none;
   letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .transfer-clearance-summary-badge.is-warn,
@@ -903,15 +915,22 @@ tbody tr[data-enrollment-row].is-selected {
 
 .transfer-clearance-list {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
 }
 
 .transfer-clearance-item {
+  display: flex;
+  flex-direction: column;
   padding: 10px 12px;
   border: 1px solid #e2e8f0;
   border-left: 3px solid #94a3b8;
-  border-radius: 10px;
+  border-radius: 11px;
   background: #ffffff;
+}
+
+.transfer-clearance-item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .transfer-clearance-item.is-warn {
@@ -931,7 +950,7 @@ tbody tr[data-enrollment-row].is-selected {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 
 .transfer-clearance-item-title {
@@ -943,7 +962,8 @@ tbody tr[data-enrollment-row].is-selected {
 }
 
 .transfer-clearance-item-detail {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
+  flex: 1 1 auto;
   color: #334155;
   font-size: 12px;
   line-height: 1.45;
@@ -952,14 +972,27 @@ tbody tr[data-enrollment-row].is-selected {
 .transfer-clearance-link {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  background: rgba(37, 99, 235, 0.08);
+  font-size: 11.5px;
   font-weight: 600;
-  color: #2563eb;
+  color: #1d4ed8;
   text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.transfer-clearance-link i {
+  font-size: 10.5px;
 }
 
 .transfer-clearance-link:hover {
-  text-decoration: underline;
+  background: rgba(37, 99, 235, 0.15);
+  border-color: rgba(37, 99, 235, 0.35);
+  text-decoration: none;
 }
 
 .transfer-clearance-subnote {
@@ -975,10 +1008,10 @@ tbody tr[data-enrollment-row].is-selected {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin: 14px 0 0;
-  padding: 11px 12px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
   border: 1px solid #cbd5e1;
-  border-radius: 12px;
+  border-radius: 11px;
   background: #f8fafc;
   font-size: 12.5px;
   font-weight: 500;
@@ -1035,7 +1068,13 @@ body.app-dark .transfer-clearance-item.is-ok {
 }
 
 body.app-dark .transfer-clearance-link {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(147, 197, 253, 0.3);
   color: #93c5fd;
+}
+
+body.app-dark .transfer-clearance-link:hover {
+  background: rgba(59, 130, 246, 0.28);
 }
 
 body.app-dark .transfer-clearance-subnote {
@@ -1085,7 +1124,14 @@ body.app-dark .transfer-clearance-subnote {
   background: #1e40af;
 }
 
-.btn-primary:disabled,
+.btn-primary:disabled {
+  background: #94a3b8;
+  border-color: #94a3b8;
+  color: #f8fafc;
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .btn-secondary:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -1196,6 +1242,10 @@ body.app-dark .transfer-clearance-subnote {
   }
 
   .enr-bulk-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .transfer-clearance-list {
     grid-template-columns: 1fr;
   }
 

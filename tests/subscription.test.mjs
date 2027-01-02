@@ -89,6 +89,7 @@ test("subscription summary, progress meter, and history filter helpers compute m
   vm.runInContext(
     `${source.slice(start, end)}
 globalThis.api = {
+  formatSubscriptionEventSummary,
   filterSubscriptionHistory,
   computeWindowProgress,
   summarizeSubscriptionState,
@@ -101,6 +102,7 @@ globalThis.api = {
   );
 
   const {
+    formatSubscriptionEventSummary,
     filterSubscriptionHistory,
     computeWindowProgress,
     summarizeSubscriptionState,
@@ -187,8 +189,110 @@ globalThis.api = {
   assert.equal(explicitTrialWindow.relevantDaysLeft, 7);
   assert.equal(explicitTrialWindow.trialDaysRemaining, 7);
   assert.equal(explicitTrialWindow.badgeLabel, "Expiring Soon");
+  assert.equal(explicitTrialWindow.isInTrialWindow, true);
   assert.equal(
     computeWindowProgress(explicitTrialWindow.relevantStartDate, explicitTrialWindow.relevantEndDate, nowMs).percent,
     76,
   );
+
+  const explicitBasicDuringTrial = resolveSubscriptionWindow({
+    school: { created_at: "2027-01-01T10:00:00.000Z" },
+    subscriptions: [
+      {
+        id: "sub-basic",
+        plan: "basic",
+        status: "active",
+        start_date: "2027-01-01",
+        end_date: "2027-02-01",
+      },
+    ],
+    trialDays: 30,
+    renewalWarningDays: 7,
+    nowMs,
+  });
+  assert.equal(explicitBasicDuringTrial.isInTrialWindow, false);
+  assert.equal(explicitBasicDuringTrial.autoTrialBonusActive, false);
+  assert.equal(explicitBasicDuringTrial.badgeLabel, "Active");
+
+  assert.equal(
+    formatSubscriptionEventSummary({ event_type: "plan_changed", previous_plan: "basic" }),
+    "Changed from Basic Plan",
+  );
+  assert.equal(formatSubscriptionEventSummary({ event_type: "renewed" }), "Period renewed / extended");
+  assert.equal(formatSubscriptionEventSummary({ event_type: "created" }), "Initial subscription record");
+
+  const streamRows = [
+    { id: "h3", plan: "standard", status: "active", recorded_at: "2027-01-02T12:00:00Z" },
+    { id: "h2", plan: "basic", status: "active", recorded_at: "2027-01-02T10:00:00Z" },
+    { id: "h1", plan: "trial", status: "active", recorded_at: "2026-12-01T10:00:00Z" },
+  ];
+  assert.equal(filterSubscriptionHistory(streamRows, "active").length, 1);
+  assert.equal(filterSubscriptionHistory(streamRows, "active")[0].id, "h3");
+  assert.equal(filterSubscriptionHistory(streamRows, "inactive").length, 2);
+
+  const historyKpi = summarizeSubscriptionState({
+    school: { status: "Active" },
+    accessFlags: { basic: true, standard: true, premium: false },
+    subscriptions: [{ id: "sub-1", plan: "standard", status: "active" }],
+    subscriptionHistory: streamRows,
+    isInTrialWindow: false,
+  });
+  assert.equal(historyKpi.totalRecordsCount, 3);
+  assert.equal(historyKpi.activeRecordsCount, 1);
+  assert.equal(historyKpi.pastRecordsCount, 2);
+});
+
+test("subscription tier and parent standard RLS migration enforces explicit plans first and guards parent tables", async () => {
+  const migrationSql = await readFile(
+    path.join(
+      projectRoot,
+      "supabase",
+      "migrations",
+      "20270102000900_enforce_subscription_tiers_and_parent_standard_access.sql",
+    ),
+    "utf8",
+  );
+
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION public\.check_school_access\(/);
+  assert.match(migrationSql, /default_trial_days/);
+  assert.match(migrationSql, /grace_period_days/);
+  assert.match(migrationSql, /IF active_plan IN \('basic', 'standard', 'premium'\) THEN/);
+  assert.match(migrationSql, /IF active_plan = 'trial' THEN/);
+  assert.match(migrationSql, /NOT has_any_subscription/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.parent_portal_can_view_context\(/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.student_timetable_teacher_names\(/);
+  assert.match(migrationSql, /CREATE POLICY parent_portal_standard_profiles[\s\S]*?AS RESTRICTIVE/);
+  assert.match(migrationSql, /CREATE POLICY parent_portal_standard_schools[\s\S]*?AS RESTRICTIVE/);
+  assert.match(migrationSql, /'parent_student_links'/);
+  assert.match(migrationSql, /'student_enrollments'/);
+  assert.match(migrationSql, /'student_fees'/);
+  assert.match(migrationSql, /'payment_transactions'/);
+  assert.match(migrationSql, /'payment_allocations'/);
+  assert.match(migrationSql, /'timetables'/);
+  assert.match(migrationSql, /'timetable_lessons'/);
+  assert.match(migrationSql, /'announcements'/);
+  assert.match(migrationSql, /'classes'/);
+  assert.match(migrationSql, /ON public\.schools/);
+  assert.match(migrationSql, /'parent_portal_standard_' \|\| v_table_name/);
+});
+
+test("subscription history tracking migration adds append-only table, trigger, RLS, and backfill", async () => {
+  const migrationSql = await readFile(
+    path.join(
+      projectRoot,
+      "supabase",
+      "migrations",
+      "20270102001000_subscription_history_tracking.sql",
+    ),
+    "utf8",
+  );
+
+  assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS public\.subscription_history/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.record_subscription_history\(\)/);
+  assert.match(migrationSql, /SET row_security = off/);
+  assert.match(migrationSql, /CREATE TRIGGER trg_record_subscription_history[\s\S]*?AFTER INSERT OR UPDATE ON public\.subscriptions/);
+  assert.match(migrationSql, /GRANT SELECT ON TABLE public\.subscription_history TO authenticated/);
+  assert.match(migrationSql, /REVOKE ALL ON TABLE public\.subscription_history FROM PUBLIC, anon, authenticated/);
+  assert.match(migrationSql, /School admins can read own school subscription history/);
+  assert.match(migrationSql, /INSERT INTO public\.subscription_history/);
 });

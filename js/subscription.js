@@ -124,14 +124,53 @@
     return overdue === 1 ? "Expired 1 day ago" : `Expired ${overdue} days ago`;
   }
 
+  function formatSubscriptionEventSummary(row = {}) {
+    if (!row || typeof row !== "object") return "";
+    const eventType = String(row.event_type || "").trim().toLowerCase();
+    const prevPlanRaw = String(row.previous_plan || "").trim().toLowerCase();
+    const prevStatusRaw = String(row.previous_status || "").trim().toLowerCase();
+    const nextStatusRaw = String(row.status || "").trim().toLowerCase();
+    const planLabels =
+      typeof PLAN_LABELS !== "undefined"
+        ? PLAN_LABELS
+        : {
+            trial: "Trial Plan",
+            basic: "Basic Plan",
+            standard: "Standard Plan",
+            premium: "Premium Plan",
+          };
+    const prevPlanLabel = planLabels[prevPlanRaw] || (prevPlanRaw ? prevPlanRaw : "");
+
+    if (eventType === "plan_changed") {
+      return prevPlanLabel ? `Changed from ${prevPlanLabel}` : "Plan changed";
+    }
+    if (eventType === "renewed") {
+      return "Period renewed / extended";
+    }
+    if (eventType === "status_changed") {
+      return prevStatusRaw && nextStatusRaw
+        ? `Status: ${prevStatusRaw} → ${nextStatusRaw}`
+        : "Status updated";
+    }
+    if (eventType === "dates_updated") {
+      return "Subscription dates updated";
+    }
+    if (eventType === "created") {
+      return "Initial subscription record";
+    }
+    return "";
+  }
+
   function filterSubscriptionHistory(rows = [], statusFilter = "") {
     const list = Array.isArray(rows) ? rows : [];
     const filter = String(statusFilter || "").trim().toLowerCase();
     if (!filter) return list;
-    return list.filter((row) => {
+    const isHistoryStream = list.some((row) => Boolean(row?.recorded_at));
+    return list.filter((row, index) => {
       const status = String(row?.status || "").trim().toLowerCase();
-      if (filter === "active") return status === "active";
-      return status !== "active";
+      const isLiveActive = isHistoryStream ? index === 0 && status === "active" : status === "active";
+      if (filter === "active") return isLiveActive;
+      return !isLiveActive;
     });
   }
 
@@ -163,12 +202,16 @@
     school = {},
     accessFlags = {},
     subscriptions = [],
+    subscriptionHistory = [],
     trialDays = 30,
     isInTrialWindow = false,
     trialDaysRemaining = null,
   } = {}) {
     const flags = accessFlags || {};
     const rows = Array.isArray(subscriptions) ? subscriptions : [];
+    const historyRows = Array.isArray(subscriptionHistory) && subscriptionHistory.length
+      ? subscriptionHistory
+      : rows;
     const unlockedTierCount = ["basic", "standard", "premium"].filter(
       (tier) => flags[tier] === true,
     ).length;
@@ -176,7 +219,8 @@
     const activeRecordsCount = rows.filter(
       (row) => String(row?.status || "").trim().toLowerCase() === "active",
     ).length;
-    const pastRecordsCount = Math.max(rows.length - activeRecordsCount, 0);
+    const totalRecordsCount = historyRows.length;
+    const pastRecordsCount = Math.max(totalRecordsCount - activeRecordsCount, 0);
 
     const schoolStatusNorm = String(school?.status || "Active").trim().toLowerCase();
     const isSchoolActive = schoolStatusNorm === "active";
@@ -195,7 +239,7 @@
       trialSub: isInTrialWindow
         ? `${formatDaysRemaining(trialDaysRemaining)} (${trialDays}-day trial)`
         : `${trialDays}-day trial window closed`,
-      totalRecordsCount: rows.length,
+      totalRecordsCount,
       activeRecordsCount,
       pastRecordsCount,
       complianceLabel: isSchoolActive ? "Verified Active" : String(school?.status || "Inactive"),
@@ -253,15 +297,27 @@
     const latestSubEndDate = parseSubscriptionBoundaryDate(latestSubRawEnd, true);
     const latestSubStartDate = parseSubscriptionBoundaryDate(latestSub?.start_date, false);
 
-    // An active explicit `trial` subscription row with its own end_date controls the trial deadline.
+    // Automatic school-creation trial only applies when the school is on 'trial'
+    // or has no subscription row yet; explicit paid plans apply immediately.
     const usesExplicitTrialEnd = Boolean(activeSub && rawPlan === "trial" && activeSubEndDate);
-    const effectiveTrialEndRaw = usesExplicitTrialEnd ? activeSubRawEnd : autoTrialEndsDate;
-    const effectiveTrialEndDate = usesExplicitTrialEnd ? activeSubEndDate : autoTrialEndsDate;
+    const hasNoRecordedSubscription = !activeSub && !latestSub;
+    const isTrialEligible =
+      hasNoRecordedSubscription || Boolean(activeSub && rawPlan === "trial");
+    const effectiveTrialEndRaw = usesExplicitTrialEnd
+      ? activeSubRawEnd
+      : isTrialEligible
+        ? autoTrialEndsDate
+        : null;
+    const effectiveTrialEndDate = usesExplicitTrialEnd
+      ? activeSubEndDate
+      : isTrialEligible
+        ? autoTrialEndsDate
+        : null;
     const trialDaysRemaining = effectiveTrialEndRaw
       ? daysBetweenNowAnd(effectiveTrialEndRaw, nowMs)
       : null;
     const isInTrialWindow = Boolean(
-      effectiveTrialEndDate && nowMs <= effectiveTrialEndDate.getTime(),
+      isTrialEligible && effectiveTrialEndDate && nowMs <= effectiveTrialEndDate.getTime(),
     );
 
     let relevantStartDate = schoolCreatedAt;
@@ -283,13 +339,7 @@
     }
 
     const relevantDaysLeft = relevantEndRaw ? daysBetweenNowAnd(relevantEndRaw, nowMs) : null;
-    const autoTrialBonusActive = Boolean(
-      activeSub &&
-        rawPlan &&
-        rawPlan !== "trial" &&
-        autoTrialEndsDate &&
-        nowMs <= autoTrialEndsDate.getTime(),
-    );
+    const autoTrialBonusActive = false;
 
     let badgeLabel = "Inactive";
     let badgeClass = "sub-status-pill--expired";
@@ -446,6 +496,8 @@
       return;
     }
 
+    const isHistoryStream = rows.some((row) => Boolean(row?.recorded_at));
+    const latestId = isHistoryStream ? String(rows[0]?.id || "") : "";
     const statusFilter = document.getElementById("subHistoryStatusFilter")?.value || "";
     const filtered = filterSubscriptionHistory(rows, statusFilter);
 
@@ -476,15 +528,26 @@
         const planRaw = String(row.plan || "unknown").trim().toLowerCase();
         const planText = PLAN_LABELS[planRaw] || (planRaw ? planRaw : "Unknown");
         const statusRaw = String(row.status || "unknown").trim().toLowerCase();
+        const isSupersededSnapshot =
+          isHistoryStream && latestId && String(row.id || "") !== latestId;
+        const eventNote = formatSubscriptionEventSummary(row);
         const days = daysBetweenNowAnd(row.end_date);
-        const remainingNote =
-          statusRaw === "active"
-            ? formatDaysRemaining(days)
-            : statusRaw === "expired"
-              ? "Expired"
-              : "Inactive";
-        const pillClass =
-          statusRaw === "active"
+        const remainingNote = isSupersededSnapshot
+          ? eventNote || "Previous record"
+          : [
+              statusRaw === "active"
+                ? formatDaysRemaining(days)
+                : statusRaw === "expired"
+                  ? "Expired"
+                  : "Inactive",
+              eventNote,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+        const statusLabel = isSupersededSnapshot ? "Previous" : statusRaw;
+        const pillClass = isSupersededSnapshot
+          ? "sub-status-pill--superseded"
+          : statusRaw === "active"
             ? days !== null && days < 0
               ? "sub-status-pill--expired"
               : days !== null && days <= 7
@@ -494,12 +557,15 @@
 
         return `
           <tr>
-            <td><strong>${escapeText(planText)}</strong></td>
-            <td><span class="sub-status-pill ${pillClass}">${escapeText(statusRaw)}</span></td>
+            <td>
+              <strong>${escapeText(planText)}</strong>
+              ${eventNote ? `<span class="sub-history-event">${escapeText(eventNote)}</span>` : ""}
+            </td>
+            <td><span class="sub-status-pill ${pillClass}">${escapeText(statusLabel)}</span></td>
             <td>${escapeText(formatDateDisplay(row.start_date))}</td>
             <td>${escapeText(formatDateDisplay(row.end_date))}</td>
             <td>${escapeText(remainingNote)}</td>
-            <td>${escapeText(formatDateDisplay(row.created_at))}</td>
+            <td>${escapeText(formatDateDisplay(row.recorded_at || row.created_at))}</td>
           </tr>
         `;
       })
@@ -564,7 +630,7 @@
 
       const schoolId = ctx.schoolId;
 
-      const [schoolRes, subsRes, settingsRes, runtimeConfig, accessFlags] = await Promise.all([
+      const [schoolRes, subsRes, historyRes, settingsRes, runtimeConfig, accessFlags] = await Promise.all([
         window.supabaseClient
           .from("schools")
           .select("id, school_name, code, status, created_at")
@@ -576,6 +642,14 @@
           .eq("school_id", schoolId)
           .order("end_date", { ascending: false, nullsFirst: false })
           .order("created_at", { ascending: false }),
+        window.supabaseClient
+          .from("subscription_history")
+          .select(
+            "id, subscription_id, school_id, event_type, plan, previous_plan, status, previous_status, start_date, end_date, recorded_at",
+          )
+          .eq("school_id", schoolId)
+          .order("recorded_at", { ascending: false })
+          .order("id", { ascending: false }),
         window.supabaseClient
           .from("cp_platform_settings")
           .select("*")
@@ -622,6 +696,24 @@
       } else {
         subscriptions = Array.isArray(subsRes.data) ? subsRes.data : [];
       }
+
+      let subscriptionHistory = [];
+      if (historyRes?.error) {
+        const histCode = String(historyRes.error.code || "");
+        const histMsg = String(historyRes.error.message || "").toLowerCase();
+        const isMissingHistory =
+          histCode === "42P01" ||
+          histCode === "PGRST205" ||
+          histCode === "42501" ||
+          histMsg.includes("does not exist") ||
+          histMsg.includes("could not find");
+        if (!isMissingHistory) {
+          console.warn("Could not load subscription_history:", historyRes.error.message);
+        }
+      } else {
+        subscriptionHistory = Array.isArray(historyRes?.data) ? historyRes.data : [];
+      }
+      const historyRows = subscriptionHistory.length ? subscriptionHistory : subscriptions;
 
       const resolvedWindow = resolveSubscriptionWindow({
         school,
@@ -683,12 +775,8 @@
         displayPlanDesc = `Your school is within ${trialDays} days of creation, so Basic, Standard, and Premium portals are unlocked automatically until ${formatDateDisplay(effectiveTrialEndDate)}.`;
       } else if (activeSub) {
         const planTitle = PLAN_LABELS[rawPlan] || rawPlan || "Active Subscription";
-        displayPlanTitle = autoTrialBonusActive
-          ? `${planTitle} (Trial Bonus Active)`
-          : planTitle;
-        displayPlanDesc = autoTrialBonusActive
-          ? `Your school has an active ${planTitle} (ends ${formatDateDisplay(activeSub.end_date)}) and is within its automatic trial window until ${formatDateDisplay(resolvedWindow.autoTrialEndsDate)}.`
-          : `Your school's active ${planTitle} grants ${effectiveTier} tier access across ${runtimePlatformName} portals.`;
+        displayPlanTitle = planTitle;
+        displayPlanDesc = `Your school's active ${planTitle} grants ${effectiveTier} tier access across ${runtimePlatformName} portals.`;
       } else if (rawPlan) {
         displayPlanTitle = `${PLAN_LABELS[rawPlan] || rawPlan} (${latestSub.status || "Expired"})`;
       }
@@ -724,6 +812,7 @@
         school,
         accessFlags,
         subscriptions,
+        subscriptionHistory: historyRows,
         trialDays,
         isInTrialWindow,
         trialDaysRemaining,
@@ -819,8 +908,8 @@
         );
       }
 
-      cachedHistoryRows = subscriptions;
-      cachedHistoryBlockedMessage = subsReadWarning
+      cachedHistoryRows = historyRows;
+      cachedHistoryBlockedMessage = subsReadWarning && !subscriptionHistory.length
         ? "Subscription history requires the admin SELECT policy."
         : "";
 

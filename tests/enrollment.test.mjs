@@ -214,8 +214,14 @@ test("generate transfer code enforces pre-transfer clearance warning across fina
   assert.match(enrollmentJs, /get_student_transfer_clearance/);
   assert.match(enrollmentJs, /modalConfirm\.disabled = true/);
   assert.match(enrollmentJs, /confirmTransferClearanceCheck/);
+  assert.match(enrollmentJs, /is-clearance-wide/);
+  assert.match(enrollmentJs, /modalBody\.scrollTop = 0/);
+
+  const enrollmentHtml = await readFile(path.join(projectRoot, "html", "enrollment.html"), "utf8");
+  assert.match(enrollmentHtml, /href="\/css\/enrollment\.css\?v=/);
 
   assert.match(enrollmentCss, /\.transfer-clearance-banner/);
+  assert.match(enrollmentCss, /\.transfer-clearance-list[\s\S]*?repeat\(2,/);
   assert.match(enrollmentCss, /\.transfer-clearance-item\.is-warn/);
   assert.match(enrollmentCss, /body\.app-dark \.transfer-clearance-banner/);
 });
