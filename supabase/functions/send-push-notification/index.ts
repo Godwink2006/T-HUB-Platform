@@ -101,6 +101,9 @@ Deno.serve(async (request) => {
     "overdue_fees_digest",
     "missing_fee_structure",
     "payment_audit_alert",
+    "receptionist_late_arrival",
+    "front_desk_closing_reminder",
+    "front_desk_student_onboarding",
   ]);
 
   // Bulk submissions create their own one-per-parent summary notification.
@@ -714,6 +717,10 @@ function resolveStaffNotificationUrl(
       return "/html/finance.html";
     case "missing_fee_structure":
       return "/html/structures.html";
+    case "receptionist_late_arrival":
+    case "front_desk_closing_reminder":
+    case "front_desk_student_onboarding":
+      return "/html/front-desk.html";
     default:
       return "/html/notifications.html";
   }

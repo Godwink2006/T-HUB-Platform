@@ -844,3 +844,109 @@ test("accountant workflow notifications map metadata, deep links, push routing, 
     /CREATE POLICY "Only database events create accountant workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'accountant_unpaid_bills_digest'[\s\S]*?'overdue_fees_digest'[\s\S]*?'missing_fee_structure'[\s\S]*?'payment_audit_alert'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
   );
 });
+
+test("receptionist workflow notifications map metadata, deep links, push routing, and hardened SQL triggers/cron", async () => {
+  const [migrationSql, pushFn, notifJs, notifHtml, notifCss] = await Promise.all([
+    readFile(
+      path.join(
+        projectRoot,
+        "supabase",
+        "migrations",
+        "20270102000300_receptionist_workflow_notifications.sql",
+      ),
+      "utf8",
+    ),
+    readFile(
+      path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+      "utf8",
+    ),
+    readFile(path.join(projectRoot, "js", "notifications.js"), "utf8"),
+    readFile(path.join(projectRoot, "html", "notifications.html"), "utf8"),
+    readFile(path.join(projectRoot, "css", "notifications.css"), "utf8"),
+  ]);
+
+  // 1. UI helper coverage for all 3 Receptionist workflow notification types
+  const helperCode = notifJs.slice(0, notifJs.indexOf('document.addEventListener("DOMContentLoaded"'));
+  const uiCtx = vm.createContext({ globalThis: {}, Date, Intl });
+  vm.runInContext(
+    `${helperCode}
+    globalThis.__recNotifHelpers = { getNotificationMeta, getNotificationAction };`,
+    uiCtx,
+  );
+  const { getNotificationMeta, getNotificationAction } = uiCtx.globalThis.__recNotifHelpers;
+
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("receptionist_late_arrival"))), {
+    category: "front_desk",
+    label: "Late Arrival / Excuse",
+    icon: "fa-user-clock",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("front_desk_closing_reminder"))), {
+    category: "front_desk",
+    label: "Closing Reminder",
+    icon: "fa-right-from-bracket",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(getNotificationMeta("front_desk_student_onboarding"))), {
+    category: "front_desk",
+    label: "Student Onboarding",
+    icon: "fa-id-card",
+  });
+
+  assert.equal(getNotificationAction({ type: "receptionist_late_arrival" }, "receptionist")?.href, "front-desk.html");
+  assert.equal(getNotificationAction({ type: "receptionist_late_arrival" }, "teacher"), null);
+  assert.equal(getNotificationAction({ type: "front_desk_closing_reminder" }, "receptionist")?.href, "front-desk.html");
+  assert.equal(getNotificationAction({ type: "front_desk_closing_reminder" }, "admin"), null);
+  assert.equal(getNotificationAction({ type: "front_desk_student_onboarding" }, "receptionist")?.href, "front-desk.html");
+  assert.equal(getNotificationAction({ type: "front_desk_student_onboarding" }, "accountant"), null);
+
+  assert.match(notifHtml, /<option value="front_desk">/);
+  assert.match(notifCss, /\.open-notification-target\s*\{/);
+
+  // 2. Push notification deep linking & parent fan-out bypass
+  for (const recType of [
+    "receptionist_late_arrival",
+    "front_desk_closing_reminder",
+    "front_desk_student_onboarding",
+  ]) {
+    assert.ok(
+      pushFn.includes(`"${recType}"`),
+      `send-push-notification registers ${recType}`,
+    );
+  }
+
+  const pushHelperTs = pushFn.match(/function resolveStaffNotificationUrl\([\s\S]*?\r?\n\}/)?.[0];
+  assert.ok(pushHelperTs, "resolveStaffNotificationUrl exists in send-push-notification/index.ts");
+  const pushHelperJs = pushHelperTs.replace(
+    /function resolveStaffNotificationUrl\([\s\S]*?\)\s*:\s*string\s*\{/,
+    "function resolveStaffNotificationUrl(normalizedType, message, title) {",
+  );
+  const pushCtx = vm.createContext({});
+  vm.runInContext(
+    `${pushHelperJs}\nglobalThis.resolveStaffNotificationUrl = resolveStaffNotificationUrl;`,
+    pushCtx,
+  );
+  assert.equal(pushCtx.resolveStaffNotificationUrl("receptionist_late_arrival"), "/html/front-desk.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("front_desk_closing_reminder"), "/html/front-desk.html");
+  assert.equal(pushCtx.resolveStaffNotificationUrl("front_desk_student_onboarding"), "/html/front-desk.html");
+
+  // 3. SQL migration security, trigger syntax, & completeness checks
+  assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS private\.notification_dispatch_log/);
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.notify_active_school_receptionists\(/);
+  assert.match(migrationSql, /SET row_security = off/);
+  assert.doesNotMatch(migrationSql, /pg_catalog\.nullif/i);
+  assert.match(migrationSql, /CREATE TRIGGER parent_messages_notify_receptionist_late_arrival/);
+  assert.match(migrationSql, /CREATE TRIGGER student_transfers_notify_receptionist_onboarding/);
+  assert.match(migrationSql, /CREATE TRIGGER students_notify_receptionist_onboarding_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER student_enrollments_notify_receptionist_onboarding_stmt/);
+  assert.doesNotMatch(
+    migrationSql,
+    /AFTER UPDATE OF[\s\S]{0,120}REFERENCING/,
+    "PostgreSQL forbids UPDATE OF <col> combined with REFERENCING transition tables",
+  );
+  assert.match(migrationSql, /private\.process_receptionist_workflow_notifications\(\)/);
+  assert.doesNotMatch(migrationSql, /CREATE\s+EXTENSION[\s\S]*?pg_cron/i);
+  assert.match(migrationSql, /cron\.schedule\(\s*'notify-receptionist-workflow-alerts'/);
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Only database events create receptionist workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'receptionist_late_arrival'[\s\S]*?'front_desk_closing_reminder'[\s\S]*?'front_desk_student_onboarding'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
+  );
+});

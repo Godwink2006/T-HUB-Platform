@@ -10,6 +10,27 @@ function getNotificationMeta(type) {
       icon: "fa-bell-concierge",
     };
   }
+  if (normalized === "receptionist_late_arrival") {
+    return {
+      category: "front_desk",
+      label: "Late Arrival / Excuse",
+      icon: "fa-user-clock",
+    };
+  }
+  if (normalized === "front_desk_closing_reminder") {
+    return {
+      category: "front_desk",
+      label: "Closing Reminder",
+      icon: "fa-right-from-bracket",
+    };
+  }
+  if (normalized === "front_desk_student_onboarding") {
+    return {
+      category: "front_desk",
+      label: "Student Onboarding",
+      icon: "fa-id-card",
+    };
+  }
   if (normalized.startsWith("parent_message")) {
     const label =
       normalized === "parent_message_overdue_admin"
@@ -352,6 +373,30 @@ function getNotificationAction(item, userRole = "") {
       label: "Review Finance",
       icon: "fa-shield-halved",
       className: "open-payment-audit-link",
+    };
+  }
+  if (normalized === "receptionist_late_arrival" && role === "receptionist") {
+    return {
+      href: "front-desk.html",
+      label: "Front Desk",
+      icon: "fa-bell-concierge",
+      className: "open-receptionist-frontdesk-link",
+    };
+  }
+  if (normalized === "front_desk_closing_reminder" && role === "receptionist") {
+    return {
+      href: "front-desk.html",
+      label: "Check Out Visitors",
+      icon: "fa-right-from-bracket",
+      className: "open-receptionist-closing-link",
+    };
+  }
+  if (normalized === "front_desk_student_onboarding" && role === "receptionist") {
+    return {
+      href: "front-desk.html",
+      label: "Front Desk",
+      icon: "fa-id-card",
+      className: "open-receptionist-onboarding-link",
     };
   }
   return null;
