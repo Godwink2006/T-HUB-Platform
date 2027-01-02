@@ -727,14 +727,14 @@ BEGIN
       JOIN public.schools AS s
         ON s.id = sf.school_id
        AND lower(pg_catalog.btrim(coalesce(s.status, ''))) = 'active'
-      JOIN public.profiles AS stu_prof
+      LEFT JOIN public.profiles AS stu_prof
         ON stu_prof.id = sf.student_id
-       AND coalesce(stu_prof.is_archived, false) = false
       LEFT JOIN public.terms AS t
         ON t.id = sf.term_id
       LEFT JOIN public.fee_structures AS fs
         ON fs.id = sf.fee_structure_id
       WHERE lower(pg_catalog.btrim(coalesce(sf.status::text, ''))) IN ('unpaid', 'partial')
+        AND coalesce(stu_prof.is_archived, false) = false
         AND coalesce(sf.balance, sf.total_fees - coalesce(sf.total_paid, 0)) > 0
         AND (
           (NULLIF(t.end_date::text, '') IS NOT NULL AND NULLIF(t.end_date::text, '')::date < CURRENT_DATE)

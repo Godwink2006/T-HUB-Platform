@@ -61,3 +61,36 @@ test("summarizeEnrollmentStatuses counts standing, transferred, and graduated re
   assert.match(source, /searchText = `\$\{studentName\} \$\{studentCode\}/);
   assert.match(source, /class="enr-class-pill"/);
 });
+
+test("dashboard get_dashboard_stats migration handles active academic year and term across calendar boundaries", async () => {
+  const [migrationSql, dashboardHtml, dashboardJs] = await Promise.all([
+    readFile(
+      path.join(
+        projectRoot,
+        "supabase",
+        "migrations",
+        "20270102000200_fix_dashboard_enrollment_stats.sql",
+      ),
+      "utf8",
+    ),
+    readFile(path.join(projectRoot, "html", "dashboard.html"), "utf8"),
+    readFile(path.join(projectRoot, "js", "dashboard.js"), "utf8"),
+  ]);
+
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION public\.get_dashboard_stats\(/);
+  assert.match(migrationSql, /SET search_path = ''/);
+  assert.match(migrationSql, /SET row_security = off/);
+  assert.match(migrationSql, /IF p_filter_type = 'term' THEN/);
+  assert.match(migrationSql, /IF p_filter_type = 'year' AND active_year_id IS NOT NULL THEN/);
+  assert.match(migrationSql, /ELSIF p_filter_type = 'term' AND active_term_id IS NOT NULL THEN/);
+  assert.match(
+    migrationSql,
+    /NOT IN \('transferred', 'graduated', 'withdrawn', 'cancelled', 'dropped'\)/,
+  );
+  assert.match(migrationSql, /REVOKE EXECUTE ON FUNCTION public\.get_dashboard_stats\(/);
+  assert.match(migrationSql, /GRANT EXECUTE ON FUNCTION public\.get_dashboard_stats[\s\S]*TO authenticated;/);
+
+  assert.match(dashboardHtml, /data-filter="term">This Term</);
+  assert.match(dashboardHtml, /data-filter="year">This Year</);
+  assert.match(dashboardJs, /loadEnrollmentStats\("year"\)/);
+});
