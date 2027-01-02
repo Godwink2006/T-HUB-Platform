@@ -161,8 +161,28 @@
     return "";
   }
 
+  function sortSubscriptionHistoryNewestFirst(rows = []) {
+    const list = Array.isArray(rows) ? [...rows] : [];
+    const toMs = (value) => {
+      if (!value) return -Infinity;
+      const ms = Date.parse(value);
+      return Number.isFinite(ms) ? ms : -Infinity;
+    };
+    return list.sort((a, b) => {
+      const recDiff =
+        toMs(b?.recorded_at || b?.created_at) - toMs(a?.recorded_at || a?.created_at);
+      if (recDiff !== 0) return recDiff;
+      const aCreated = String(a?.event_type || "").toLowerCase() === "created" ? 1 : 0;
+      const bCreated = String(b?.event_type || "").toLowerCase() === "created" ? 1 : 0;
+      if (aCreated !== bCreated) return aCreated - bCreated;
+      const endDiff = toMs(b?.end_date) - toMs(a?.end_date);
+      if (endDiff !== 0) return endDiff;
+      return toMs(b?.start_date) - toMs(a?.start_date);
+    });
+  }
+
   function filterSubscriptionHistory(rows = [], statusFilter = "") {
-    const list = Array.isArray(rows) ? rows : [];
+    const list = sortSubscriptionHistoryNewestFirst(rows);
     const filter = String(statusFilter || "").trim().toLowerCase();
     if (!filter) return list;
     const isHistoryStream = list.some((row) => Boolean(row?.recorded_at));
@@ -496,20 +516,21 @@
       return;
     }
 
-    const isHistoryStream = rows.some((row) => Boolean(row?.recorded_at));
-    const latestId = isHistoryStream ? String(rows[0]?.id || "") : "";
+    const orderedRows = sortSubscriptionHistoryNewestFirst(rows);
+    const isHistoryStream = orderedRows.some((row) => Boolean(row?.recorded_at));
+    const latestId = isHistoryStream ? String(orderedRows[0]?.id || "") : "";
     const statusFilter = document.getElementById("subHistoryStatusFilter")?.value || "";
-    const filtered = filterSubscriptionHistory(rows, statusFilter);
+    const filtered = filterSubscriptionHistory(orderedRows, statusFilter);
 
     if (!filtered.length) {
-      if (footerEl) footerEl.hidden = rows.length === 0;
-      if (footerTextEl && rows.length > 0) {
-        footerTextEl.textContent = `Showing 0 of ${rows.length} subscription record${rows.length === 1 ? "" : "s"}`;
+      if (footerEl) footerEl.hidden = orderedRows.length === 0;
+      if (footerTextEl && orderedRows.length > 0) {
+        footerTextEl.textContent = `Showing 0 of ${orderedRows.length} subscription record${orderedRows.length === 1 ? "" : "s"}`;
       }
       tbody.innerHTML = `
         <tr>
           <td colspan="6" class="sub-table-empty">
-            ${rows.length ? "No subscription records match the selected status filter." : "No subscription rows have been recorded for this school yet."}
+            ${orderedRows.length ? "No subscription records match the selected status filter." : "No subscription rows have been recorded for this school yet."}
           </td>
         </tr>
       `;
@@ -519,8 +540,8 @@
     if (footerEl) footerEl.hidden = false;
     if (footerTextEl) {
       footerTextEl.textContent = statusFilter
-        ? `Showing ${filtered.length} of ${rows.length} subscription record${rows.length === 1 ? "" : "s"}`
-        : `Showing all ${rows.length} subscription record${rows.length === 1 ? "" : "s"}`;
+        ? `Showing ${filtered.length} of ${orderedRows.length} subscription record${orderedRows.length === 1 ? "" : "s"}`
+        : `Showing all ${orderedRows.length} subscription record${orderedRows.length === 1 ? "" : "s"}`;
     }
 
     tbody.innerHTML = filtered
@@ -713,7 +734,9 @@
       } else {
         subscriptionHistory = Array.isArray(historyRes?.data) ? historyRes.data : [];
       }
-      const historyRows = subscriptionHistory.length ? subscriptionHistory : subscriptions;
+      const historyRows = sortSubscriptionHistoryNewestFirst(
+        subscriptionHistory.length ? subscriptionHistory : subscriptions,
+      );
 
       const resolvedWindow = resolveSubscriptionWindow({
         school,

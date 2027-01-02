@@ -89,7 +89,8 @@ BEGIN
       previous_status,
       start_date,
       end_date,
-      changed_by
+      changed_by,
+      recorded_at
     ) VALUES (
       NEW.id,
       NEW.school_id,
@@ -100,7 +101,8 @@ BEGIN
       NULL,
       NEW.start_date,
       NEW.end_date,
-      (SELECT auth.uid())
+      (SELECT auth.uid()),
+      pg_catalog.clock_timestamp()
     );
     RETURN NEW;
   END IF;
@@ -140,7 +142,8 @@ BEGIN
     previous_status,
     start_date,
     end_date,
-    changed_by
+    changed_by,
+    recorded_at
   ) VALUES (
     NEW.id,
     NEW.school_id,
@@ -151,7 +154,8 @@ BEGIN
     nullif(v_old_status, ''),
     NEW.start_date,
     NEW.end_date,
-    (SELECT auth.uid())
+    (SELECT auth.uid()),
+    pg_catalog.clock_timestamp()
   );
 
   RETURN NEW;

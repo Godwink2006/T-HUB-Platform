@@ -89,6 +89,7 @@ test("subscription summary, progress meter, and history filter helpers compute m
   vm.runInContext(
     `${source.slice(start, end)}
 globalThis.api = {
+  sortSubscriptionHistoryNewestFirst,
   formatSubscriptionEventSummary,
   filterSubscriptionHistory,
   computeWindowProgress,
@@ -102,6 +103,7 @@ globalThis.api = {
   );
 
   const {
+    sortSubscriptionHistoryNewestFirst,
     formatSubscriptionEventSummary,
     filterSubscriptionHistory,
     computeWindowProgress,
@@ -222,10 +224,15 @@ globalThis.api = {
   assert.equal(formatSubscriptionEventSummary({ event_type: "created" }), "Initial subscription record");
 
   const streamRows = [
-    { id: "h3", plan: "standard", status: "active", recorded_at: "2027-01-02T12:00:00Z" },
-    { id: "h2", plan: "basic", status: "active", recorded_at: "2027-01-02T10:00:00Z" },
-    { id: "h1", plan: "trial", status: "active", recorded_at: "2026-12-01T10:00:00Z" },
+    { id: "h1", plan: "trial", status: "active", event_type: "created", recorded_at: "2026-12-01T10:00:00Z" },
+    { id: "h2", plan: "basic", status: "active", event_type: "plan_changed", recorded_at: "2027-01-02T10:00:00Z" },
+    { id: "h3", plan: "standard", status: "active", event_type: "plan_changed", recorded_at: "2027-01-02T12:00:00Z" },
   ];
+  const sortedStream = sortSubscriptionHistoryNewestFirst(streamRows);
+  assert.deepEqual(
+    Array.from(sortedStream, (row) => row.id),
+    ["h3", "h2", "h1"],
+  );
   assert.equal(filterSubscriptionHistory(streamRows, "active").length, 1);
   assert.equal(filterSubscriptionHistory(streamRows, "active")[0].id, "h3");
   assert.equal(filterSubscriptionHistory(streamRows, "inactive").length, 2);
