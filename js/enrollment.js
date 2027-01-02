@@ -728,6 +728,281 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function buildTransferClearanceWarningHtml({ enrollment, summary, clearanceAvailable }) {
+    const studentName = escapeHtml(
+      summary?.student_name ||
+        enrollment?.student_name_snapshot ||
+        enrollment?.profiles?.full_name ||
+        "Selected Student",
+    );
+    const studentCode = escapeHtml(
+      summary?.student_code || enrollment?.student_code_snapshot || "",
+    );
+    const className = escapeHtml(
+      summary?.class_name || enrollment?.classes?.name || "",
+    );
+    const termScope = [summary?.year_label, summary?.term_name]
+      .filter(Boolean)
+      .map(escapeHtml)
+      .join(" · ");
+
+    const unpaidCount = Number(summary?.unpaid_fee_count) || 0;
+    const balance = Number(summary?.outstanding_balance) || 0;
+    const currencyCode = summary?.currency_code || "";
+    const formattedBalance =
+      typeof window.formatSchoolMoney === "function"
+        ? window.formatSchoolMoney(balance, currencyCode)
+        : balance.toFixed(2);
+    const unreturnedBooks = Number(summary?.unreturned_book_count) || 0;
+    const overdueBooks = Number(summary?.overdue_book_count) || 0;
+    const sampleBooks = Array.isArray(summary?.sample_book_titles)
+      ? summary.sample_book_titles.filter(Boolean)
+      : [];
+    const draftGrades = Number(summary?.draft_grade_count) || 0;
+    const submittedGrades = Number(summary?.submitted_grade_record_count) || 0;
+    const draftAttendance = Number(summary?.draft_attendance_count) || 0;
+    const reportCards = Number(summary?.report_card_count) || 0;
+    const linkedParents = Number(summary?.linked_parent_count) || 0;
+    const linkedParentNames = Array.isArray(summary?.linked_parent_names)
+      ? summary.linked_parent_names.filter(Boolean)
+      : [];
+    const hasUnusedCode = summary?.has_unused_transfer_code === true;
+
+    const checks = clearanceAvailable
+      ? [
+          {
+            title: "Finance & Fee Balances",
+            icon: "fa-wallet",
+            tone: unpaidCount > 0 ? "warn" : "ok",
+            statusLabel: unpaidCount > 0 ? "Settle balance" : "Clear",
+            detail:
+              unpaidCount > 0
+                ? `${unpaidCount} unpaid/partial fee record(s) totaling ${formattedBalance} remain unsettled.`
+                : "No unpaid or partial fee balances were found.",
+            href: "finance.html",
+            linkLabel: "Check Finance",
+          },
+          {
+            title: "Library Books",
+            icon: "fa-book-open",
+            tone: unreturnedBooks > 0 ? "warn" : "ok",
+            statusLabel: unreturnedBooks > 0 ? "Unreturned" : "Clear",
+            detail:
+              unreturnedBooks > 0
+                ? `${unreturnedBooks} book(s) still checked out${overdueBooks > 0 ? ` (${overdueBooks} overdue)` : ""}${sampleBooks.length ? `: ${sampleBooks.map((t) => `"${t}"`).join(", ")}` : "."}`
+                : "No active borrowed books are held by this student.",
+            href: "library.html",
+            linkLabel: "Check Library",
+          },
+          {
+            title: "Grades & Report Cards",
+            icon: "fa-graduation-cap",
+            tone: draftGrades > 0 || reportCards === 0 ? "warn" : "ok",
+            statusLabel:
+              draftGrades > 0
+                ? "Drafts open"
+                : reportCards > 0
+                  ? "Published"
+                  : "Review",
+            detail: `${draftGrades} drafted grade sheet(s) in this class/student scope; ${submittedGrades} submitted grade record(s) and ${reportCards} published report card/grade sheet(s) this year.`,
+            href: "grades.html",
+            linkLabel: "Check Grades",
+          },
+          {
+            title: "Attendance",
+            icon: "fa-calendar-check",
+            tone: draftAttendance > 0 ? "warn" : "ok",
+            statusLabel: draftAttendance > 0 ? "Drafts open" : "Clear",
+            detail:
+              draftAttendance > 0
+                ? `${draftAttendance} drafted attendance session(s) are still unsubmitted for this class/student.`
+                : "No drafted attendance sessions are waiting for submission.",
+            href: "attendance.html",
+            linkLabel: "Check Attendance",
+          },
+          {
+            title: "Linked Parents",
+            icon: "fa-user-group",
+            tone: linkedParents > 0 ? "warn" : "ok",
+            statusLabel: linkedParents > 0 ? "Unlink needed" : "Clear",
+            detail:
+              linkedParents > 0
+                ? `${linkedParents} active parent link(s) remain attached in this school${linkedParentNames.length ? `: ${linkedParentNames.join(", ")}` : ""}. Unlink them on Parent Invitations before transfer.`
+                : "No active parent portal links are attached to this student in this school.",
+            href: "parent-invitations.html",
+            linkLabel: "Check Parent Links",
+          },
+        ]
+      : [
+          {
+            title: "Finance & Fee Balances",
+            icon: "fa-wallet",
+            tone: "warn",
+            statusLabel: "Verify",
+            detail: "Confirm all tuition, exam, and fee balances are paid or adjusted.",
+            href: "finance.html",
+            linkLabel: "Open Finance",
+          },
+          {
+            title: "Library Books",
+            icon: "fa-book-open",
+            tone: "warn",
+            statusLabel: "Verify",
+            detail: "Confirm all borrowed library books have been returned and cleared.",
+            href: "library.html",
+            linkLabel: "Open Library",
+          },
+          {
+            title: "Grades & Report Cards",
+            icon: "fa-graduation-cap",
+            tone: "warn",
+            statusLabel: "Verify",
+            detail: "Submit any drafted grade sheets and generate/publish report cards before transfer.",
+            href: "grades.html",
+            linkLabel: "Open Grades",
+          },
+          {
+            title: "Attendance",
+            icon: "fa-calendar-check",
+            tone: "warn",
+            statusLabel: "Verify",
+            detail: "Submit any drafted attendance sessions and verify final attendance records.",
+            href: "attendance.html",
+            linkLabel: "Open Attendance",
+          },
+          {
+            title: "Linked Parents",
+            icon: "fa-user-group",
+            tone: "warn",
+            statusLabel: "Verify",
+            detail: "Review and unlink any active parent portal links before completing transfer.",
+            href: "parent-invitations.html",
+            linkLabel: "Open Parent Links",
+          },
+        ];
+
+    const attentionCount = checks.filter((item) => item.tone === "warn").length;
+    const checksHtml = checks
+      .map(
+        (item) => `
+          <div class="transfer-clearance-item is-${item.tone}">
+            <div class="transfer-clearance-item-head">
+              <span class="transfer-clearance-item-title">
+                <i class="fa-solid ${item.icon}" aria-hidden="true"></i>
+                <strong>${escapeHtml(item.title)}</strong>
+              </span>
+              <span class="transfer-clearance-pill is-${item.tone}">${escapeHtml(item.statusLabel)}</span>
+            </div>
+            <p class="transfer-clearance-item-detail">${escapeHtml(item.detail)}</p>
+            <a class="transfer-clearance-link" href="${escapeHtml(item.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.linkLabel)}</a>
+          </div>
+        `,
+      )
+      .join("");
+
+    const activeCodeWarning = hasUnusedCode
+      ? `<p class="transfer-clearance-subnote">Note: This student already has an unused transfer code. Generating a new one invalidates the previous unused code.</p>`
+      : "";
+
+    return `
+      <div class="transfer-clearance-banner" role="alert">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        <div>
+          <strong>Settle everything before transferring</strong>
+          <p>Once the receiving school accepts this transfer code, the student moves permanently and nothing further can be edited, billed, graded, marked, or returned for them in this school.</p>
+        </div>
+      </div>
+      <div class="transfer-clearance-student">
+        <strong>${studentName}</strong>
+        <span>${[studentCode ? `ID: ${studentCode}` : "", className ? `Class: ${className}` : "", termScope].filter(Boolean).join(" · ") || "Selected active enrollment"}</span>
+      </div>
+      <div class="transfer-clearance-summary-bar">
+        <span>Pre-transfer clearance check</span>
+        <span class="transfer-clearance-summary-badge ${attentionCount > 0 ? "is-warn" : "is-ok"}">
+          ${attentionCount > 0 ? `${attentionCount} area(s) need attention` : "All automated checks clear"}
+        </span>
+      </div>
+      <div class="transfer-clearance-list">${checksHtml}</div>
+      ${activeCodeWarning}
+      <label class="transfer-clearance-ack">
+        <input id="confirmTransferClearanceCheck" type="checkbox" />
+        <span>I confirm that library, finance, grades, attendance, linked parents, and other clearance items for this student have been checked, and I understand no further changes can be made in this school once moved.</span>
+      </label>
+    `;
+  }
+
+  async function issueStudentTransferCode(enrollmentId, button) {
+    const client = window.supabaseClient;
+    if (!client || !enrollmentId) return;
+
+    if (!window.crypto?.getRandomValues || !window.crypto?.subtle) {
+      throw new Error(
+        "Secure code generation is unavailable in this browser.",
+      );
+    }
+
+    const randomBytes = new Uint8Array(16);
+    window.crypto.getRandomValues(randomBytes);
+    const rawCode = Array.from(randomBytes, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    )
+      .join("")
+      .toUpperCase();
+    const transferCode = rawCode.match(/.{1,8}/g).join("-");
+    const digest = await window.crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(rawCode),
+    );
+    const codeHash = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+
+    const { data: transfer, error: rpcError } = await client.rpc(
+      "generate_student_transfer_code",
+      {
+        p_source_enrollment_id: enrollmentId,
+        p_code_hash: codeHash,
+      },
+    );
+    if (rpcError) throw rpcError;
+
+    const expiry = new Date(transfer.expires_at).toLocaleString();
+    modalTitle.textContent = "Student transfer code";
+    modalBody.innerHTML = `
+      <p class="transfer-code-description">Share this code with the receiving school. It expires in five days and is shown only once.</p>
+      <div class="transfer-code-card">
+        <code id="generatedTransferCode"></code>
+        <button id="copyTransferCode" type="button" class="btn-secondary">Copy code</button>
+      </div>
+      <p class="transfer-code-expiry">Expires: ${escapeHtml(expiry)}</p>
+      <p class="transfer-code-note">Generating a new code for this student invalidates their previous unused code.</p>
+    `;
+    document.getElementById("generatedTransferCode").textContent = transferCode;
+    document
+      .getElementById("copyTransferCode")
+      .addEventListener("click", async (event) => {
+        const copyButton = event.currentTarget;
+        copyButton.disabled = true;
+        try {
+          await copyTextToClipboard(transferCode);
+          copyButton.textContent = "Copied";
+          showToast("Transfer code copied to clipboard.", "success");
+        } catch {
+          showToast(
+            "Copy failed. Select and copy the code manually.",
+            "error",
+          );
+        } finally {
+          copyButton.disabled = false;
+        }
+      });
+    modalConfirm.style.display = "none";
+    modalCancel.disabled = false;
+    modalCancel.textContent = "Close";
+    openModal();
+    if (button) button.removeAttribute("aria-busy");
+  }
+
   document
     .getElementById("btnGenerateTransferCode")
     ?.addEventListener("click", async () => {
@@ -753,12 +1028,16 @@ document.addEventListener("DOMContentLoaded", () => {
       const originalText = button.innerHTML;
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
-      button.textContent = "Generating...";
+      button.textContent = "Checking clearance...";
 
       try {
+        const selectedEnrollment =
+          loadedEnrollments.find(
+            (item) => String(item.id) === String(enrollmentIds[0]),
+          ) || null;
         const { data: enrollment, error: enrollmentError } = await client
           .from("student_enrollments")
-          .select("id, student_id, school_id")
+          .select("id, student_id, school_id, student_name_snapshot, student_code_snapshot")
           .eq("id", enrollmentIds[0])
           .maybeSingle();
 
@@ -769,73 +1048,68 @@ document.addEventListener("DOMContentLoaded", () => {
           );
         }
 
-        if (!window.crypto?.getRandomValues || !window.crypto?.subtle) {
-          throw new Error(
-            "Secure code generation is unavailable in this browser.",
-          );
+        let clearanceSummary = null;
+        let clearanceAvailable = false;
+        const { data: rpcSummary, error: clearanceError } = await client.rpc(
+          "get_student_transfer_clearance",
+          { p_source_enrollment_id: enrollment.id },
+        );
+        if (!clearanceError && rpcSummary) {
+          clearanceSummary = rpcSummary;
+          clearanceAvailable = true;
+        } else if (
+          clearanceError &&
+          !["PGRST202", "42883"].includes(String(clearanceError.code || ""))
+        ) {
+          throw clearanceError;
         }
 
-        const randomBytes = new Uint8Array(16);
-        window.crypto.getRandomValues(randomBytes);
-        const rawCode = Array.from(randomBytes, (byte) =>
-          byte.toString(16).padStart(2, "0"),
-        )
-          .join("")
-          .toUpperCase();
-        const transferCode = rawCode.match(/.{1,8}/g).join("-");
-        const digest = await window.crypto.subtle.digest(
-          "SHA-256",
-          new TextEncoder().encode(rawCode),
-        );
-        const codeHash = Array.from(new Uint8Array(digest), (byte) =>
-          byte.toString(16).padStart(2, "0"),
-        ).join("");
+        modalTitle.textContent = "Pre-transfer clearance warning";
+        modalBody.innerHTML = buildTransferClearanceWarningHtml({
+          enrollment: selectedEnrollment || enrollment,
+          summary: clearanceSummary,
+          clearanceAvailable,
+        });
+        modalConfirm.style.display = "";
+        modalConfirm.textContent = "Generate transfer code";
+        modalConfirm.disabled = true;
+        modalCancel.textContent = "Cancel";
 
-        const { data: transfer, error: rpcError } = await client.rpc(
-          "generate_student_transfer_code",
-          {
-            p_source_enrollment_id: enrollment.id,
-            p_code_hash: codeHash,
-          },
+        const ackCheckbox = document.getElementById(
+          "confirmTransferClearanceCheck",
         );
-        if (rpcError) throw rpcError;
+        ackCheckbox?.addEventListener("change", () => {
+          modalConfirm.disabled = !ackCheckbox.checked;
+        });
 
-        const expiry = new Date(transfer.expires_at).toLocaleString();
-        modalTitle.textContent = "Student transfer code";
-        modalBody.innerHTML = `
-          <p class="transfer-code-description">Share this code with the receiving school. It expires in five days and is shown only once.</p>
-          <div class="transfer-code-card">
-            <code id="generatedTransferCode"></code>
-            <button id="copyTransferCode" type="button" class="btn-secondary">Copy code</button>
-          </div>
-          <p class="transfer-code-expiry">Expires: ${escapeHtml(expiry)}</p>
-          <p class="transfer-code-note">Generating a new code for this student invalidates their previous unused code.</p>
-        `;
-        document.getElementById("generatedTransferCode").textContent =
-          transferCode;
-        document
-          .getElementById("copyTransferCode")
-          .addEventListener("click", async (event) => {
-            const copyButton = event.currentTarget;
-            copyButton.disabled = true;
-            try {
-              await copyTextToClipboard(transferCode);
-              copyButton.textContent = "Copied";
-              showToast("Transfer code copied to clipboard.", "success");
-            } catch {
-              showToast(
-                "Copy failed. Select and copy the code manually.",
-                "error",
-              );
-            } finally {
-              copyButton.disabled = false;
-            }
-          });
-        modalConfirm.style.display = "none";
-        modalCancel.textContent = "Close";
+        modalConfirm.onclick = async () => {
+          if (!ackCheckbox?.checked) {
+            showToast(
+              "Confirm that you have checked all clearance items before generating a transfer code.",
+              "info",
+            );
+            return;
+          }
+          modalConfirm.disabled = true;
+          modalCancel.disabled = true;
+          modalConfirm.textContent = "Generating...";
+          try {
+            await issueStudentTransferCode(enrollment.id, button);
+          } catch (genErr) {
+            modalConfirm.disabled = !ackCheckbox?.checked;
+            modalCancel.disabled = false;
+            modalConfirm.textContent = "Generate transfer code";
+            console.error("Error generating student transfer code:", genErr);
+            showToast(
+              enrollmentErrorMessage(genErr, "transfer-code"),
+              "error",
+            );
+          }
+        };
+
         openModal();
       } catch (err) {
-        console.error("Error generating student transfer code:", err);
+        console.error("Error checking student transfer clearance:", err);
         showToast(enrollmentErrorMessage(err, "transfer-code"), "error");
       } finally {
         button.disabled = false;

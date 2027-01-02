@@ -1208,3 +1208,78 @@ test("parent notification tenant active guard allows verified linked parents to 
     /CREATE POLICY "tenant_active_guard_delete"[\s\S]*?AS RESTRICTIVE[\s\S]*?FOR DELETE[\s\S]*?public\.is_school_active\(school_id\)[\s\S]*?private\.current_profile_role\(\)[\s\S]*?= 'parent'[\s\S]*?'parent_link', 'parent_message_reply'[\s\S]*?public\.parent_student_links[\s\S]*?public\.schools/,
   );
 });
+
+test("Librarian workflow notifications support daily due digests, leaving borrowers, and out-of-stock alerts across UI, push, and SQL", async () => {
+  const notificationsJs = await readFile(
+    path.join(projectRoot, "js", "notifications.js"),
+    "utf8",
+  );
+  const pushFn = await readFile(
+    path.join(projectRoot, "supabase", "functions", "send-push-notification", "index.ts"),
+    "utf8",
+  );
+  const migrationSql = await readFile(
+    path.join(
+      projectRoot,
+      "supabase",
+      "migrations",
+      "20270102000700_librarian_workflow_notifications.sql",
+    ),
+    "utf8",
+  );
+
+  // 1. UI helper metadata & action links
+  const metaMatch = notificationsJs.match(/function getNotificationMeta\([\s\S]*?\r?\n\}/);
+  const actionMatch = notificationsJs.match(/function getNotificationAction\([\s\S]*?\r?\n\}/);
+  assert.ok(metaMatch && actionMatch);
+
+  const uiCtx = vm.createContext({});
+  vm.runInContext(
+    `${metaMatch[0]}\n${actionMatch[0]}\nglobalThis.getNotificationMeta = getNotificationMeta;\nglobalThis.getNotificationAction = getNotificationAction;`,
+    uiCtx,
+  );
+
+  assert.equal(uiCtx.getNotificationMeta("library_daily_due_digest").category, "library");
+  assert.equal(uiCtx.getNotificationMeta("library_leaving_student_unreturned").category, "library");
+  assert.equal(uiCtx.getNotificationMeta("library_out_of_stock").category, "library");
+
+  assert.equal(
+    uiCtx.getNotificationAction({ type: "library_daily_due_digest" }, "librarian")?.href,
+    "library.html",
+  );
+  assert.equal(
+    uiCtx.getNotificationAction({ type: "library_leaving_student_unreturned" }, "librarian")?.href,
+    "library.html",
+  );
+  assert.equal(
+    uiCtx.getNotificationAction({ type: "library_out_of_stock" }, "librarian")?.href,
+    "library.html",
+  );
+  assert.equal(
+    uiCtx.getNotificationAction({ type: "library_out_of_stock" }, "student"),
+    null,
+  );
+
+  // 2. Push notification staff-only guard & deep link
+  assert.match(pushFn, /STAFF_ONLY_NOTIFICATION_TYPES = new Set\([\s\S]*?"library_daily_due_digest"[\s\S]*?"library_leaving_student_unreturned"[\s\S]*?"library_out_of_stock"/);
+  assert.match(
+    pushFn,
+    /case "library_daily_due_digest":[\s\S]*?case "library_leaving_student_unreturned":[\s\S]*?case "library_out_of_stock":[\s\S]*?return "\/html\/library\.html";/,
+  );
+
+  // 3. SQL triggers, daily digest cron, and RESTRICTIVE insert policy
+  assert.match(migrationSql, /CREATE OR REPLACE FUNCTION private\.notify_active_school_librarians\(/);
+  assert.match(migrationSql, /CREATE TRIGGER book_borrowings_notify_librarians_out_of_stock/);
+  assert.match(migrationSql, /CREATE TRIGGER books_notify_librarians_out_of_stock/);
+  assert.match(migrationSql, /CREATE TRIGGER student_enrollments_notify_librarians_leaving_insert_stmt/);
+  assert.match(migrationSql, /CREATE TRIGGER student_enrollments_notify_librarians_leaving_update_stmt/);
+  assert.match(migrationSql, /private\.process_librarian_workflow_notifications\(\)/);
+  assert.match(migrationSql, /SET row_security = off/);
+  assert.doesNotMatch(migrationSql, /pg_catalog\.nullif/i);
+  assert.doesNotMatch(migrationSql, /CREATE\s+EXTENSION[\s\S]*?pg_cron/i);
+  assert.match(migrationSql, /cron\.schedule\(\s*'notify-librarian-daily-due-digest'/);
+  assert.match(
+    migrationSql,
+    /CREATE POLICY "Only database events create librarian workflow notices"[\s\S]*?AS RESTRICTIVE[\s\S]*?'library_daily_due_digest'[\s\S]*?'library_leaving_student_unreturned'[\s\S]*?'library_out_of_stock'[\s\S]*?pg_catalog\.pg_trigger_depth\(\) > 0/,
+  );
+});

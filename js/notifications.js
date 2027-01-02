@@ -199,6 +199,27 @@ function getNotificationMeta(type) {
       icon: "fa-wallet",
     };
   }
+  if (normalized === "library_daily_due_digest") {
+    return {
+      category: "library",
+      label: "Due Digest",
+      icon: "fa-book-open-reader",
+    };
+  }
+  if (normalized === "library_leaving_student_unreturned") {
+    return {
+      category: "library",
+      label: "Unreturned Books",
+      icon: "fa-user-xmark",
+    };
+  }
+  if (normalized === "library_out_of_stock") {
+    return {
+      category: "library",
+      label: "Out of Stock",
+      icon: "fa-box-open",
+    };
+  }
   if (normalized === "library_due_alert" || normalized === "student_library_due_alert") {
     return {
       category: "library",
@@ -479,6 +500,21 @@ function getNotificationAction(item, userRole = "") {
       label: "View Fees",
       icon: "fa-file-invoice-dollar",
       className: "open-student-fees-link",
+    };
+  }
+  if (
+    [
+      "library_daily_due_digest",
+      "library_leaving_student_unreturned",
+      "library_out_of_stock",
+    ].includes(normalized) &&
+    ["librarian", "admin"].includes(role)
+  ) {
+    return {
+      href: "library.html",
+      label: normalized === "library_out_of_stock" ? "View Inventory" : "Open Circulation",
+      icon: "fa-book-open",
+      className: "open-librarian-library-link",
     };
   }
   return null;

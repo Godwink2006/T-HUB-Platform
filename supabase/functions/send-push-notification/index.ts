@@ -104,6 +104,9 @@ Deno.serve(async (request) => {
     "receptionist_late_arrival",
     "front_desk_closing_reminder",
     "front_desk_student_onboarding",
+    "library_daily_due_digest",
+    "library_leaving_student_unreturned",
+    "library_out_of_stock",
   ]);
   const DIRECT_PARENT_NO_FANOUT_TYPES = new Set([
     "attendance_absence_streak",
@@ -232,6 +235,18 @@ Deno.serve(async (request) => {
     library_due_alert: {
       category: "library",
       parentTitle: "Library Due Alert",
+    },
+    library_daily_due_digest: {
+      category: "library",
+      parentTitle: "Daily Library Digest",
+    },
+    library_leaving_student_unreturned: {
+      category: "library",
+      parentTitle: "Unreturned Books Alert",
+    },
+    library_out_of_stock: {
+      category: "library",
+      parentTitle: "Book Out of Stock",
     },
     student_library_due_alert: {
       category: "library",
@@ -865,6 +880,10 @@ function resolveStaffNotificationUrl(
     case "front_desk_closing_reminder":
     case "front_desk_student_onboarding":
       return "/html/front-desk.html";
+    case "library_daily_due_digest":
+    case "library_leaving_student_unreturned":
+    case "library_out_of_stock":
+      return "/html/library.html";
     default:
       return "/html/notifications.html";
   }
